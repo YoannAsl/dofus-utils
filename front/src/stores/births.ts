@@ -115,11 +115,10 @@ async function handleBirth(birth: BirthEvent) {
   const done = new Set(stable.done);
   let active = useBirthStore.getState().queued?.pairingIndex ?? null;
   if (birth.litter !== litter.id) litter = { id: birth.litter ?? "", pairingIndex: null, copied: null, copiedCard: "", waiting: [] };
-  // Twins come out of the same pairing: the first card already ticked it, so a sibling must not move on to the next one.
-  const own = seen?.pairingIndex ?? (litter.id ? litter.pairingIndex : null);
-  if (own !== null) {
-    done.delete(own);
-    active = own;
+  const pairingAlreadyTickedBySibling = seen?.pairingIndex ?? (litter.id ? litter.pairingIndex : null);
+  if (pairingAlreadyTickedBySibling !== null) {
+    done.delete(pairingAlreadyTickedBySibling);
+    active = pairingAlreadyTickedBySibling;
   }
   const result = readBirth(getMountFamily(family), birth, plan?.pairings, done, active);
   const entry: LoggedBirth = { id: seen?.logId ?? nextId++, family, reading: null, error: null, copied: null };
@@ -135,8 +134,8 @@ async function handleBirth(birth: BirthEvent) {
     if (birth.card) seenCards.set(birth.card, { logId: entry.id, pairingIndex: index, ticked });
     if (index !== null) markPairingDone(family, index);
     if (litter.id && litter.pairingIndex === null) litter.pairingIndex = index;
-    // Identical twins share a name, so a sibling is told apart by its card, not by its name.
-    const twin = result.sex && litter.id && litter.copied && litter.copiedCard !== birth.card ? litter.copied : null;
+    const isSiblingCard = litter.copiedCard !== birth.card;
+    const twin = result.sex && litter.id && litter.copied && isSiblingCard ? litter.copied : null;
     if (result.sex && twin) {
       const name = result.names[result.sex];
       litter.waiting.push(name);
