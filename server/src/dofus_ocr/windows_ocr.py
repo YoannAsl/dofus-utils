@@ -16,11 +16,8 @@ except ImportError:
 
 _engine = None
 
-# Windows OCR refuses images larger than this on either side.
-MAX_IMAGE_DIMENSION = 10000
-# Dofus UI text is small; doubling it lets Windows OCR read accents, greyed
-# buttons and lone digits (Âme, ACHETER, the x1 lot) it otherwise misses.
-UPSCALE_FACTOR = 2
+WINDOWS_OCR_MAX_IMAGE_SIDE = 10000
+SMALL_UI_TEXT_UPSCALE_FACTOR = 2
 
 
 def in_process_available() -> bool:
@@ -77,10 +74,10 @@ def _output_text(value: str | bytes | None) -> str:
     return value.strip()
 
 
-def run_windows_ocr_upscaled(image_path: str | Path, factor: int = UPSCALE_FACTOR) -> dict:
+def run_windows_ocr_upscaled(image_path: str | Path, factor: int = SMALL_UI_TEXT_UPSCALE_FACTOR) -> dict:
     image_path = Path(image_path).resolve()
     with Image.open(image_path) as image:
-        factor = min(factor, MAX_IMAGE_DIMENSION // max(image.size))
+        factor = min(factor, WINDOWS_OCR_MAX_IMAGE_SIDE // max(image.size))
         if factor <= 1:
             return run_windows_ocr(image_path)
         upscaled = image.convert("RGB").resize((image.width * factor, image.height * factor), Image.LANCZOS)

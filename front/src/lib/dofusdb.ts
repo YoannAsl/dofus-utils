@@ -203,8 +203,7 @@ export function misreadPattern(value: string) {
 
 const TRUNCATION_MARK = /\s*(?:\.{2,}|…)\s*$/;
 
-/** The game cuts long names with "…"; the last visible word may be partial or misread. */
-function ocrNameAttempts(name: string) {
+function ocrNameAttemptsAllowingTruncatedLastWord(name: string) {
   const truncated = TRUNCATION_MARK.test(name);
   const text = name.replace(TRUNCATION_MARK, "");
   const withoutLastWord = text.replace(/\s*\S+$/, "");
@@ -221,7 +220,7 @@ function ocrNameAttempts(name: string) {
 
 export async function findMarketOcrItems(name: string | null | undefined): Promise<DofusItem[]> {
   const tried = new Set<string>();
-  for (const { pattern, prefix } of ocrNameAttempts(name || "")) {
+  for (const { pattern, prefix } of ocrNameAttemptsAllowingTruncatedLastWord(name || "")) {
     const key = `${prefix}:${pattern}`;
     if (!pattern || tried.has(key)) continue;
     tried.add(key);
