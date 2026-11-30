@@ -237,7 +237,7 @@ def _extract_item_name(lines: list[OcrLine]) -> str | None:
             line
             for line in lines
             if line.box.y < level_line.box.y
-            and abs(line.box.x - level_line.box.x) < 80
+            and abs(line.box.x - level_line.box.x) < 24
             and line.box.y > level_line.box.y - 80
         ]
         if candidates:

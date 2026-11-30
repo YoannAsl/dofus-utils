@@ -1,0 +1,494 @@
+{
+ "text": "Lot x Äme glacée du Chevalier de Glace Niv. 200 • Ressource diverse Prix moyen : 1 209 342 ld Quantité en inventaire : O Quantité en banque : $ O Quantité en havre-Sac : prix 1 10 2 949 989 29 377 779 ACHETER ACHETER",
+ "lines": [
+  {
+   "text": "Lot",
+   "words": [
+    {
+     "text": "Lot",
+     "box": {
+      "x": 66.0,
+      "y": 213.0,
+      "width": 21.5,
+      "height": 10.5
+     }
+    }
+   ]
+  },
+  {
+   "text": "x",
+   "words": [
+    {
+     "text": "x",
+     "box": {
+      "x": 411.0,
+      "y": 13.0,
+      "width": 12.0,
+      "height": 12.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "Äme glacée du Chevalier de Glace",
+   "words": [
+    {
+     "text": "Äme",
+     "box": {
+      "x": 89.0,
+      "y": 55.0,
+      "width": 35.5,
+      "height": 15.5
+     }
+    },
+    {
+     "text": "glacée",
+     "box": {
+      "x": 129.0,
+      "y": 58.0,
+      "width": 49.5,
+      "height": 16.0
+     }
+    },
+    {
+     "text": "du",
+     "box": {
+      "x": 182.5,
+      "y": 58.5,
+      "width": 18.5,
+      "height": 12.0
+     }
+    },
+    {
+     "text": "Chevalier",
+     "box": {
+      "x": 205.5,
+      "y": 58.0,
+      "width": 73.5,
+      "height": 12.5
+     }
+    },
+    {
+     "text": "de",
+     "box": {
+      "x": 282.5,
+      "y": 58.5,
+      "width": 18.0,
+      "height": 12.0
+     }
+    },
+    {
+     "text": "Glace",
+     "box": {
+      "x": 305.0,
+      "y": 58.5,
+      "width": 43.5,
+      "height": 12.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "Niv. 200 • Ressource diverse",
+   "words": [
+    {
+     "text": "Niv.",
+     "box": {
+      "x": 90.0,
+      "y": 77.0,
+      "width": 25.0,
+      "height": 11.5
+     }
+    },
+    {
+     "text": "200",
+     "box": {
+      "x": 119.5,
+      "y": 78.0,
+      "width": 24.0,
+      "height": 10.5
+     }
+    },
+    {
+     "text": "•",
+     "box": {
+      "x": 152.5,
+      "y": 80.5,
+      "width": 6.0,
+      "height": 5.5
+     }
+    },
+    {
+     "text": "Ressource",
+     "box": {
+      "x": 168.0,
+      "y": 78.0,
+      "width": 68.5,
+      "height": 10.5
+     }
+    },
+    {
+     "text": "diverse",
+     "box": {
+      "x": 241.0,
+      "y": 77.0,
+      "width": 49.0,
+      "height": 11.5
+     }
+    }
+   ]
+  },
+  {
+   "text": "Prix moyen : 1 209 342 ld",
+   "words": [
+    {
+     "text": "Prix",
+     "box": {
+      "x": 90.0,
+      "y": 101.0,
+      "width": 25.0,
+      "height": 11.5
+     }
+    },
+    {
+     "text": "moyen",
+     "box": {
+      "x": 120.0,
+      "y": 104.0,
+      "width": 45.0,
+      "height": 11.5
+     }
+    },
+    {
+     "text": ":",
+     "box": {
+      "x": 169.5,
+      "y": 104.5,
+      "width": 2.5,
+      "height": 8.0
+     }
+    },
+    {
+     "text": "1",
+     "box": {
+      "x": 178.0,
+      "y": 101.5,
+      "width": 6.5,
+      "height": 11.0
+     }
+    },
+    {
+     "text": "209",
+     "box": {
+      "x": 189.0,
+      "y": 101.5,
+      "width": 24.5,
+      "height": 11.0
+     }
+    },
+    {
+     "text": "342",
+     "box": {
+      "x": 218.5,
+      "y": 101.5,
+      "width": 24.0,
+      "height": 11.0
+     }
+    },
+    {
+     "text": "ld",
+     "box": {
+      "x": 274.5,
+      "y": 98.5,
+      "width": 15.0,
+      "height": 15.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "Quantité en inventaire : O",
+   "words": [
+    {
+     "text": "Quantité",
+     "box": {
+      "x": 89.5,
+      "y": 124.0,
+      "width": 58.5,
+      "height": 13.0
+     }
+    },
+    {
+     "text": "en",
+     "box": {
+      "x": 153.0,
+      "y": 127.0,
+      "width": 15.5,
+      "height": 8.5
+     }
+    },
+    {
+     "text": "inventaire",
+     "box": {
+      "x": 173.5,
+      "y": 124.0,
+      "width": 67.5,
+      "height": 11.5
+     }
+    },
+    {
+     "text": ":",
+     "box": {
+      "x": 246.0,
+      "y": 127.5,
+      "width": 2.5,
+      "height": 8.0
+     }
+    },
+    {
+     "text": "O",
+     "box": {
+      "x": 274.5,
+      "y": 124.5,
+      "width": 8.0,
+      "height": 11.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "Quantité en banque : $ O",
+   "words": [
+    {
+     "text": "Quantité",
+     "box": {
+      "x": 89.5,
+      "y": 142.0,
+      "width": 58.5,
+      "height": 13.0
+     }
+    },
+    {
+     "text": "en",
+     "box": {
+      "x": 153.0,
+      "y": 145.0,
+      "width": 15.5,
+      "height": 8.5
+     }
+    },
+    {
+     "text": "banque",
+     "box": {
+      "x": 173.5,
+      "y": 142.5,
+      "width": 50.5,
+      "height": 14.0
+     }
+    },
+    {
+     "text": ":",
+     "box": {
+      "x": 228.5,
+      "y": 145.5,
+      "width": 2.5,
+      "height": 8.0
+     }
+    },
+    {
+     "text": "$",
+     "box": {
+      "x": 237.5,
+      "y": 141.0,
+      "width": 13.5,
+      "height": 14.0
+     }
+    },
+    {
+     "text": "O",
+     "box": {
+      "x": 257.5,
+      "y": 142.5,
+      "width": 7.5,
+      "height": 11.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "Quantité en havre-Sac :",
+   "words": [
+    {
+     "text": "Quantité",
+     "box": {
+      "x": 89.5,
+      "y": 160.0,
+      "width": 58.5,
+      "height": 13.0
+     }
+    },
+    {
+     "text": "en",
+     "box": {
+      "x": 153.0,
+      "y": 163.0,
+      "width": 15.5,
+      "height": 8.5
+     }
+    },
+    {
+     "text": "havre-Sac",
+     "box": {
+      "x": 173.5,
+      "y": 160.5,
+      "width": 69.0,
+      "height": 11.0
+     }
+    },
+    {
+     "text": ":",
+     "box": {
+      "x": 246.5,
+      "y": 163.5,
+      "width": 3.0,
+      "height": 8.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "prix",
+   "words": [
+    {
+     "text": "prix",
+     "box": {
+      "x": 278.0,
+      "y": 212.5,
+      "width": 25.0,
+      "height": 11.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "1",
+   "words": [
+    {
+     "text": "1",
+     "box": {
+      "x": 89.0,
+      "y": 247.5,
+      "width": 5.5,
+      "height": 11.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "10",
+   "words": [
+    {
+     "text": "10",
+     "box": {
+      "x": 85.0,
+      "y": 289.5,
+      "width": 14.0,
+      "height": 11.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "2 949 989",
+   "words": [
+    {
+     "text": "2",
+     "box": {
+      "x": 219.0,
+      "y": 247.5,
+      "width": 8.0,
+      "height": 11.0
+     }
+    },
+    {
+     "text": "949",
+     "box": {
+      "x": 231.0,
+      "y": 248.0,
+      "width": 25.0,
+      "height": 10.5
+     }
+    },
+    {
+     "text": "989",
+     "box": {
+      "x": 260.5,
+      "y": 248.0,
+      "width": 24.0,
+      "height": 10.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "29 377 779",
+   "words": [
+    {
+     "text": "29",
+     "box": {
+      "x": 214.5,
+      "y": 290.0,
+      "width": 15.0,
+      "height": 10.0
+     }
+    },
+    {
+     "text": "377",
+     "box": {
+      "x": 234.5,
+      "y": 290.0,
+      "width": 22.5,
+      "height": 10.0
+     }
+    },
+    {
+     "text": "779",
+     "box": {
+      "x": 262.0,
+      "y": 290.0,
+      "width": 22.5,
+      "height": 10.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "ACHETER",
+   "words": [
+    {
+     "text": "ACHETER",
+     "box": {
+      "x": 325.0,
+      "y": 248.5,
+      "width": 69.0,
+      "height": 9.5
+     }
+    }
+   ]
+  },
+  {
+   "text": "ACHETER",
+   "words": [
+    {
+     "text": "ACHETER",
+     "box": {
+      "x": 325.0,
+      "y": 290.0,
+      "width": 69.0,
+      "height": 9.0
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -16,6 +16,9 @@ except ImportError:
 
 _engine = None
 
+WINDOWS_OCR_MAX_IMAGE_SIDE = 10000
+SMALL_UI_TEXT_UPSCALE_FACTOR = 2
+
 
 def in_process_available() -> bool:
     return OcrEngine is not None
@@ -69,6 +72,29 @@ def _output_text(value: str | bytes | None) -> str:
     if isinstance(value, bytes):
         return value.decode("utf-8-sig", errors="replace").strip()
     return value.strip()
+
+
+def run_windows_ocr_upscaled(image_path: str | Path, factor: int = SMALL_UI_TEXT_UPSCALE_FACTOR) -> dict:
+    image_path = Path(image_path).resolve()
+    with Image.open(image_path) as image:
+        factor = min(factor, WINDOWS_OCR_MAX_IMAGE_SIDE // max(image.size))
+        if factor <= 1:
+            return run_windows_ocr(image_path)
+        upscaled = image.convert("RGB").resize((image.width * factor, image.height * factor), Image.LANCZOS)
+
+    with TemporaryDirectory() as tmp:
+        upscaled_path = Path(tmp) / "upscaled.png"
+        upscaled.save(upscaled_path)
+        payload = run_windows_ocr(upscaled_path)
+
+    payload["imagePath"] = str(image_path)
+    for line in payload.get("lines") or []:
+        for word in line.get("words") or []:
+            box = word.get("box") or {}
+            for key in ("x", "y", "width", "height"):
+                if key in box:
+                    box[key] = box[key] / factor
+    return payload
 
 
 def run_windows_ocr(image_path: str | Path) -> dict:

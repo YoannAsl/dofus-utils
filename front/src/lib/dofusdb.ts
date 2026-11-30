@@ -190,26 +190,47 @@ export async function fetchItemsForType(typeId: number, signal?: AbortSignal) {
   return items;
 }
 
-export function misreadOePattern(value: string) {
+export function misreadPattern(value: string) {
   const parts = normalizeText(value).match(/[a-z0-9œæ]+/g) || [];
   return parts
     .map((part) => {
-      const pattern = marketNamePattern(part);
-      return /^(?:ce|c|g)[a-z]/.test(part) ? pattern.replace(/^(ce|c|g)/, "(?:oe|œ|$1)") : pattern;
+      let pattern = marketNamePattern(part);
+      if (/^(?:ce|c|g)[a-z]/.test(part)) pattern = pattern.replace(/^(ce|c|g)/, "(?:oe|œ|$1)");
+      return pattern.replace(/rn/g, "(?:rn|m)");
     })
     .join("[^a-z0-9œæ]*");
 }
 
-export async function findMarketOcrItems(name: string | null | undefined): Promise<DofusItem[]> {
-  const pattern = marketNamePattern(name || "");
-  if (!pattern) return [];
-  const items = await findMarketItemsByPattern(pattern);
-  if (items.length) return items;
-  const fallback = misreadOePattern(name || "");
-  return fallback === pattern ? [] : findMarketItemsByPattern(fallback);
+const TRUNCATION_MARK = /\s*(?:\.{2,}|…)\s*$/;
+
+function ocrNameAttemptsAllowingTruncatedLastWord(name: string) {
+  const truncated = TRUNCATION_MARK.test(name);
+  const text = name.replace(TRUNCATION_MARK, "");
+  const withoutLastWord = text.replace(/\s*\S+$/, "");
+  const attempts = [
+    { text, prefix: truncated },
+    ...(truncated && withoutLastWord.trim() ? [{ text: withoutLastWord, prefix: true }] : []),
+    { text, prefix: true },
+  ];
+  return attempts.flatMap(({ text, prefix }) => [
+    { pattern: marketNamePattern(text), prefix },
+    { pattern: misreadPattern(text), prefix },
+  ]);
 }
 
-async function findMarketItemsByPattern(pattern: string): Promise<DofusItem[]> {
+export async function findMarketOcrItems(name: string | null | undefined): Promise<DofusItem[]> {
+  const tried = new Set<string>();
+  for (const { pattern, prefix } of ocrNameAttemptsAllowingTruncatedLastWord(name || "")) {
+    const key = `${prefix}:${pattern}`;
+    if (!pattern || tried.has(key)) continue;
+    tried.add(key);
+    const items = await findMarketItemsByPattern(pattern, prefix);
+    if (items.length) return items;
+  }
+  return [];
+}
+
+async function findMarketItemsByPattern(pattern: string, prefix: boolean): Promise<DofusItem[]> {
   const allFuels = Object.values(BREEDING_FUELS).flat();
   for (const fuelName of [new RegExp(`^${pattern}[a-z0-9œæ]*$`), new RegExp(`^${pattern}`)]) {
     const fuels = allFuels.filter((fuel) => fuelName.test(normalizeText(fuel.name)));
@@ -218,6 +239,6 @@ async function findMarketItemsByPattern(pattern: string): Promise<DofusItem[]> {
 
   const url = query("items", MARKET_ITEM_FIELDS);
   url.searchParams.set("$limit", String(MARKET_PAGE_SIZE));
-  url.searchParams.set("slug.fr[$regex]", `^${pattern}$`);
+  url.searchParams.set("slug.fr[$regex]", `^${pattern}${prefix ? "" : "$"}`);
   return (await fetchJson<Page<DofusItem>>(url)).data;
 }
