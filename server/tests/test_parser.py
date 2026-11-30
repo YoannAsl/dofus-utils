@@ -66,6 +66,27 @@ class ParserTests(unittest.TestCase):
         )
         self.assertEqual(result.warnings, [])
 
+    def test_upscaled_popups_read_names_and_every_lot(self) -> None:
+        cases = {
+            "ame_glacee_upscaled": ("me glacée du Chevalier de Glace", [(1, 2949989), (10, 29377779)]),
+            "culotte_missiz_upscaled": ("Culotte de Missiz Frizz", [(1, 693989), (10, 6949998)]),
+            "masque_eternel_upscaled": (
+                "Masque cauchemardesque de l'Éternel Co...",
+                [(1, 517998), (10, 5429995), (100, 49999999)],
+            ),
+        }
+        for fixture, (name_tail, lots) in cases.items():
+            with self.subTest(fixture=fixture):
+                result = parse_auction_ocr(_fixture(fixture))
+                self.assertTrue(result.item_name.endswith(name_tail), result.item_name)
+                self.assertEqual([(lot.quantity, lot.total_price) for lot in result.lots], lots)
+                self.assertEqual(result.warnings, [])
+
+    def test_item_name_ignores_glyphs_read_on_the_item_icon(self) -> None:
+        result = parse_auction_ocr(_fixture("culotte_missiz_native"))
+
+        self.assertEqual(result.item_name, "Culotte de Missiz Frizz")
+
     def test_practical_average_does_not_let_expensive_1000_lot_dominate(self) -> None:
         lots = [
             LotOffer(quantity=1, total_price=1488, unit_price=1488),
@@ -78,6 +99,11 @@ class ParserTests(unittest.TestCase):
             calculate_practical_average_unit_price(lots),
             (1488 * 0.1 + 1488.7 + 1459.97 * 2) / 3.1,
         )
+
+
+def _fixture(name: str) -> dict:
+    path = Path(__file__).parent / "fixtures" / f"{name}_windows_ocr.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

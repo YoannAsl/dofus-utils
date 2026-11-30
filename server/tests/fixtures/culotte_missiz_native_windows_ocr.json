@@ -1,0 +1,408 @@
+{
+ "text": "4 Lot Culotte de Missiz Frizz Niv. 200 • Vétement prix moyen : 727 273 ld Quantité en inventaire Quantité en banque : Quantité en havre-Sac : O prix 10 693 989 6 949 998 ACHETER ACHETER",
+ "lines": [
+  {
+   "text": "4",
+   "words": [
+    {
+     "text": "4",
+     "box": {
+      "x": 11,
+      "y": 63,
+      "width": 29,
+      "height": 21
+     }
+    }
+   ]
+  },
+  {
+   "text": "Lot",
+   "words": [
+    {
+     "text": "Lot",
+     "box": {
+      "x": 59,
+      "y": 210,
+      "width": 21,
+      "height": 11
+     }
+    }
+   ]
+  },
+  {
+   "text": "Culotte de Missiz Frizz",
+   "words": [
+    {
+     "text": "Culotte",
+     "box": {
+      "x": 82,
+      "y": 55,
+      "width": 57,
+      "height": 12
+     }
+    },
+    {
+     "text": "de",
+     "box": {
+      "x": 143,
+      "y": 55,
+      "width": 18,
+      "height": 12
+     }
+    },
+    {
+     "text": "Missiz",
+     "box": {
+      "x": 166,
+      "y": 55,
+      "width": 47,
+      "height": 12
+     }
+    },
+    {
+     "text": "Frizz",
+     "box": {
+      "x": 218,
+      "y": 55,
+      "width": 38,
+      "height": 12
+     }
+    }
+   ]
+  },
+  {
+   "text": "Niv. 200 • Vétement",
+   "words": [
+    {
+     "text": "Niv.",
+     "box": {
+      "x": 83,
+      "y": 74,
+      "width": 25,
+      "height": 11
+     }
+    },
+    {
+     "text": "200",
+     "box": {
+      "x": 113,
+      "y": 75,
+      "width": 23,
+      "height": 10
+     }
+    },
+    {
+     "text": "•",
+     "box": {
+      "x": 146,
+      "y": 78,
+      "width": 5,
+      "height": 5
+     }
+    },
+    {
+     "text": "Vétement",
+     "box": {
+      "x": 160,
+      "y": 74,
+      "width": 67,
+      "height": 11
+     }
+    }
+   ]
+  },
+  {
+   "text": "prix moyen : 727 273 ld",
+   "words": [
+    {
+     "text": "prix",
+     "box": {
+      "x": 83,
+      "y": 98,
+      "width": 25,
+      "height": 11
+     }
+    },
+    {
+     "text": "moyen",
+     "box": {
+      "x": 113,
+      "y": 101,
+      "width": 45,
+      "height": 11
+     }
+    },
+    {
+     "text": ":",
+     "box": {
+      "x": 163,
+      "y": 101,
+      "width": 2,
+      "height": 8
+     }
+    },
+    {
+     "text": "727",
+     "box": {
+      "x": 170,
+      "y": 99,
+      "width": 22,
+      "height": 10
+     }
+    },
+    {
+     "text": "273",
+     "box": {
+      "x": 197,
+      "y": 99,
+      "width": 23,
+      "height": 10
+     }
+    },
+    {
+     "text": "ld",
+     "box": {
+      "x": 253,
+      "y": 96,
+      "width": 14,
+      "height": 14
+     }
+    }
+   ]
+  },
+  {
+   "text": "Quantité en inventaire",
+   "words": [
+    {
+     "text": "Quantité",
+     "box": {
+      "x": 82,
+      "y": 121,
+      "width": 59,
+      "height": 13
+     }
+    },
+    {
+     "text": "en",
+     "box": {
+      "x": 146,
+      "y": 124,
+      "width": 15,
+      "height": 8
+     }
+    },
+    {
+     "text": "inventaire",
+     "box": {
+      "x": 167,
+      "y": 121,
+      "width": 67,
+      "height": 11
+     }
+    }
+   ]
+  },
+  {
+   "text": "Quantité en banque :",
+   "words": [
+    {
+     "text": "Quantité",
+     "box": {
+      "x": 82,
+      "y": 139,
+      "width": 59,
+      "height": 13
+     }
+    },
+    {
+     "text": "en",
+     "box": {
+      "x": 146,
+      "y": 142,
+      "width": 15,
+      "height": 8
+     }
+    },
+    {
+     "text": "banque",
+     "box": {
+      "x": 167,
+      "y": 139,
+      "width": 50,
+      "height": 14
+     }
+    },
+    {
+     "text": ":",
+     "box": {
+      "x": 222,
+      "y": 142,
+      "width": 2,
+      "height": 8
+     }
+    }
+   ]
+  },
+  {
+   "text": "Quantité en havre-Sac : O",
+   "words": [
+    {
+     "text": "Quantité",
+     "box": {
+      "x": 82,
+      "y": 157,
+      "width": 59,
+      "height": 13
+     }
+    },
+    {
+     "text": "en",
+     "box": {
+      "x": 146,
+      "y": 160,
+      "width": 15,
+      "height": 8
+     }
+    },
+    {
+     "text": "havre-Sac",
+     "box": {
+      "x": 167,
+      "y": 157,
+      "width": 68,
+      "height": 11
+     }
+    },
+    {
+     "text": ":",
+     "box": {
+      "x": 240,
+      "y": 161,
+      "width": 2,
+      "height": 7
+     }
+    },
+    {
+     "text": "O",
+     "box": {
+      "x": 268,
+      "y": 158,
+      "width": 8,
+      "height": 10
+     }
+    }
+   ]
+  },
+  {
+   "text": "prix",
+   "words": [
+    {
+     "text": "prix",
+     "box": {
+      "x": 271,
+      "y": 209,
+      "width": 25,
+      "height": 12
+     }
+    }
+   ]
+  },
+  {
+   "text": "10",
+   "words": [
+    {
+     "text": "10",
+     "box": {
+      "x": 78,
+      "y": 287,
+      "width": 14,
+      "height": 10
+     }
+    }
+   ]
+  },
+  {
+   "text": "693 989",
+   "words": [
+    {
+     "text": "693",
+     "box": {
+      "x": 225,
+      "y": 245,
+      "width": 24,
+      "height": 10
+     }
+    },
+    {
+     "text": "989",
+     "box": {
+      "x": 253,
+      "y": 245,
+      "width": 24,
+      "height": 10
+     }
+    }
+   ]
+  },
+  {
+   "text": "6 949 998",
+   "words": [
+    {
+     "text": "6",
+     "box": {
+      "x": 212,
+      "y": 287,
+      "width": 8,
+      "height": 10
+     }
+    },
+    {
+     "text": "949",
+     "box": {
+      "x": 224,
+      "y": 287,
+      "width": 25,
+      "height": 10
+     }
+    },
+    {
+     "text": "998",
+     "box": {
+      "x": 254,
+      "y": 287,
+      "width": 23,
+      "height": 10
+     }
+    }
+   ]
+  },
+  {
+   "text": "ACHETER",
+   "words": [
+    {
+     "text": "ACHETER",
+     "box": {
+      "x": 318,
+      "y": 246,
+      "width": 69,
+      "height": 9
+     }
+    }
+   ]
+  },
+  {
+   "text": "ACHETER",
+   "words": [
+    {
+     "text": "ACHETER",
+     "box": {
+      "x": 318,
+      "y": 287,
+      "width": 69,
+      "height": 9
+     }
+    }
+   ]
+  }
+ ]
+}

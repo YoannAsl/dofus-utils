@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image, ImageGrab
 
 from .parser import parse_auction_ocr, result_to_dict
-from .windows_ocr import run_windows_ocr
+from .windows_ocr import run_windows_ocr_upscaled
 
 
 def parse_crop(value: str) -> tuple[int, int, int, int]:
@@ -157,7 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with TemporaryDirectory() as tmp:
             image_path = prepare_image(args, Path(tmp))
-            ocr_payload = run_windows_ocr(image_path)
+            ocr_payload = run_windows_ocr_upscaled(image_path)
 
             if args.debug_ocr_json:
                 debug_path = args.debug_ocr_json.expanduser().resolve()
