@@ -15,3 +15,4 @@ While breeding, the player pastes mount names into Dofus: the parents into the s
 - The server writes the clipboard, because a background tab may not.
 - Births and keys arrive by long polling: each request waits up to 20 s for the next event and keeps the watcher alive. A returning network request is not throttled in a background tab, unlike timers.
 - Cards already read are remembered: a second reading of the same card (sex now readable) updates the first. A birth ticks its plan row once; if the second reading picks another row, the first is unticked.
+- Twins come out of the same pairing: the first card ticked it, so a sibling stays on that pairing instead of moving on to the next one. Identical twins share a name, so a sibling is told apart by its card, not its name; its name is copied once the first twin's is pasted.
