@@ -37,11 +37,11 @@ interface Page<T> {
 }
 
 export const FM_JOB_GROUPS = [
-  { id: "all", label: "Tous métiers FM", typeIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 19, 82] },
+  { id: "all", label: "Tous métiers FM", typeIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 19, 82, 271] },
   { id: "jeweller", label: "Joaillomage", typeIds: [1, 9] },
   { id: "shoemaker", label: "Cordomage", typeIds: [10, 11] },
   { id: "tailor", label: "Costumage", typeIds: [16, 17] },
-  { id: "smith", label: "Forgemage armes", typeIds: [5, 6, 7, 8, 19] },
+  { id: "smith", label: "Forgemage armes", typeIds: [5, 6, 7, 8, 19, 271] },
   { id: "carver", label: "Sculptemage", typeIds: [2, 3, 4] },
   { id: "shield", label: "Façomage", typeIds: [82] },
 ] as const;
