@@ -81,12 +81,12 @@ describe("shatter", () => {
     expect(calculateBreakEvenCoefficient(0, 100, 2415)).toBeNull();
   });
 
-  it("values a logged break at current prices and flags missing ones", () => {
-    const prices: Record<string, number> = { "1": 10 };
-    const result = calculateBreakResult(
-      { unitCost: 100, quantity: 2, runes: [{ id: "1", quantity: 30 }, { id: "2", quantity: 5 }] },
-      (id) => prices[id] ?? null,
-    );
+  it("values a logged break at the rune prices saved with it and flags missing ones", () => {
+    const result = calculateBreakResult({
+      unitCost: 100,
+      quantity: 2,
+      runes: [{ id: "1", quantity: 30, price: 10 }, { id: "2", quantity: 5, price: null }],
+    });
     expect(result).toEqual({ cost: 200, value: 300, missing: 1, profit: 100, roi: 0.5 });
   });
 });
@@ -140,7 +140,7 @@ describe("parsing", () => {
     const valid = { id: "a", date: "2026-11-01T10:00:00.000Z", itemName: "Gelano", quantity: 1, unitCost: 100, coefficient: 80, runes: [{ id: "1519", quantity: 3 }] };
     const entries = parseBrisageEntries([valid, { ...valid, id: "b", quantity: 0 }, { ...valid, id: "c", runes: [{ id: "999999", quantity: 1 }] }, null]);
     expect(entries.map((entry) => entry.id)).toEqual(["a"]);
-    expect(entries[0]).toMatchObject({ itemId: null, iconId: null, level: null, runes: [{ id: "1519", quantity: 3 }] });
+    expect(entries[0]).toMatchObject({ itemId: null, iconId: null, level: null, runes: [{ id: "1519", quantity: 3, price: null }] });
   });
 });
 
