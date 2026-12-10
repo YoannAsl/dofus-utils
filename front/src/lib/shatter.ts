@@ -3,17 +3,14 @@ import { round2 } from "@/lib/format";
 export interface BreakEntryRune {
   id: string;
   quantity: number;
+  price: number | null;
 }
 
-export function calculateBreakResult(
-  entry: { unitCost: number; quantity: number; runes: BreakEntryRune[] },
-  readRunePrice: (id: string) => number | null,
-) {
+export function calculateBreakResult(entry: { unitCost: number; quantity: number; runes: BreakEntryRune[] }) {
   const cost = entry.unitCost * entry.quantity;
   let value = 0;
   let missing = 0;
-  for (const { id, quantity } of entry.runes) {
-    const price = readRunePrice(id);
+  for (const { quantity, price } of entry.runes) {
     if (price === null) missing++;
     else value += price * quantity;
   }

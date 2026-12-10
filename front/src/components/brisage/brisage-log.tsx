@@ -37,7 +37,7 @@ import {
 } from "@/stores/brisage";
 import { getPrice, usePrice, usePriceReader } from "@/stores/prices";
 
-function readDraft(draft: BrisageDraft) {
+function readDraft(draft: BrisageDraft, readRunePrice: (id: string) => number | null) {
   const errors: string[] = [];
   const quantity = Number(draft.quantity);
   const unitCost = parsePrice(draft.unitCost);
@@ -61,6 +61,8 @@ function readDraft(draft: BrisageDraft) {
   }
   if (!runeTotals.size) errors.push("Ajoute au moins une rune obtenue.");
 
+  const original = useBrisageStore.getState().entries.find((candidate) => candidate.id === draft.editingId);
+  const savedPrice = (id: string) => original?.runes.find((rune) => rune.id === id)?.price ?? null;
   const item = draft.item;
   const entry: BrisageEntry = {
     id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -72,7 +74,7 @@ function readDraft(draft: BrisageDraft) {
     quantity,
     unitCost: unitCost ?? 0,
     coefficient,
-    runes: [...runeTotals].map(([id, runeQuantity]) => ({ id, quantity: runeQuantity })),
+    runes: [...runeTotals].map(([id, runeQuantity]) => ({ id, quantity: runeQuantity, price: savedPrice(id) ?? readRunePrice(id) })),
   };
   return { errors, entry };
 }
@@ -93,10 +95,9 @@ function editEntry(entry: BrisageEntry) {
 export function BrisageLog() {
   const entries = useBrisageStore((state) => state.entries);
   const editingId = useBrisageStore((state) => state.draft.editingId);
-  const readPrice = usePriceReader();
   const [pendingDelete, setPendingDelete] = useState<BrisageEntry | null>(null);
 
-  const rows = entries.map((entry) => ({ entry, result: calculateBreakResult(entry, readPrice) }));
+  const rows = entries.map((entry) => ({ entry, result: calculateBreakResult(entry) }));
   const totals = rows.reduce(
     (sum, { entry, result }) => ({
       items: sum.items + entry.quantity,
@@ -112,7 +113,7 @@ export function BrisageLog() {
     <>
       <PageHeader
         title="Suivi des brisages"
-        description="La valeur des runes suit les prix saisis dans Prix des runes."
+        description="Chaque brisage garde le prix des runes au moment où il est enregistré."
       />
       <BrisageForm />
 
@@ -129,7 +130,7 @@ export function BrisageLog() {
           meta={
             totals.missing
               ? `Valeur partielle · ${totals.missing} prix de rune ${plural(totals.missing, "manquant")}`
-              : "Aux prix HDV actuels des runes."
+              : "Aux prix HDV des runes au moment de chaque brisage."
           }
         />
         <Metric
@@ -178,9 +179,8 @@ export function BrisageLog() {
                   <TableCell className="text-right tabular-nums">{formatMoney(result.cost)} k</TableCell>
                   <TableCell className="max-w-64 whitespace-normal">
                     <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-sm">
-                      {entry.runes.map(({ id, quantity }) => {
+                      {entry.runes.map(({ id, quantity, price }) => {
                         const rune = runeById.get(id)!;
-                        const price = readPrice(id);
                         return (
                           <span key={id} title={price === null ? "Prix manquant" : `${formatMoney(price)} k/u`} className={cn(price === null && "text-warning")}>
                             {formatQuantity(quantity)} {shortRuneName(rune)}
@@ -276,13 +276,13 @@ function BrisageForm() {
     change({ runes: [...draft.runes, draftRune()] });
   };
 
-  const { entry } = readDraft(draft);
-  const preview = calculateBreakResult(entry, readPrice);
+  const { entry } = readDraft(draft, readPrice);
+  const preview = calculateBreakResult(entry);
   const editing = draft.editingId !== null;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const { errors: next, entry: submitted } = readDraft(draft);
+    const { errors: next, entry: submitted } = readDraft(draft, readPrice);
     if (next.length) {
       setErrors(next);
       return;

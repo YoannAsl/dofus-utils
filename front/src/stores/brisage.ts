@@ -3,6 +3,7 @@ import type { DofusItem } from "@/lib/dofusdb";
 import { runeById } from "@/lib/runes";
 import type { BreakEntryRune } from "@/lib/shatter";
 import { readStorage, writeStorage } from "@/lib/storage";
+import { getPrice, usePriceStore } from "@/stores/prices";
 
 const BRISAGE_STORAGE_KEY = "dofus-brisage-log-v1";
 const COEFFICIENT_STORAGE_KEY = "dofus-brisage-coefficients-v1";
@@ -29,8 +30,9 @@ export function parseBrisageEntries(values: unknown): BrisageEntry[] {
     const runeEntries: unknown[] = Array.isArray(value?.runes) ? value.runes : [];
     const parsedRunes = runeEntries
       .map((rune) => {
-        const entry = rune as { id?: unknown; quantity?: unknown } | null;
-        return { id: String(entry?.id), quantity: Number(entry?.quantity) };
+        const entry = rune as { id?: unknown; quantity?: unknown; price?: unknown } | null;
+        const price = Number(entry?.price);
+        return { id: String(entry?.id), quantity: Number(entry?.quantity), price: entry?.price != null && Number.isFinite(price) && price > 0 ? price : null };
       })
       .filter((rune) => runeById.has(rune.id) && Number.isInteger(rune.quantity) && rune.quantity > 0);
     if (
@@ -116,10 +118,25 @@ export function saveEntries(entries: BrisageEntry[]) {
   useBrisageStore.setState({ entries });
 }
 
+function priceUnpricedRunes() {
+  const { entries } = useBrisageStore.getState();
+  let changed = false;
+  const next = entries.map((entry) => {
+    if (entry.runes.every((rune) => rune.price !== null || getPrice(rune.id) === null)) return entry;
+    changed = true;
+    return { ...entry, runes: entry.runes.map((rune) => (rune.price === null ? { ...rune, price: getPrice(rune.id) } : rune)) };
+  });
+  if (changed) saveEntries(next);
+}
+
+priceUnpricedRunes();
+usePriceStore.subscribe(priceUnpricedRunes);
+
 export function mergeBrisageEntries(incoming: unknown) {
   const byId = new Map(useBrisageStore.getState().entries.map((entry) => [entry.id, entry]));
   for (const entry of parseBrisageEntries(incoming)) byId.set(entry.id, entry);
   saveEntries([...byId.values()].sort((a, b) => b.date.localeCompare(a.date)));
+  priceUnpricedRunes();
 }
 
 export function saveCoefficient(itemId: number, coefficient: number) {
