@@ -14,9 +14,12 @@ const reading = (vitality, critical) => ({
 export default async function ({ page, base, step, shot, aria, storage, save, check }) {
   const readings = [];
   let sequence = 0;
+  let latestRequest = 0;
   await page.route(/\/api\/smithmagic/, async (route) => {
-    while (!readings.length && !page.isClosed()) await new Promise((resolve) => setTimeout(resolve, 50));
-    if (page.isClosed()) return;
+    const request = ++latestRequest;
+    const abandoned = () => page.isClosed() || request !== latestRequest;
+    while (!readings.length && !abandoned()) await new Promise((resolve) => setTimeout(resolve, 50));
+    if (abandoned()) return;
     await route.fulfill({ json: { cursor: `test:${++sequence}`, status: "watching", reading: readings.shift() } }).catch(() => {});
   });
 
@@ -91,4 +94,37 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
   await page.waitForFunction(() => /\+65.990/.test(document.querySelector('table[aria-label="Bilan par objet"]')?.innerText ?? ""));
   check(true, "the margin is 65 990 k, net of the craft and the forgemagie");
   await shot("sold");
+
+  step("Record an item whose name has scrolled out of the history: its ranges identify it");
+  const unnamed = (vitality) => ({
+    item: "",
+    reliquat: 2.4,
+    rows: [
+      ["Vitalité", 251, 300, false, [11042, 365, vitality]],
+      ["Intelligence", 61, 80, false, [3790, 1114, 44]],
+      ["Agilité", 16, 25, false, [2909, 525, 162]],
+      ["Sagesse", 31, 40, false, [1189, 178, 0]],
+      ["Prospection", 16, 20, false, [1126, 73, 0]],
+      ["Résistances Critiques", 11, 15, false, [1408, 0, 0]],
+    ].map(([label, min, max, percent, stock]) => ({ label, min, max, percent, stock, value: min, text: label })),
+  });
+  await page.getByRole("button", { name: "Lancer le suivi" }).click();
+  readings.push(unnamed(197), unnamed(195));
+  const found = page.getByRole("region", { name: "Forgemagie · Amulette Séculaire" });
+  await found.waitFor({ timeout: 20_000 });
+  check((await found.getByLabel("Quantité · Rune Ra Vi").inputValue()) === "2", "2 Ra Vi counted on Amulette Séculaire, found on DofusDB by its ranges");
+  await shot("found-by-ranges");
+  await page.getByRole("button", { name: "Arrêter" }).click();
+
+  step("Choose the item before recording: the runes go to it whatever the forge shows");
+  await page.getByLabel("Objet à forgemager").fill("Gelano");
+  const gelano = page.getByRole("button", { name: /^Gelano Niv\./ }).first();
+  await gelano.waitFor({ timeout: 20_000 });
+  await gelano.click();
+  await page.getByRole("button", { name: "Lancer le suivi" }).click();
+  readings.push(unnamed(195), unnamed(194));
+  const chosen = page.getByRole("region", { name: "Forgemagie · Gelano" });
+  await chosen.waitFor();
+  check((await chosen.getByLabel("Quantité · Rune Ra Vi").inputValue()) === "1", "1 Ra Vi counted on the chosen Gelano");
+  await shot("chosen-item");
 }

@@ -1,3 +1,4 @@
+import type { DofusItem, EffectRange } from "@/lib/dofusdb";
 import { runes, type Rune } from "@/lib/runes";
 import { editDistance, matchEffect, type FmReading } from "@/lib/smithmagic";
 import { normalizeText } from "@/lib/text";
@@ -5,6 +6,9 @@ import { normalizeText } from "@/lib/text";
 const MAX_UNSEEN_DROP_TO_INFERRED_STOCK = 3;
 const LARGEST_INFERRED_STOCK = 1;
 const MAX_NAME_DIFFERENCE = 0.15;
+const MIN_SHARED_RANGES = 0.6;
+const MIN_IDENTIFYING_RANGES = 3;
+const MIN_ITEM_MATCH = 0.7;
 
 export interface StockTrack {
   stock: number;
@@ -75,4 +79,60 @@ export function sameItemName(a: string, b: string) {
 
 export function isExactItemName(a: string, b: string) {
   return itemKey(a) === itemKey(b);
+}
+
+export interface ForgeItem {
+  name: string;
+  ranges: ReadonlyMap<number, EffectRange>;
+}
+
+export function readForgeItem(reading: FmReading): ForgeItem {
+  const ranges = new Map<number, EffectRange>();
+  for (const row of reading.rows) {
+    const effect = matchEffect(row.label, row.percent);
+    if (!effect || row.min === null || row.max === null || ranges.has(effect.characteristic)) continue;
+    ranges.set(effect.characteristic, { characteristic: effect.characteristic, min: row.min, max: row.max });
+  }
+  return { name: reading.item, ranges };
+}
+
+export function isSameForgeItem(a: ForgeItem, b: ForgeItem) {
+  if (a.name && b.name) return sameItemName(a.name, b.name);
+  const shared = [...a.ranges.values()].filter((range) => b.ranges.has(range.characteristic));
+  if (!shared.length) return true;
+  const equal = shared.filter((range) => {
+    const other = b.ranges.get(range.characteristic)!;
+    return range.min === other.min && range.max === other.max;
+  });
+  return equal.length / shared.length >= MIN_SHARED_RANGES;
+}
+
+export function mergeForgeItem(known: ForgeItem, read: ForgeItem): ForgeItem {
+  return { name: known.name || read.name, ranges: new Map([...read.ranges, ...known.ranges]) };
+}
+
+export function identifyingRanges(ranges: ForgeItem["ranges"]): EffectRange[][] {
+  const distinctive = [...ranges.values()].filter((range) => range.min > 0 && range.max > range.min).sort((a, b) => b.max - a.max);
+  if (distinctive.length < MIN_IDENTIFYING_RANGES) return [];
+  const starts = [0, 3, 1].filter((start) => start + MIN_IDENTIFYING_RANGES <= distinctive.length);
+  return starts.map((start) => distinctive.slice(start, start + MIN_IDENTIFYING_RANGES));
+}
+
+export function bestItemForRanges(items: DofusItem[], ranges: ForgeItem["ranges"]): DofusItem | null {
+  const scored = items
+    .map((item) => {
+      const matched = [...ranges.values()].filter((range) =>
+        item.effects?.some(
+          (effect) =>
+            effect.characteristic === range.characteristic &&
+            Math.abs(effect.from) === Math.abs(range.min) &&
+            Math.abs(effect.to || effect.from) === Math.abs(range.max),
+        ),
+      );
+      return { item, score: matched.length / ranges.size };
+    })
+    .sort((a, b) => b.score - a.score);
+  const [best, second] = scored;
+  if (!best || best.score < MIN_ITEM_MATCH || best.score === second?.score) return null;
+  return best.item;
 }

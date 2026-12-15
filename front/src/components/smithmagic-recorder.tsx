@@ -16,6 +16,7 @@ import type { RuneUse } from "@/lib/smithmagic-log";
 import { usePriceReader } from "@/stores/prices";
 import { FORGE_STATUS_TEXT } from "@/stores/smithmagic";
 import {
+  chooseFmItem,
   deleteSession,
   restoreSession,
   saveSessionAsTrade,
@@ -44,8 +45,10 @@ function usePricedRunes(session: FmSession) {
 }
 
 export function SmithmagicRecorder() {
-  const { recording, status, itemInForge, stocksRead, sessions } = useSmithmagicLogStore();
-  const unreadableStocks = recording && status === "watching" && itemInForge && !stocksRead;
+  const { recording, status, chosenItem, itemInForge, stocksRead, sessions } = useSmithmagicLogStore();
+  const [search, setSearch] = useState(chosenItem?.name ?? "");
+  const reading = recording && status === "watching";
+  const item = chosenItem?.name || itemInForge || (reading && stocksRead ? "objet non reconnu" : "");
 
   return (
     <Card>
@@ -57,8 +60,8 @@ export function SmithmagicRecorder() {
               {recording ? (
                 <>
                   {FORGE_STATUS_TEXT[status]}
-                  {itemInForge ? ` · ${itemInForge}` : ""}
-                  {unreadableStocks ? " · stocks de runes illisibles" : ""}
+                  {item ? ` · ${item}` : ""}
+                  {reading && !stocksRead ? " · stocks de runes illisibles" : ""}
                 </>
               ) : (
                 "Compte les runes que tu passes en lisant leurs stocks dans l’atelier."
@@ -77,6 +80,24 @@ export function SmithmagicRecorder() {
             </Button>
           )}
         </div>
+        {recording ? null : (
+          <Field className="max-w-sm">
+            <FieldLabel htmlFor="fmChosenItem">Objet à forgemager</FieldLabel>
+            <ItemSearch
+              id="fmChosenItem"
+              scope="equipment"
+              search={searchEquipment}
+              emptyLabel="Aucun équipement trouvé."
+              placeholder="Vide : reconnu dans l’atelier"
+              value={search}
+              onValueChange={(value) => {
+                setSearch(value);
+                chooseFmItem(null);
+              }}
+              onSelect={(found) => chooseFmItem(toSessionItem(found))}
+            />
+          </Field>
+        )}
         {sessions.map((session) => (
           <SessionCard key={session.id} session={session} />
         ))}
@@ -88,7 +109,7 @@ export function SmithmagicRecorder() {
 function SessionCard({ session }: { session: FmSession }) {
   const { rows, count, total, missing } = usePricedRunes(session);
   const [search, setSearch] = useState(session.readName);
-  const name = session.item?.name ?? session.readName;
+  const name = session.item?.name || session.readName || "Objet inconnu";
 
   function discard() {
     deleteSession(session.id);

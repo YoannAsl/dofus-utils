@@ -76,6 +76,18 @@ class ReadWindowTests(unittest.TestCase):
         self.assertEqual([row.label for row in reading.rows[7:9]], ["Dommages Feu", "Dommages Air"])
         self.assertEqual(reading.rows[11], FmRow(7, 10, 10, False, "Résistances Air", "10 Résistances Air"))
 
+    def test_does_not_take_a_scrolled_history_line_for_the_item(self) -> None:
+        payload = fixture("smithmagic_window_windows_ocr.json")
+        for line in payload["lines"]:
+            if line["text"] == "ANNEAU DE PADGREF":
+                line["text"] = "-1 Résistance Critiques"
+
+        reading = read_window(ocr_lines(payload))
+
+        assert reading is not None
+        self.assertEqual(reading.item, "")
+        self.assertEqual(len(reading.rows), 13)
+
     def test_stops_at_the_end_of_the_table_without_the_history_button(self) -> None:
         reading = read_window(ocr_lines(fixture("smithmagic_tall_window_windows_ocr.json")))
 

@@ -1,6 +1,18 @@
 import { describe, expect, test } from "vitest";
 import type { FmReading } from "@/lib/smithmagic";
-import { addRuneUses, followReading, followStock, sameItemName, type RuneUse, type StockTrack, type StockTracks } from "@/lib/smithmagic-log";
+import {
+  addRuneUses,
+  bestItemForRanges,
+  followReading,
+  followStock,
+  identifyingRanges,
+  isSameForgeItem,
+  readForgeItem,
+  sameItemName,
+  type RuneUse,
+  type StockTrack,
+  type StockTracks,
+} from "@/lib/smithmagic-log";
 import { ledgerResult, parseTradeEntries, summarizeTrades, type TradeEntry } from "@/lib/trades";
 
 function usedOver(...stocks: number[]) {
@@ -102,5 +114,50 @@ describe("smithmagic in the ledger", () => {
     const saved = entry("smithmagic", 1, 400);
     const [parsed] = parseTradeEntries(JSON.parse(JSON.stringify([{ ...saved, runes: [...saved.runes!, { runeId: -1, count: 1, unitPrice: 1 }] }])));
     expect(parsed).toEqual(saved);
+  });
+});
+
+describe("recognising the item in the forge", () => {
+  const ranges: [string, number, number, boolean?][] = [
+    ["Vitalité", 251, 300],
+    ["Intelligence", 61, 80],
+    ["Agilité", 16, 25],
+    ["Sagesse", 31, 40],
+    ["PA", 1, 1],
+    ["Prospection", 16, 20],
+    ["Résistance Neutre", 6, 8, true],
+  ];
+  const forge = (rows: typeof ranges, item = "") =>
+    readForgeItem({ item, reliquat: null, rows: rows.map(([label, min, max, percent = false]) => ({ label, min, max, percent, value: min, text: label })) });
+  const effect = (characteristic: number, from: number, to: number) => ({ effectId: 0, characteristic, from, to });
+  const seculaire = {
+    id: 14080,
+    name: "Amulette Séculaire",
+    effects: [effect(11, 251, 300), effect(15, 61, 80), effect(14, 16, 25), effect(12, 31, 40), effect(1, 1, 0), effect(48, 16, 20), effect(37, 6, 8)],
+  };
+
+  test("keeps the same item when its name scrolls away or a range is misread", () => {
+    const named = forge(ranges, "AMULETTE SÉCULAIRE");
+    expect(isSameForgeItem(named, forge(ranges))).toBe(true);
+    expect(isSameForgeItem(named, forge([["Vitalité", 25, 300], ...ranges.slice(1)]))).toBe(true);
+    expect(isSameForgeItem(named, forge([["Vitalité", 71, 100], ["Intelligence", 41, 60], ["Agilité", 41, 60], ["Sagesse", 31, 40]]))).toBe(false);
+  });
+
+  test("finds the item from its ranges alone", () => {
+    const { ranges: read } = forge(ranges);
+    expect(identifyingRanges(read)[0]).toEqual([
+      { characteristic: 11, min: 251, max: 300 },
+      { characteristic: 15, min: 61, max: 80 },
+      { characteristic: 12, min: 31, max: 40 },
+    ]);
+    const other = { id: 1, name: "Autre", effects: seculaire.effects.slice(0, 3) };
+    expect(bestItemForRanges([other, seculaire], read)?.id).toBe(14080);
+  });
+
+  test("does not guess between equal or poor matches", () => {
+    const { ranges: read } = forge(ranges);
+    expect(bestItemForRanges([seculaire, { ...seculaire, id: 2 }], read)).toBeNull();
+    expect(bestItemForRanges([{ id: 1, effects: seculaire.effects.slice(0, 3) }], read)).toBeNull();
+    expect(identifyingRanges(forge(ranges.slice(0, 2)).ranges)).toEqual([]);
   });
 });

@@ -19,6 +19,8 @@ CHANGED_PIXEL_LEVEL = 40
 CHANGED_PIXELS = 4
 TABLE_GAP = 2.5
 OCR_TARGET_WIDTH = 6000
+HISTORY_WIDTH = 0.75
+MIN_UPPERCASE_SHARE = 0.8
 MAX_UPSCALE = 3
 NUMBER_TOKEN = re.compile(r"^[-−–]?[0-9IlO|oSB]+%?$")
 DIGIT_FIXES = str.maketrans({"I": "1", "l": "1", "|": "1", "O": "0", "o": "0", "S": "5", "B": "8", "−": "-", "–": "-"})
@@ -107,11 +109,16 @@ def _reliquat_line(lines: list[OcrLine], headers: Headers) -> OcrLine | None:
     return max(candidates, key=lambda line: line.box.y0, default=None)
 
 
+def _is_item_title(text: str) -> bool:
+    letters = [letter for letter in text if letter.isalpha()]
+    return len(letters) > 2 and sum(letter.isupper() for letter in letters) >= MIN_UPPERCASE_SHARE * len(letters)
+
+
 def _item_line(lines: list[OcrLine], headers: Headers) -> OcrLine | None:
     candidates = [
         line
         for line in lines
-        if line.box.x1 < headers.min.x0 and abs(line.box.center_y - headers.min.center_y) < headers.unit and re.search(r"[A-Za-z]{2}", line.text)
+        if line.box.x1 < headers.min.x0 and abs(line.box.center_y - headers.min.center_y) < headers.unit and _is_item_title(line.text)
     ]
     return max(candidates, key=lambda line: line.box.x1, default=None)
 
@@ -129,7 +136,7 @@ def locate_window(lines: list[OcrLine]) -> Box | None:
     reliquat = _reliquat_line(lines, headers)
     bottom = _bottom_line(lines, headers)
     return Box(
-        (item.box.x0 if item else headers.min.x0 - 10 * unit) - unit,
+        min(item.box.x0 - unit if item else math.inf, headers.min.x0 - HISTORY_WIDTH * (headers.modif.x0 - headers.min.x0)),
         (reliquat.box.y0 if reliquat else headers.min.y0 - 4 * unit) - unit,
         headers.modif.x0 - 0.2 * unit,
         bottom.box.y1 + unit if bottom else math.inf,

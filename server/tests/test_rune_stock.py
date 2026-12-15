@@ -41,6 +41,14 @@ class ReadStocksTests(unittest.TestCase):
                 geometry = TableGeometry(min_x=GEOMETRY.min_x * scale, modif_x=GEOMETRY.modif_x * scale, span=GEOMETRY.span * scale)
                 self.assertEqual(read_stocks(image, geometry, [center * scale for center in ROW_CENTERS]), STOCKS)
 
+    def test_separates_columns_that_almost_touch(self) -> None:
+        image = Image.open(FIXTURES / "smithmagic_tight_stocks.png").convert("RGB")
+        for scale in (1, 1.28, 1.5, 2):
+            with self.subTest(scale=scale):
+                scaled = image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
+                rows = read_stocks(scaled, TableGeometry(min_x=-281 * scale, modif_x=8 * scale, span=289 * scale), [46 * scale, 81 * scale, 186.5 * scale])
+                self.assertEqual(rows, [(11042, 365, 197), (3790, 1114, 44), (2, 0, 0)])
+
     def test_leaves_a_row_cut_by_the_window_edge_unread(self) -> None:
         self.assertEqual(read_stocks(self.image, GEOMETRY, [self.image.height - 2]), [(None, None, None)])
 

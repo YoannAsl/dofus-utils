@@ -11,6 +11,8 @@ MAX_UPSCALE = 5
 WHITE_LEVEL = 170
 MAX_GLYPH_DISTANCE = 0.3
 MIN_GLYPH_MARGIN = 0.03
+MAX_WORN_GLYPH_DISTANCE = 0.4
+MIN_WORN_GLYPH_MARGIN = 0.08
 FLAT_CELL_CONTRAST = 60
 
 DIGIT_HEIGHT = 0.0245
@@ -20,8 +22,8 @@ CELL_RIGHT = 0.074
 CELL_HALF_HEIGHT = 0.035
 COLUMN_PITCH = 0.1215
 COLUMN_TOLERANCE = 0.012
-MAX_DIGIT_GAP = 0.010
-NEXT_COLUMN_REACH = 0.024
+MAX_DIGIT_GAP = 0.018
+NEXT_COLUMN_REACH = 0.0175
 TABLE_RIGHT = 0.64
 
 GLYPHS = {
@@ -88,7 +90,7 @@ def _read_cell(image: Image.Image, geometry: TableGeometry, column: int, center:
     digits = _digits_on_line(number.resize((number.width * factor, number.height * factor), Image.LANCZOS), span * factor)
     own = [digit for digit in digits if digit.x0 < next_column * factor]
     if own:
-        return _classify(_number_from(digits, MAX_DIGIT_GAP * span * factor), own)
+        return _classify(own, MAX_DIGIT_GAP * span * factor)
 
     cell = image.crop((round(digit_x + CELL_LEFT * span), round(top), round(digit_x + CELL_RIGHT * span), round(bottom)))
     darkest, brightest = cell.convert("L").getextrema()
@@ -100,15 +102,6 @@ def _digits_on_line(number: Image.Image, span: float) -> list[_Blob]:
     blobs = _join_split_digits(_white_blobs(number), expected)
     digits = sorted((blob for blob in blobs if 0.75 * expected < blob.height < 1.35 * expected and 0.3 * expected < blob.width), key=lambda blob: blob.x0)
     return [blob for blob in digits if abs(blob.y0 - digits[0].y0) < 0.25 * expected]
-
-
-def _number_from(digits: list[_Blob], max_gap: float) -> list[_Blob]:
-    number = digits[:1]
-    for blob in digits[1:]:
-        if blob.x0 - number[-1].x1 > max_gap:
-            break
-        number.append(blob)
-    return number
 
 
 def _white_blobs(image: Image.Image) -> list[_Blob]:
@@ -150,8 +143,8 @@ def _join_split_digits(blobs: list[_Blob], expected: float) -> list[_Blob]:
     return whole
 
 
-def _classify(number: list[_Blob], own: list[_Blob]) -> int | None:
-    if len(number) < len(own):
+def _classify(number: list[_Blob], max_gap: float) -> int | None:
+    if any(after.x0 - before.x1 > max_gap for before, after in zip(number, number[1:])):
         return None
     digits = [_digit(blob) for blob in number]
     return None if None in digits else int("".join(digit for digit in digits if digit))
@@ -168,4 +161,7 @@ def _digit(blob: _Blob) -> str | None:
         for digit, glyph, glyph_aspect in _GLYPHS
     )
     best, second = scores[0], scores[1]
-    return best[1] if best[0] <= MAX_GLYPH_DISTANCE and second[0] - best[0] >= MIN_GLYPH_MARGIN else None
+    distance, margin = best[0], second[0] - best[0]
+    clear = distance <= MAX_GLYPH_DISTANCE and margin >= MIN_GLYPH_MARGIN
+    worn = distance <= MAX_WORN_GLYPH_DISTANCE and margin >= MIN_WORN_GLYPH_MARGIN
+    return best[1] if clear or worn else None

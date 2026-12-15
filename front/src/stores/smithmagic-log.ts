@@ -1,8 +1,21 @@
 import { create } from "zustand";
-import { itemName, searchEquipment, type DofusItem } from "@/lib/dofusdb";
+import { itemName, searchEquipment, searchEquipmentByRanges, type DofusItem } from "@/lib/dofusdb";
 import { runeById } from "@/lib/runes";
 import type { FmReading } from "@/lib/smithmagic";
-import { addRuneUses, followReading, isExactItemName, sameItemName, type RuneUse, type StockTracks } from "@/lib/smithmagic-log";
+import {
+  addRuneUses,
+  bestItemForRanges,
+  followReading,
+  identifyingRanges,
+  isExactItemName,
+  isSameForgeItem,
+  mergeForgeItem,
+  readForgeItem,
+  sameItemName,
+  type ForgeItem,
+  type RuneUse,
+  type StockTracks,
+} from "@/lib/smithmagic-log";
 import { readStorage, writeStorage } from "@/lib/storage";
 import type { TradeEntry } from "@/lib/trades";
 import { getPrice } from "@/stores/prices";
@@ -30,6 +43,7 @@ export interface FmSession {
 interface SmithmagicLogState {
   recording: boolean;
   status: ForgeStatus;
+  chosenItem: FmSessionItem | null;
   itemInForge: string;
   stocksRead: boolean;
   sessions: FmSession[];
@@ -61,6 +75,7 @@ function parseSessions(values: unknown): FmSession[] {
 export const useSmithmagicLogStore = create<SmithmagicLogState>(() => ({
   recording: false,
   status: "connecting",
+  chosenItem: null,
   itemInForge: "",
   stocksRead: false,
   sessions: parseSessions(readStorage(SESSION_STORAGE_KEY)),
@@ -69,7 +84,6 @@ export const useSmithmagicLogStore = create<SmithmagicLogState>(() => ({
 const set = useSmithmagicLogStore.setState;
 let stopWatching: (() => void) | null = null;
 let tracks: StockTracks = new Map();
-let sessionsOfThisRun = new Set<string>();
 
 function saveSessions(sessions: FmSession[]) {
   writeStorage(SESSION_STORAGE_KEY, sessions);
@@ -89,43 +103,96 @@ export function toSessionItem(item: DofusItem): FmSessionItem {
   return { id: Number(item.id), name: itemName(item), iconId: item.iconId ?? null, level: item.level ?? null };
 }
 
-async function findItem(session: FmSession) {
-  try {
-    const found = (await searchEquipment(session.readName)).find((item) => isExactItemName(itemName(item), session.readName));
-    if (found) updateSession(session.id, (current) => ({ ...current, item: current.item ?? toSessionItem(found) }));
-  } catch {
-    return;
-  }
+interface TrackedForgeItem {
+  forge: ForgeItem;
+  item: FmSessionItem | null;
+  sessionId: string | null;
+  rangesTried: number;
+  nameTried: boolean;
 }
 
-function recordUses(name: string, uses: RuneUse[]) {
+let forgeItems: TrackedForgeItem[] = [];
+let currentForgeItem: TrackedForgeItem | null = null;
+
+async function findItem({ name, ranges }: ForgeItem): Promise<DofusItem | null> {
+  for (const subset of identifyingRanges(ranges)) {
+    const found = bestItemForRanges(await searchEquipmentByRanges(subset), ranges);
+    if (found) return found;
+  }
+  if (!name) return null;
+  return (await searchEquipment(name)).find((item) => isExactItemName(itemName(item), name)) ?? null;
+}
+
+async function identify(tracked: TrackedForgeItem) {
+  const { forge } = tracked;
+  if (tracked.item || (forge.ranges.size <= tracked.rangesTried && (!forge.name || tracked.nameTried))) return;
+  tracked.rangesTried = forge.ranges.size;
+  tracked.nameTried = Boolean(forge.name);
+  const craft = forge.name ? knownCraft(forge.name) : null;
+  const found = craft ?? (await findItem(forge).then((item) => item && toSessionItem(item), () => null));
+  if (!found || tracked.item) return;
+  tracked.item = found;
+  if (tracked.sessionId) updateSession(tracked.sessionId, (session) => ({ ...session, item: session.item ?? found }));
+  if (tracked === currentForgeItem) set({ itemInForge: found.name });
+}
+
+function trackForgeItem(reading: FmReading): TrackedForgeItem {
+  const { chosenItem } = useSmithmagicLogStore.getState();
+  const read = readForgeItem(reading);
+  const isRead = (tracked: TrackedForgeItem) => Boolean(chosenItem) || isSameForgeItem(tracked.forge, read);
+  let tracked = currentForgeItem && isRead(currentForgeItem) ? currentForgeItem : forgeItems.find(isRead);
+  if (tracked) {
+    tracked.forge = mergeForgeItem(tracked.forge, read);
+  } else {
+    tracked = { forge: read, item: chosenItem, sessionId: null, rangesTried: 0, nameTried: false };
+    forgeItems.push(tracked);
+  }
+  currentForgeItem = tracked;
+  void identify(tracked);
+  return tracked;
+}
+
+function recordUses(tracked: TrackedForgeItem, uses: RuneUse[]) {
   const { sessions } = useSmithmagicLogStore.getState();
-  const current = sessions.find((session) => sessionsOfThisRun.has(session.id) && sameItemName(session.readName, name));
-  if (current) {
-    updateSession(current.id, (session) => ({ ...session, runes: addRuneUses(session.runes, uses) }));
+  if (sessions.some((session) => session.id === tracked.sessionId)) {
+    updateSession(tracked.sessionId!, (session) => ({ ...session, runes: addRuneUses(session.runes, uses) }));
     return;
   }
   const runes = addRuneUses([], uses).filter((use) => use.count > 0);
   if (!runes.length) return;
-  const session: FmSession = { id: crypto.randomUUID(), startedAt: new Date().toISOString(), readName: name, item: knownCraft(name), runes, frozenPrices: {} };
-  sessionsOfThisRun.add(session.id);
+  const session: FmSession = {
+    id: crypto.randomUUID(),
+    startedAt: new Date().toISOString(),
+    readName: tracked.forge.name,
+    item: tracked.item,
+    runes,
+    frozenPrices: {},
+  };
+  tracked.sessionId = session.id;
   saveSessions([session, ...sessions]);
-  if (!session.item) void findItem(session);
 }
 
 export function handleForgeReading(reading: FmReading) {
-  const name = reading.item || useSmithmagicLogStore.getState().itemInForge;
-  set({ itemInForge: name, stocksRead: reading.rows.some((row) => row.stock?.some((stock) => stock !== null)) });
-  if (!name) return;
+  if (!reading.rows.length) return;
+  const tracked = trackForgeItem(reading);
+  set({
+    itemInForge: tracked.item?.name || tracked.forge.name,
+    stocksRead: reading.rows.some((row) => row.stock?.some((stock) => stock !== null)),
+  });
   const followed = followReading(tracks, reading);
   tracks = followed.tracks;
-  if (followed.uses.length) recordUses(name, followed.uses);
+  if (followed.uses.length) recordUses(tracked, followed.uses);
+}
+
+export function chooseFmItem(item: FmSessionItem | null) {
+  set({ chosenItem: item });
 }
 
 export function startFmRecording() {
   stopFmRecording();
   tracks = new Map();
-  sessionsOfThisRun = new Set();
+  forgeItems = [];
+  currentForgeItem = null;
   set({ recording: true, status: "connecting", itemInForge: "", stocksRead: false });
   stopWatching = watchForge(({ status, reading }) => {
     set({ status });
