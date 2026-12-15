@@ -46,7 +46,7 @@ class OcrTextEndpointTests(unittest.TestCase):
             headers={"Content-Type": "image/png"},
             method="POST",
         )
-        with patch("dofus_ocr.server.run_windows_ocr", return_value=STABLE_OCR):
+        with patch("dofus_ocr.server.recognize_file", return_value=STABLE_OCR):
             with urlopen(request) as response:
                 payload = json.loads(response.read())
 

@@ -16,7 +16,7 @@ from uuid import uuid4
 from . import births as births_module
 from .births import BirthWatcher, event_to_dict
 from .parser import parse_auction_ocr, result_to_dict
-from .windows_ocr import run_windows_ocr, run_windows_ocr_upscaled
+from .windows_ocr import recognize_file, recognize_file_upscaled
 from . import windows_ocr
 
 
@@ -228,7 +228,7 @@ class RunesOcrHandler(SimpleHTTPRequestHandler):
         with TemporaryDirectory() as tmp:
             image_path = Path(tmp) / f"rune-capture{extension}"
             image_path.write_bytes(image_bytes)
-            ocr_payload = run_windows_ocr_upscaled(image_path) if upscale else run_windows_ocr(image_path)
+            ocr_payload = recognize_file_upscaled(image_path) if upscale else recognize_file(image_path)
             if not isinstance(ocr_payload, dict):
                 raise RuntimeError("Windows OCR returned no JSON payload")
             return read(ocr_payload, image_path)
@@ -321,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     safe_print(f"Serving Atelier Runes with OCR at {url}")
     safe_print(f"OCR module: {Path(windows_ocr.__file__).resolve()}")
     if not windows_ocr.in_process_available():
-        safe_print("Births OCR goes through PowerShell: pip install the winrt packages from pyproject.toml to make it faster.")
+        safe_print("OCR goes through PowerShell: pip install the winrt packages from pyproject.toml to make it faster.")
     safe_print("Press Ctrl+C to stop.")
 
     try:

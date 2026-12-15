@@ -350,7 +350,7 @@ def _ocr_image(image: Image.Image) -> tuple[dict, Image.Image]:
     factor = min(MAX_UPSCALE, round(OCR_TARGET_WIDTH / max(1, image.width)))
     if factor > 1:
         image = image.resize((image.width * factor, image.height * factor), Image.LANCZOS)
-    return recognize_image(image), image
+    return recognize_image(image, grayscale=True), image
 
 
 def _thumbnail(image: Image.Image) -> Image.Image:
