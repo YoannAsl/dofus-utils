@@ -20,27 +20,45 @@ function toStatus(status: string): ForgeStatus {
   return "connecting";
 }
 
-export function startForgeWatch() {
+export interface ForgeUpdate {
+  status: ForgeStatus;
+  detail: string;
+  reading: FmReading | null;
+}
+
+export function watchForge(onUpdate: (update: ForgeUpdate) => void) {
   const controller = new AbortController();
   void (async () => {
     let cursor = "";
     while (!controller.signal.aborted) {
       try {
-        const response = await fetch(`${SMITHMAGIC_PATH}?after=${encodeURIComponent(cursor)}`, { signal: controller.signal });
+        const response = await fetch(`${SMITHMAGIC_PATH}?after=${encodeURIComponent(cursor)}`, { cache: "no-store", signal: controller.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = (await response.json()) as { cursor: string; status: string; reading: FmReading | null };
+        if (controller.signal.aborted) return;
         cursor = payload.cursor;
-        useSmithmagicStore.setState((state) => ({
-          status: toStatus(payload.status),
-          detail: payload.status,
-          item: payload.reading ? trackReading(state.item, payload.reading) : state.item,
-        }));
+        onUpdate({ status: toStatus(payload.status), detail: payload.status, reading: payload.reading });
       } catch (error) {
         if (controller.signal.aborted) return;
-        useSmithmagicStore.setState({ status: "offline", detail: (error as Error).message });
+        onUpdate({ status: "offline", detail: (error as Error).message, reading: null });
         await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
       }
     }
   })();
   return () => controller.abort();
+}
+
+export const FORGE_STATUS_TEXT: Record<ForgeStatus, string> = {
+  connecting: "Connexion…",
+  watching: "Lecture en cours",
+  "no-window": "Dofus n’est pas au premier plan",
+  "no-forge": "Atelier de forgemagie introuvable",
+  offline: "Serveur injoignable",
+  error: "Erreur de lecture",
+};
+
+export function startForgeWatch() {
+  return watchForge(({ status, detail, reading }) =>
+    useSmithmagicStore.setState((state) => ({ status, detail, item: reading ? trackReading(state.item, reading) : state.item })),
+  );
 }

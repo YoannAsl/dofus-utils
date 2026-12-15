@@ -251,7 +251,7 @@ function labelKey(label: string) {
     .join(" ");
 }
 
-function editDistance(a: string, b: string) {
+export function editDistance(a: string, b: string) {
   const row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     let previous = row[0]!;
@@ -308,6 +308,7 @@ export interface ReadRow {
   percent: boolean;
   label: string;
   text: string;
+  stock?: (number | null)[];
 }
 
 export interface FmReading {

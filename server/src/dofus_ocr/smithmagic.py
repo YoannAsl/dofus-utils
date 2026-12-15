@@ -3,13 +3,14 @@ from __future__ import annotations
 import math
 import re
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from threading import Condition, Thread
 from typing import Callable
 
 from PIL import Image, ImageChops
 
 from .births import Box, grab_dofus, normalize
+from .rune_stock import TABLE_RIGHT, TableGeometry, read_stocks
 from .windows_ocr import recognize_image
 
 WATCH_INTERVAL_SECONDS = 0.7
@@ -57,6 +58,7 @@ class FmRow:
     percent: bool
     label: str
     text: str
+    stock: tuple[int | None, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -134,6 +136,13 @@ def locate_window(lines: list[OcrLine]) -> Box | None:
     )
 
 
+def table_geometry(lines: list[OcrLine], factor: int, left: int) -> TableGeometry | None:
+    headers = find_headers(lines)
+    if headers is None or headers.modif is None:
+        return None
+    return TableGeometry(min_x=headers.min.x0 / factor - left, modif_x=headers.modif.x0 / factor - left, span=(headers.modif.x0 - headers.min.x0) / factor)
+
+
 def parse_number(text: str) -> int | None:
     cleaned = text.strip().translate(DIGIT_FIXES).rstrip("%")
     return int(cleaned) if re.fullmatch(r"-?\d+", cleaned) else None
@@ -162,7 +171,10 @@ def _parse_reliquat(line: OcrLine | None) -> float | None:
     return float(match.group().replace(",", ".").replace("−", "-")) if match else None
 
 
-def read_window(lines: list[OcrLine]) -> FmReading | None:
+StockReader = Callable[[Headers, list[float]], list[tuple[int | None, ...]]]
+
+
+def read_window(lines: list[OcrLine], read_stock: StockReader | None = None) -> FmReading | None:
     headers = find_headers(lines)
     if headers is None:
         return None
@@ -207,17 +219,22 @@ def read_window(lines: list[OcrLine]) -> FmReading | None:
         )
         rows.append((cluster[0].box.center_y, row))
 
+    table = _table_rows(rows)
+    table_rows = [row for _, row in table]
+    if read_stock is not None:
+        table_rows = [replace(row, stock=stock) for row, stock in zip(table_rows, read_stock(headers, [center for center, _ in table]))]
+
     item = _item_line(lines, headers)
     return FmReading(
         item=item.text.strip() if item else "",
         reliquat=_parse_reliquat(_reliquat_line(lines, headers)),
-        rows=tuple(_table_rows(rows)),
+        rows=tuple(table_rows),
     )
 
 
-def _table_rows(rows: list[tuple[float, FmRow]]) -> list[FmRow]:
+def _table_rows(rows: list[tuple[float, FmRow]]) -> list[tuple[float, FmRow]]:
     if len(rows) < 3:
-        return [row for _, row in rows]
+        return rows
     gaps = sorted(b[0] - a[0] for a, b in zip(rows, rows[1:]))
     spacing = gaps[len(gaps) // 2]
     kept = [rows[0]]
@@ -225,7 +242,7 @@ def _table_rows(rows: list[tuple[float, FmRow]]) -> list[FmRow]:
         if current[0] - previous[0] > TABLE_GAP * spacing:
             break
         kept.append(current)
-    return [row for _, row in kept]
+    return kept
 
 
 def _upscale(image: Image.Image, factor: int) -> Image.Image:
@@ -262,6 +279,7 @@ class SmithmagicWatcher:
         self._last_demand = 0.0
         self._thread: Thread | None = None
         self._region: tuple[int, int, int, int] | None = None
+        self._table: TableGeometry | None = None
         self._last_region: Image.Image | None = None
         self.status = "idle"
         self.reading: FmReading | None = None
@@ -285,6 +303,9 @@ class SmithmagicWatcher:
     def _demand(self) -> None:
         self._last_demand = time.monotonic()
         if self._thread is None or not self._thread.is_alive():
+            self.reading = None
+            self._region = None
+            self._last_region = None
             self._thread = Thread(target=self._run, name="smithmagic-watcher", daemon=True)
             self._thread.start()
 
@@ -333,8 +354,8 @@ class SmithmagicWatcher:
 
         self._region = None
         self._last_region = None
-        payload = self._ocr(_upscale(frame, factor))
-        box = locate_window(ocr_lines(payload))
+        lines = ocr_lines(self._ocr(_upscale(frame, factor)))
+        box = locate_window(lines)
         if box is None:
             self._set_status("no-forge")
             self._publish(None)
@@ -345,17 +366,28 @@ class SmithmagicWatcher:
             min(frame.width, int(box.x1 / factor) + 1),
             min(frame.height, int(box.y1 / factor) + 1) if math.isfinite(box.y1) else frame.height,
         )
+        self._table = table_geometry(lines, factor, self._region[0])
         reading = self._read_region(frame, factor)
         self._set_status("watching" if reading is not None else "no-forge")
         if reading:
             self._publish(reading)
 
     def _read_region(self, frame: Image.Image, factor: int) -> FmReading | None | bool:
+        x0, y0, x1, y1 = self._region
+        table = self._table
         region = frame.crop(self._region)
-        thumbnail = _region_thumbnail(region)
+        watched = region if table is None else frame.crop((x0, y0, min(frame.width, round(x0 + table.modif_x + TABLE_RIGHT * table.span)), y1))
+        thumbnail = _region_thumbnail(watched)
         if self._last_region is not None and not _region_changed(thumbnail, self._last_region):
             return False
-        reading = read_window(ocr_lines(self._ocr(_upscale(region, factor))))
+
+        def read_stock(headers: Headers, centers: list[float]) -> list[tuple[int | None, ...]]:
+            if table is None:
+                return [() for _ in centers]
+            moved = headers.min.x0 / factor - table.min_x
+            return read_stocks(watched, replace(table, modif_x=table.modif_x + moved), [center / factor for center in centers])
+
+        reading = read_window(ocr_lines(self._ocr(_upscale(region, factor))), read_stock)
         if reading is None:
             self._region = None
             self._last_region = None

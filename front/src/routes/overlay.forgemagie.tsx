@@ -5,7 +5,7 @@ import { itemName, searchEquipment } from "@/lib/dofusdb";
 import { fmItem, fmRune, runeOdds, runesFor, type FmOdds, type TrackedLine } from "@/lib/smithmagic";
 import { normalizeText } from "@/lib/text";
 import { cn } from "@/lib/utils";
-import { startForgeWatch, useSmithmagicStore, type ForgeStatus } from "@/stores/smithmagic";
+import { FORGE_STATUS_TEXT, startForgeWatch, useSmithmagicStore } from "@/stores/smithmagic";
 
 export const Route = createFileRoute("/overlay/forgemagie")({
   component: ForgeOverlay,
@@ -13,15 +13,6 @@ export const Route = createFileRoute("/overlay/forgemagie")({
 
 const DEFAULT_LEVEL = 200;
 const TIERS = ["Rune", "Pa", "Ra"] as const;
-
-const STATUS_TEXT: Record<ForgeStatus, string> = {
-  connecting: "Connexion…",
-  watching: "Lecture en cours",
-  "no-window": "Dofus n’est pas au premier plan",
-  "no-forge": "Atelier de forgemagie introuvable",
-  offline: "Serveur injoignable",
-  error: "Erreur de lecture",
-};
 
 function overlayWindow() {
   return (window as Window & { pywebview?: { api: { close: () => Promise<void> } } }).pywebview;
@@ -73,7 +64,7 @@ function ForgeOverlay() {
             Reliquat <span className="font-semibold">{item?.reliquat ?? "—"}</span>
           </p>
           <p className={cn("text-muted-foreground", status !== "watching" && "text-amber-400")} title={detail}>
-            {STATUS_TEXT[status]}
+            {FORGE_STATUS_TEXT[status]}
           </p>
         </div>
         {closable ? (

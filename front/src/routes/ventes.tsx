@@ -4,6 +4,7 @@ import { HammerIcon, PencilIcon, ShoppingCartIcon, Trash2Icon } from "lucide-rea
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CopyName, EmptyRow, Gain, ItemIcon, Meta, Metric, MetricGrid, PageHeader } from "@/components/common";
 import { ItemSearch } from "@/components/item-search";
+import { SmithmagicRecorder } from "@/components/smithmagic-recorder";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,10 +25,24 @@ import { fetchRecipe, itemName, searchCraftableItems, type DofusItem } from "@/l
 import { formatMoney, formatQuantity, plural } from "@/lib/format";
 import { parsePrice } from "@/lib/prices";
 import { calculateRecipeCost } from "@/lib/pricing";
-import { hdvTax, ledgerResult, summarizeTrades, type ItemLedger, type TradeEntry, type TradeKind } from "@/lib/trades";
+import { hdvTax, ledgerResult, summarizeTrades, type ItemLedger, type PricedRuneUse, type TradeEntry, type TradeKind } from "@/lib/trades";
+import { runeById, shortRuneName } from "@/lib/runes";
 import { cn } from "@/lib/utils";
 import { usePrice, usePriceReader } from "@/stores/prices";
+import { reopenSmithmagic } from "@/stores/smithmagic-log";
 import { deleteTrade, saveTrade, useTradeStore } from "@/stores/trades";
+
+const KIND_BADGES: Record<TradeKind, { label: string; className: string }> = {
+  craft: { label: "Craft", className: "bg-info-muted text-info" },
+  smithmagic: { label: "FM", className: "bg-warning-muted text-warning" },
+  sale: { label: "Vente", className: "bg-success-muted text-success" },
+};
+
+const DELETE_TITLES: Record<TradeKind, string> = {
+  craft: "Supprimer ce craft ?",
+  smithmagic: "Supprimer cette forgemagie ?",
+  sale: "Supprimer cette vente ?",
+};
 
 export const Route = createFileRoute("/ventes")({
   component: VentesPage,
@@ -91,13 +106,14 @@ function VentesPage() {
   const totals = ledgers.reduce(
     (sum, { ledger, result }) => ({
       spent: sum.spent + ledger.spent,
+      smithmagic: sum.smithmagic + ledger.smithmagic,
       netRevenue: sum.netRevenue + result.netRevenue,
       fees: sum.fees + ledger.fees,
       stock: sum.stock + result.stock,
       stockValue: sum.stockValue + (result.stockValue ?? 0),
       unpriced: sum.unpriced + (result.stock && result.stockValue === null ? 1 : 0),
     }),
-    { spent: 0, netRevenue: 0, fees: 0, stock: 0, stockValue: 0, unpriced: 0 },
+    { spent: 0, smithmagic: 0, netRevenue: 0, fees: 0, stock: 0, stockValue: 0, unpriced: 0 },
   );
 
   function startFor(kind: TradeKind, ledger: ItemLedger) {
@@ -111,7 +127,14 @@ function VentesPage() {
     focusForm();
   }
 
+  const recorder = useRef<HTMLDivElement>(null);
+
   function edit(entry: TradeEntry) {
+    if (entry.kind === "smithmagic") {
+      reopenSmithmagic(entry);
+      recorder.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     setDraft({
       kind: entry.kind,
       item: itemFromLedger(entry),
@@ -133,14 +156,18 @@ function VentesPage() {
     <>
       <PageHeader
         title="Crafts & ventes"
-        description="Note ce que tu dépenses pour crafter et ce que tu encaisses en vendant. Le bilan se fait par objet."
+        description="Note ce que tu dépenses pour crafter et forgemager, et ce que tu encaisses en vendant. Le bilan se fait par objet."
       />
       <div ref={formCard} className="scroll-mt-4">
         <TradeForm draft={draft} setDraft={setDraft} />
       </div>
 
+      <div ref={recorder} className="scroll-mt-4">
+        <SmithmagicRecorder />
+      </div>
+
       <MetricGrid label="Bilan des crafts et ventes" className="lg:grid-cols-4">
-        <Metric label="Dépensé" value={`${formatMoney(totals.spent)} k`} meta="Coût total des crafts." />
+        <Metric label="Dépensé" value={`${formatMoney(totals.spent)} k`} meta={totals.smithmagic ? `Crafts ${formatMoney(totals.spent - totals.smithmagic)} k · FM ${formatMoney(totals.smithmagic)} k` : "Coût total des crafts."} />
         <Metric
           label="Encaissé"
           value={`${formatMoney(totals.netRevenue)} k`}
@@ -166,6 +193,8 @@ function VentesPage() {
               <TableHead className="text-right">Craftés</TableHead>
               <TableHead className="text-right">Vendus</TableHead>
               <TableHead className="text-right">Stock</TableHead>
+              <TableHead className="text-right">Craft</TableHead>
+              <TableHead className="text-right">FM</TableHead>
               <TableHead className="text-right">Coût / u</TableHead>
               <TableHead className="text-right">Vente nette / u</TableHead>
               <TableHead className="text-right">Marge</TableHead>
@@ -194,6 +223,8 @@ function VentesPage() {
                     {formatQuantity(result.stock)}
                     {result.stockValue ? <Meta>≈ {formatMoney(result.stockValue)} k</Meta> : null}
                   </TableCell>
+                  <TableCell className="text-right tabular-nums">{ledger.crafted ? `${formatMoney(ledger.spent - ledger.smithmagic)} k` : "–"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{ledger.smithmagic ? `${formatMoney(ledger.smithmagic)} k` : "–"}</TableCell>
                   <TableCell className="text-right tabular-nums">{result.unitCost === null ? "–" : `${formatMoney(result.unitCost)} k`}</TableCell>
                   <TableCell className="text-right tabular-nums">{result.unitSale === null ? "–" : `${formatMoney(result.unitSale)} k`}</TableCell>
                   <TableCell className="text-right">
@@ -220,7 +251,7 @@ function VentesPage() {
                 </TableRow>
               ))
             ) : (
-              <EmptyRow colSpan={9}>Aucun craft ni vente enregistré.</EmptyRow>
+              <EmptyRow colSpan={11}>Aucun craft ni vente enregistré.</EmptyRow>
             )}
           </TableBody>
         </Table>
@@ -230,7 +261,7 @@ function VentesPage() {
         <>
           <PageHeader title="Historique" />
           <Card className="py-0">
-            <Table aria-label="Historique des crafts et ventes">
+            <Table aria-label="Historique des crafts, forgemagies et ventes">
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
@@ -253,22 +284,23 @@ function VentesPage() {
                         {new Date(entry.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" })}
                       </TableCell>
                       <TableCell>
-                        <Badge className={entry.kind === "craft" ? "bg-info-muted text-info" : "bg-success-muted text-success"}>
-                          {entry.kind === "craft" ? "Craft" : "Vente"}
-                        </Badge>
+                        <Badge className={KIND_BADGES[entry.kind].className}>{KIND_BADGES[entry.kind].label}</Badge>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           {entry.iconId ? <ItemIcon item={{ iconId: entry.iconId }} className="size-6" /> : null}
-                          <CopyName name={entry.itemName} />
+                          <div>
+                            <CopyName name={entry.itemName} />
+                            {entry.runes?.length ? <Meta className="whitespace-normal">{describeRunes(entry.runes)}</Meta> : null}
+                          </div>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{formatQuantity(entry.quantity)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{entry.kind === "smithmagic" ? "–" : formatQuantity(entry.quantity)}</TableCell>
                       <TableCell className="text-right">
                         <Gain value={net} />
                         {entry.fees ? <Meta>dont {formatMoney(entry.fees)} k de taxe</Meta> : null}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{formatMoney(Math.abs(net) / entry.quantity)} k</TableCell>
+                      <TableCell className="text-right tabular-nums">{entry.kind === "smithmagic" ? "–" : `${formatMoney(Math.abs(net) / entry.quantity)} k`}</TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
                           <Button variant="ghost" size="icon-sm" title="Modifier" aria-label={`Modifier · ${entry.itemName}`} onClick={() => edit(entry)}>
@@ -298,7 +330,7 @@ function VentesPage() {
       <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{pendingDelete?.kind === "sale" ? "Supprimer cette vente ?" : "Supprimer ce craft ?"}</AlertDialogTitle>
+            <AlertDialogTitle>{pendingDelete ? DELETE_TITLES[pendingDelete.kind] : null}</AlertDialogTitle>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
@@ -317,6 +349,10 @@ function VentesPage() {
       </AlertDialog>
     </>
   );
+}
+
+function describeRunes(uses: PricedRuneUse[]) {
+  return uses.map((use) => `${formatQuantity(use.count)} × ${shortRuneName(runeById.get(String(use.runeId))!)}`).join(" · ");
 }
 
 function TradeForm({ draft, setDraft }: { draft: TradeDraft; setDraft: (draft: TradeDraft) => void }) {
