@@ -51,7 +51,7 @@ Open the printed local URL and paste a screenshot into Atelier Dofus. The app sa
 
 ## Notes
 
-This uses the Windows built-in OCR API through PowerShell, so there is no Tesseract install. The parser corrects common OCR digit mistakes such as `1 ooo` for `1 000`, then uses row positions and the standard Dofus lot order `1, 10, 100, 1000` to infer a missing quantity when the table is still unambiguous.
+This uses the Windows built-in OCR API, so there is no Tesseract install. It is called in-process when the `winrt` packages from `pyproject.toml` are installed, and through PowerShell (about 350 ms slower per image) otherwise. The parser corrects common OCR digit mistakes such as `1 ooo` for `1 000`, then uses row positions and the standard Dofus lot order `1, 10, 100, 1000` to infer a missing quantity when the table is still unambiguous.
 
 ## Tests
 
