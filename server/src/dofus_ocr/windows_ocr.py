@@ -5,6 +5,7 @@ import json
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 
 from PIL import Image
 
@@ -15,27 +16,30 @@ except ImportError:
     OcrEngine = None
 
 _engine = None
+_one_recognition_at_a_time = Lock()
+
+WINDOWS_OCR_MAX_IMAGE_SIDE = 10000
+SMALL_UI_TEXT_UPSCALE_FACTOR = 2
 
 
 def in_process_available() -> bool:
     return OcrEngine is not None
 
 
-def recognize_image(image: Image.Image) -> dict:
+def recognize_image(image: Image.Image, grayscale: bool = False) -> dict:
     if OcrEngine is None:
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "capture.bmp"
-            image.save(path)
-            return run_windows_ocr(path)
+            image.convert("RGB").save(path)
+            return run_powershell_ocr(path)
 
-    global _engine
-    if _engine is None:
-        _engine = OcrEngine.try_create_from_user_profile_languages()
-        if _engine is None:
-            raise RuntimeError("Windows OCR engine is not available for the current user profile language.")
-    gray = image.convert("L")
-    bitmap = SoftwareBitmap.create_copy_from_buffer(gray.tobytes(), BitmapPixelFormat.GRAY8, gray.width, gray.height)
-    result = asyncio.run(_recognize(bitmap))
+    if grayscale:
+        pixels, pixel_format = image.convert("L").tobytes(), BitmapPixelFormat.GRAY8
+    else:
+        pixels, pixel_format = image.convert("RGB").convert("RGBA").tobytes("raw", "BGRA"), BitmapPixelFormat.BGRA8
+    bitmap = SoftwareBitmap.create_copy_from_buffer(pixels, pixel_format, image.width, image.height)
+    with _one_recognition_at_a_time:
+        result = asyncio.run(_recognize(bitmap))
     return {
         "text": result.text,
         "lines": [
@@ -60,6 +64,11 @@ def recognize_image(image: Image.Image) -> dict:
 
 
 async def _recognize(bitmap):
+    global _engine
+    if _engine is None:
+        _engine = OcrEngine.try_create_from_user_profile_languages()
+        if _engine is None:
+            raise RuntimeError("Windows OCR engine is not available for the current user profile language.")
     return await _engine.recognize_async(bitmap)
 
 
@@ -71,7 +80,29 @@ def _output_text(value: str | bytes | None) -> str:
     return value.strip()
 
 
-def run_windows_ocr(image_path: str | Path) -> dict:
+def recognize_file(image_path: str | Path) -> dict:
+    with Image.open(image_path) as image:
+        return recognize_image(image)
+
+
+def recognize_file_upscaled(image_path: str | Path, factor: int = SMALL_UI_TEXT_UPSCALE_FACTOR) -> dict:
+    with Image.open(image_path) as image:
+        factor = min(factor, WINDOWS_OCR_MAX_IMAGE_SIDE // max(image.size))
+        if factor <= 1:
+            return recognize_image(image)
+        upscaled = image.convert("RGB").resize((image.width * factor, image.height * factor), Image.LANCZOS)
+
+    payload = recognize_image(upscaled)
+    for line in payload.get("lines") or []:
+        for word in line.get("words") or []:
+            box = word.get("box") or {}
+            for key in ("x", "y", "width", "height"):
+                if key in box:
+                    box[key] = box[key] / factor
+    return payload
+
+
+def run_powershell_ocr(image_path: str | Path) -> dict:
     script_path = Path(__file__).with_name("windows_ocr.ps1")
     image_path = Path(image_path).resolve()
 

@@ -52,6 +52,12 @@ export const Route = createFileRoute("/prix")({
 
 export const itemTypesQuery = { queryKey: ["item-types"], queryFn: ({ signal }: { signal: AbortSignal }) => fetchItemTypes(signal) };
 
+const recipeQuery = (item: DofusItem) => ({
+  queryKey: ["recipe", item.id],
+  queryFn: ({ signal }: { signal: AbortSignal }) => fetchRecipe(item.id, signal),
+  enabled: Boolean(item.hasRecipe),
+});
+
 function MarketPage() {
   const { q = "", cat = "market", type, page = 0 } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -155,13 +161,14 @@ function MarketPage() {
               <TableHead>Type</TableHead>
               <TableHead>Niveau</TableHead>
               <TableHead>Prix HDV (k/u)</TableHead>
+              <TableHead>Coût de craft (k)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {(results.data?.data ?? []).map((item) => (
               <MarketRow key={item.id} item={item} typeName={typeNames.get(item.typeId ?? -1) || localizedName(item.type?.name) || "–"} onOpen={() => setSelected(item)} />
             ))}
-            {results.data && !results.data.data.length ? <EmptyRow colSpan={4}>Aucun objet trouvé.</EmptyRow> : null}
+            {results.data && !results.data.data.length ? <EmptyRow colSpan={5}>Aucun objet trouvé.</EmptyRow> : null}
           </TableBody>
         </Table>
       </Card>
@@ -185,6 +192,21 @@ function MarketPage() {
 function MarketRow({ item, typeName, onOpen }: { item: DofusItem; typeName: string; onOpen: () => void }) {
   const name = itemName(item);
   const price = usePrice(item.id);
+  const readPrice = usePriceReader();
+  const recipe = useQuery(recipeQuery(item));
+  const cost = recipe.data ? calculateRecipeCost(recipe.data, readPrice) : null;
+  let craftCost = "–";
+  let craftTitle: string | undefined;
+  if (item.hasRecipe) {
+    if (recipe.isPending) craftCost = "…";
+    else if (recipe.isError) craftCost = "Indisponible";
+    else if (cost?.missing === recipe.data?.length) {
+      craftCost = "Prix manquants";
+    } else if (cost?.missing) {
+      craftCost = `≥ ${formatMarketPrice(cost.total)}`;
+      craftTitle = `${cost.missing} prix ${plural(cost.missing, "manquant")}`;
+    } else if (cost) craftCost = formatMarketPrice(cost.total);
+  }
   return (
     <TableRow>
       <TableCell>
@@ -201,6 +223,9 @@ function MarketRow({ item, typeName, onOpen }: { item: DofusItem; typeName: stri
       <TableCell>{typeName}</TableCell>
       <TableCell>{item.level ?? "–"}</TableCell>
       <TableCell className="tabular-nums">{formatMarketPrice(price)}</TableCell>
+      <TableCell className={craftTitle ? "tabular-nums text-muted-foreground" : "tabular-nums"} title={craftTitle}>
+        {craftCost}
+      </TableCell>
     </TableRow>
   );
 }
@@ -209,11 +234,7 @@ function MarketDetail({ item, typeName, onClose }: { item: DofusItem; typeName?:
   const heading = useRef<HTMLHeadingElement>(null);
   const ocrReady = useOcrStore((state) => Boolean(state.result) && !state.loading);
   const readPrice = usePriceReader();
-  const recipe = useQuery({
-    queryKey: ["recipe", item.id],
-    queryFn: ({ signal }) => fetchRecipe(item.id, signal),
-    enabled: Boolean(item.hasRecipe),
-  });
+  const recipe = useQuery(recipeQuery(item));
 
   useEffect(() => heading.current?.focus(), []);
 

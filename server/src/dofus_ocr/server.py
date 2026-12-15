@@ -19,7 +19,7 @@ from . import births as births_module
 from .births import BirthWatcher, event_to_dict
 from .smithmagic import SmithmagicWatcher, reading_to_dict
 from .parser import parse_auction_ocr, result_to_dict
-from .windows_ocr import run_windows_ocr
+from .windows_ocr import recognize_file, recognize_file_upscaled
 from . import windows_ocr
 
 
@@ -102,7 +102,7 @@ class RunesOcrHandler(SimpleHTTPRequestHandler):
             elif path == OCR_TEXT_PATH:
                 self._send_json(ocr_text_payload(self._run_ocr_upload(lambda payload, _image_path: payload)))
             else:
-                self._send_json(self._run_ocr_upload(lambda payload, image_path: result_to_dict(parse_auction_ocr(payload, source_image=image_path))))
+                self._send_json(self._run_ocr_upload(lambda payload, image_path: result_to_dict(parse_auction_ocr(payload, source_image=image_path)), upscale=True))
         except ValueError as exc:
             self._send_json({"error": str(exc), "server": build_health_payload()}, status=400)
         except Exception as exc:
@@ -233,7 +233,7 @@ class RunesOcrHandler(SimpleHTTPRequestHandler):
             raise ValueError("incomplete image body")
         return image_bytes
 
-    def _run_ocr_upload(self, read):
+    def _run_ocr_upload(self, read, upscale: bool = False):
         content_type = self.headers.get("Content-Type", "application/octet-stream").split(";", 1)[0]
         content_type = content_type.strip().lower()
         if content_type != "application/octet-stream" and not content_type.startswith("image/"):
@@ -247,7 +247,7 @@ class RunesOcrHandler(SimpleHTTPRequestHandler):
         with TemporaryDirectory() as tmp:
             image_path = Path(tmp) / f"rune-capture{extension}"
             image_path.write_bytes(image_bytes)
-            ocr_payload = run_windows_ocr(image_path)
+            ocr_payload = recognize_file_upscaled(image_path) if upscale else recognize_file(image_path)
             if not isinstance(ocr_payload, dict):
                 raise RuntimeError("Windows OCR returned no JSON payload")
             return read(ocr_payload, image_path)
@@ -343,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
     safe_print(f"Serving Atelier Runes with OCR at {url}")
     safe_print(f"OCR module: {Path(windows_ocr.__file__).resolve()}")
     if not windows_ocr.in_process_available():
-        safe_print("Births OCR goes through PowerShell: pip install the winrt packages from pyproject.toml to make it faster.")
+        safe_print("OCR goes through PowerShell: pip install the winrt packages from pyproject.toml to make it faster.")
     if args.overlay:
         if importlib.util.find_spec("webview") is None:
             safe_print(f"Overlay not opened: pywebview is missing. Run: \"{sys.executable}\" -m pip install pywebview")

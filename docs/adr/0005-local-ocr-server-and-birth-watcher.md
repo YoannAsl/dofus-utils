@@ -20,8 +20,11 @@ The Python server in `server/` serves the built front, runs Windows OCR, receive
 
 ### Windows OCR
 
-- OCR runs in-process through the optional `winrt` packages. Without them it falls back to PowerShell, about 150 ms slower per image.
-- Images are handed over as BMP: compressing a PNG of an upscaled frame costs about 350 ms, and OCR reads BMP as fast. They are converted to grayscale, which reads the same text about 25 % faster.
+- All OCR (market popups, stable lists, births) runs in-process through the optional `winrt` packages. Without them it falls back to PowerShell, about 350 ms slower per image.
+- The Windows OCR engine refuses a second recognition while one is running, and captures can arrive while the birth watcher reads a frame, so a lock runs them one at a time.
+- Images are handed to PowerShell as BMP: compressing a PNG of an upscaled frame costs about 350 ms, and OCR reads BMP as fast. Birth frames are converted to grayscale, which is about 25 % faster on those large frames. Captures stay in colour: on 118 real ones, grayscale changed the text of most, while colour read exactly what PowerShell does.
+- Auction popups are read at 2× (`SMALL_UI_TEXT_UPSCALE_FACTOR`): Dofus UI text is small, and at 1× Windows OCR misses accents, greyed buttons and lone digits (« Âme », « ACHETER », the ×1 lot). Windows OCR refuses images over 10000 px on a side, so the factor is capped to stay under it.
+- The game cuts long item names with « … », and the last visible word may be partial or misread. Matching tries the name as a prefix, then without its last word.
 
 ### Birth watcher (`births.py`)
 

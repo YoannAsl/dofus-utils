@@ -1,0 +1,413 @@
+{
+ "text": "x Culotte de Missiz Frizz Niv. 200 • Vétement Prix moyen : 727 273 ld Quantité en inventalre Quantité en banque : Quantité en havre-Sac : Lot 1 10 prix 693 989 6 949 998 ACHETER ACHETER",
+ "lines": [
+  {
+   "text": "x",
+   "words": [
+    {
+     "text": "x",
+     "box": {
+      "x": 404.0,
+      "y": 10.0,
+      "width": 12.0,
+      "height": 12.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "Culotte de Missiz Frizz",
+   "words": [
+    {
+     "text": "Culotte",
+     "box": {
+      "x": 82.5,
+      "y": 55.0,
+      "width": 56.5,
+      "height": 12.5
+     }
+    },
+    {
+     "text": "de",
+     "box": {
+      "x": 143.0,
+      "y": 55.5,
+      "width": 18.0,
+      "height": 12.0
+     }
+    },
+    {
+     "text": "Missiz",
+     "box": {
+      "x": 166.0,
+      "y": 55.0,
+      "width": 47.5,
+      "height": 12.0
+     }
+    },
+    {
+     "text": "Frizz",
+     "box": {
+      "x": 218.0,
+      "y": 55.0,
+      "width": 38.5,
+      "height": 12.5
+     }
+    }
+   ]
+  },
+  {
+   "text": "Niv. 200 • Vétement",
+   "words": [
+    {
+     "text": "Niv.",
+     "box": {
+      "x": 83.0,
+      "y": 74.0,
+      "width": 25.0,
+      "height": 11.5
+     }
+    },
+    {
+     "text": "200",
+     "box": {
+      "x": 112.5,
+      "y": 74.5,
+      "width": 24.0,
+      "height": 11.0
+     }
+    },
+    {
+     "text": "•",
+     "box": {
+      "x": 145.5,
+      "y": 77.5,
+      "width": 6.0,
+      "height": 5.5
+     }
+    },
+    {
+     "text": "Vétement",
+     "box": {
+      "x": 160.0,
+      "y": 74.0,
+      "width": 66.5,
+      "height": 11.5
+     }
+    }
+   ]
+  },
+  {
+   "text": "Prix moyen : 727 273 ld",
+   "words": [
+    {
+     "text": "Prix",
+     "box": {
+      "x": 83.0,
+      "y": 98.0,
+      "width": 25.0,
+      "height": 11.0
+     }
+    },
+    {
+     "text": "moyen",
+     "box": {
+      "x": 113.0,
+      "y": 101.0,
+      "width": 44.5,
+      "height": 11.5
+     }
+    },
+    {
+     "text": ":",
+     "box": {
+      "x": 162.5,
+      "y": 101.5,
+      "width": 2.5,
+      "height": 8.0
+     }
+    },
+    {
+     "text": "727",
+     "box": {
+      "x": 170.5,
+      "y": 99.0,
+      "width": 22.0,
+      "height": 10.5
+     }
+    },
+    {
+     "text": "273",
+     "box": {
+      "x": 197.5,
+      "y": 99.0,
+      "width": 22.5,
+      "height": 10.5
+     }
+    },
+    {
+     "text": "ld",
+     "box": {
+      "x": 252.5,
+      "y": 95.5,
+      "width": 15.0,
+      "height": 15.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "Quantité en inventalre",
+   "words": [
+    {
+     "text": "Quantité",
+     "box": {
+      "x": 82.5,
+      "y": 121.0,
+      "width": 58.5,
+      "height": 13.0
+     }
+    },
+    {
+     "text": "en",
+     "box": {
+      "x": 146.0,
+      "y": 124.0,
+      "width": 15.5,
+      "height": 8.5
+     }
+    },
+    {
+     "text": "inventalre",
+     "box": {
+      "x": 166.5,
+      "y": 121.0,
+      "width": 68.0,
+      "height": 11.5
+     }
+    }
+   ]
+  },
+  {
+   "text": "Quantité en banque :",
+   "words": [
+    {
+     "text": "Quantité",
+     "box": {
+      "x": 82.5,
+      "y": 139.0,
+      "width": 58.5,
+      "height": 13.0
+     }
+    },
+    {
+     "text": "en",
+     "box": {
+      "x": 146.0,
+      "y": 142.0,
+      "width": 15.5,
+      "height": 8.5
+     }
+    },
+    {
+     "text": "banque",
+     "box": {
+      "x": 166.5,
+      "y": 139.5,
+      "width": 50.5,
+      "height": 13.5
+     }
+    },
+    {
+     "text": ":",
+     "box": {
+      "x": 221.5,
+      "y": 142.0,
+      "width": 2.5,
+      "height": 8.5
+     }
+    }
+   ]
+  },
+  {
+   "text": "Quantité en havre-Sac :",
+   "words": [
+    {
+     "text": "Quantité",
+     "box": {
+      "x": 82.5,
+      "y": 157.0,
+      "width": 58.5,
+      "height": 13.0
+     }
+    },
+    {
+     "text": "en",
+     "box": {
+      "x": 146.0,
+      "y": 160.0,
+      "width": 15.5,
+      "height": 8.5
+     }
+    },
+    {
+     "text": "havre-Sac",
+     "box": {
+      "x": 166.5,
+      "y": 157.5,
+      "width": 69.0,
+      "height": 11.0
+     }
+    },
+    {
+     "text": ":",
+     "box": {
+      "x": 239.5,
+      "y": 160.5,
+      "width": 3.0,
+      "height": 8.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "Lot",
+   "words": [
+    {
+     "text": "Lot",
+     "box": {
+      "x": 59.0,
+      "y": 210.0,
+      "width": 21.5,
+      "height": 10.5
+     }
+    }
+   ]
+  },
+  {
+   "text": "1",
+   "words": [
+    {
+     "text": "1",
+     "box": {
+      "x": 82.0,
+      "y": 244.5,
+      "width": 5.5,
+      "height": 11.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "10",
+   "words": [
+    {
+     "text": "10",
+     "box": {
+      "x": 78.0,
+      "y": 286.5,
+      "width": 14.0,
+      "height": 11.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "prix",
+   "words": [
+    {
+     "text": "prix",
+     "box": {
+      "x": 271.0,
+      "y": 209.0,
+      "width": 25.0,
+      "height": 11.5
+     }
+    }
+   ]
+  },
+  {
+   "text": "693 989",
+   "words": [
+    {
+     "text": "693",
+     "box": {
+      "x": 225.0,
+      "y": 244.5,
+      "width": 23.5,
+      "height": 11.0
+     }
+    },
+    {
+     "text": "989",
+     "box": {
+      "x": 253.5,
+      "y": 245.0,
+      "width": 24.0,
+      "height": 10.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "6 949 998",
+   "words": [
+    {
+     "text": "6",
+     "box": {
+      "x": 212.0,
+      "y": 286.5,
+      "width": 8.0,
+      "height": 10.5
+     }
+    },
+    {
+     "text": "949",
+     "box": {
+      "x": 224.5,
+      "y": 287.0,
+      "width": 24.5,
+      "height": 10.0
+     }
+    },
+    {
+     "text": "998",
+     "box": {
+      "x": 254.0,
+      "y": 287.0,
+      "width": 23.5,
+      "height": 10.0
+     }
+    }
+   ]
+  },
+  {
+   "text": "ACHETER",
+   "words": [
+    {
+     "text": "ACHETER",
+     "box": {
+      "x": 318.0,
+      "y": 245.5,
+      "width": 69.5,
+      "height": 9.5
+     }
+    }
+   ]
+  },
+  {
+   "text": "ACHETER",
+   "words": [
+    {
+     "text": "ACHETER",
+     "box": {
+      "x": 318.0,
+      "y": 286.5,
+      "width": 69.0,
+      "height": 9.5
+     }
+    }
+   ]
+  }
+ ]
+}
