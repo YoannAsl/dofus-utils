@@ -1,4 +1,4 @@
-import { CircleIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { PlayIcon, PlusIcon, SquareIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { EmptyRow, ItemIcon, Meta, MissingBadge } from "@/components/common";
@@ -19,6 +19,7 @@ import {
   chooseFmItem,
   deleteSession,
   restoreSession,
+  resumeSession,
   saveSessionAsTrade,
   setRuneCount,
   setSessionItem,
@@ -45,10 +46,10 @@ function usePricedRunes(session: FmSession) {
 }
 
 export function SmithmagicRecorder() {
-  const { recording, status, chosenItem, itemInForge, stocksRead, sessions } = useSmithmagicLogStore();
+  const { recording, status, chosenItem, target, itemInForge, stocksRead, sessions } = useSmithmagicLogStore();
   const [search, setSearch] = useState(chosenItem?.name ?? "");
   const reading = recording && status === "watching";
-  const item = chosenItem?.name || itemInForge || (reading && stocksRead ? "objet non reconnu" : "");
+  const item = target?.item?.name || itemInForge || (reading && stocksRead ? "objet non reconnu" : "");
 
   return (
     <Card>
@@ -75,7 +76,7 @@ export function SmithmagicRecorder() {
             </Button>
           ) : (
             <Button type="button" onClick={startFmRecording}>
-              <CircleIcon />
+              <PlayIcon />
               Lancer le suivi
             </Button>
           )}
@@ -99,14 +100,14 @@ export function SmithmagicRecorder() {
           </Field>
         )}
         {sessions.map((session) => (
-          <SessionCard key={session.id} session={session} />
+          <SessionCard key={session.id} session={session} canResume={!recording} />
         ))}
       </CardContent>
     </Card>
   );
 }
 
-function SessionCard({ session }: { session: FmSession }) {
+function SessionCard({ session, canResume }: { session: FmSession; canResume: boolean }) {
   const { rows, count, total, missing } = usePricedRunes(session);
   const [search, setSearch] = useState(session.readName);
   const name = session.item?.name || session.readName || "Objet inconnu";
@@ -182,10 +183,16 @@ function SessionCard({ session }: { session: FmSession }) {
           {formatQuantity(count)} {plural(count, "rune")} · <strong className="tabular-nums">{formatMoney(total)} k</strong>
           <MissingBadge missing={missing} />
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="button" variant="ghost" onClick={discard}>
             Retirer
           </Button>
+          {canResume ? (
+            <Button type="button" variant="outline" onClick={() => resumeSession(session)}>
+              <PlayIcon />
+              Reprendre le suivi
+            </Button>
+          ) : null}
           <Button type="button" disabled={!session.item || !count || missing > 0} onClick={save}>
             Enregistrer la forgemagie
           </Button>

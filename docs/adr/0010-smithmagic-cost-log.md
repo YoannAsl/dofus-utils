@@ -29,6 +29,7 @@ The player wants to know what smithmagicking a crafted item cost, next to what t
 - The item name is the first line of the history panel and scrolls away after a few runes. The min and max of the lines stay visible and nearly always belong to one item, so they tell items apart when the name is missing, and three of them are enough to look the item up on DofusDB. A candidate needs 70 % of the read ranges and no equal rival; otherwise the player picks the item in the session.
 - A title in the history panel is told from a scrolled effect line by its capitals.
 - A session is one item in one recording. It is kept in `dofus-fm-sessions-v1` until it is saved or removed, and its rune counts can be corrected.
+- Starting again continues the unsaved session of the same item. A saved forgemagie is resumed from the history: it reopens as a session that keeps its id, start date and frozen prices, and saving replaces the entry. A rune already in the entry keeps its frozen price for the new uses.
 - Saving creates a trade of kind `smithmagic` with the runes and their unit prices at that time, so later price changes do not move it. The ledger adds it to the cost of the item, which also lowers the margin of its sales.
 - The trade is dated when the session started, so it precedes the sale of the item even if it is saved afterwards.
 

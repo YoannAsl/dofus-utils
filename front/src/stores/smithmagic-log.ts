@@ -40,10 +40,16 @@ export interface FmSession {
   frozenPrices: Record<string, number>;
 }
 
+interface RecordingTarget {
+  item: FmSessionItem | null;
+  sessionId: string | null;
+}
+
 interface SmithmagicLogState {
   recording: boolean;
   status: ForgeStatus;
   chosenItem: FmSessionItem | null;
+  target: RecordingTarget | null;
   itemInForge: string;
   stocksRead: boolean;
   sessions: FmSession[];
@@ -76,6 +82,7 @@ export const useSmithmagicLogStore = create<SmithmagicLogState>(() => ({
   recording: false,
   status: "connecting",
   chosenItem: null,
+  target: null,
   itemInForge: "",
   stocksRead: false,
   sessions: parseSessions(readStorage(SESSION_STORAGE_KEY)),
@@ -137,14 +144,14 @@ async function identify(tracked: TrackedForgeItem) {
 }
 
 function trackForgeItem(reading: FmReading): TrackedForgeItem {
-  const { chosenItem } = useSmithmagicLogStore.getState();
+  const { target } = useSmithmagicLogStore.getState();
   const read = readForgeItem(reading);
-  const isRead = (tracked: TrackedForgeItem) => Boolean(chosenItem) || isSameForgeItem(tracked.forge, read);
+  const isRead = (tracked: TrackedForgeItem) => target !== null || isSameForgeItem(tracked.forge, read);
   let tracked = currentForgeItem && isRead(currentForgeItem) ? currentForgeItem : forgeItems.find(isRead);
   if (tracked) {
     tracked.forge = mergeForgeItem(tracked.forge, read);
   } else {
-    tracked = { forge: read, item: chosenItem, sessionId: null, rangesTried: 0, nameTried: false };
+    tracked = { forge: read, item: target?.item ?? null, sessionId: target?.sessionId ?? null, rangesTried: 0, nameTried: false };
     forgeItems.push(tracked);
   }
   currentForgeItem = tracked;
@@ -154,8 +161,11 @@ function trackForgeItem(reading: FmReading): TrackedForgeItem {
 
 function recordUses(tracked: TrackedForgeItem, uses: RuneUse[]) {
   const { sessions } = useSmithmagicLogStore.getState();
-  if (sessions.some((session) => session.id === tracked.sessionId)) {
-    updateSession(tracked.sessionId!, (session) => ({ ...session, runes: addRuneUses(session.runes, uses) }));
+  const open =
+    sessions.find((session) => session.id === tracked.sessionId) ?? sessions.find((session) => tracked.item && session.item?.id === tracked.item.id);
+  if (open) {
+    tracked.sessionId = open.id;
+    updateSession(open.id, (session) => ({ ...session, runes: addRuneUses(session.runes, uses) }));
     return;
   }
   const runes = addRuneUses([], uses).filter((use) => use.count > 0);
@@ -189,11 +199,20 @@ export function chooseFmItem(item: FmSessionItem | null) {
 }
 
 export function startFmRecording() {
+  const { chosenItem } = useSmithmagicLogStore.getState();
+  record(chosenItem && { item: chosenItem, sessionId: null });
+}
+
+export function resumeSession(session: FmSession) {
+  record({ item: session.item, sessionId: session.id });
+}
+
+function record(target: RecordingTarget | null) {
   stopFmRecording();
   tracks = new Map();
   forgeItems = [];
   currentForgeItem = null;
-  set({ recording: true, status: "connecting", itemInForge: "", stocksRead: false });
+  set({ recording: true, target, status: "connecting", itemInForge: "", stocksRead: false });
   stopWatching = watchForge(({ status, reading }) => {
     set({ status });
     const staleBaseline = status !== "watching" && tracks.size === 0;
@@ -204,7 +223,12 @@ export function startFmRecording() {
 export function stopFmRecording() {
   stopWatching?.();
   stopWatching = null;
-  set({ recording: false });
+  set({ recording: false, target: null });
+}
+
+export function resumeSmithmagic(entry: TradeEntry) {
+  const open = useSmithmagicLogStore.getState().sessions.find((session) => session.id === entry.id);
+  resumeSession(open ?? reopenSmithmagic(entry));
 }
 
 export function setSessionItem(id: string, item: FmSessionItem | null) {
@@ -253,13 +277,15 @@ export function saveSessionAsTrade(session: FmSession) {
   deleteSession(session.id);
 }
 
-export function reopenSmithmagic(entry: TradeEntry) {
-  restoreSession({
+export function reopenSmithmagic(entry: TradeEntry): FmSession {
+  const session: FmSession = {
     id: entry.id,
     startedAt: entry.date,
     readName: entry.itemName,
     item: { id: entry.itemId, name: entry.itemName, iconId: entry.iconId, level: entry.level },
     runes: (entry.runes ?? []).map(({ runeId, count }) => ({ runeId, count })),
     frozenPrices: Object.fromEntries((entry.runes ?? []).map((use) => [use.runeId, use.unitPrice])),
-  });
+  };
+  restoreSession(session);
+  return session;
 }

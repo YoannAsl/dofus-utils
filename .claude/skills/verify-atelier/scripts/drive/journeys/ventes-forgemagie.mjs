@@ -127,4 +127,25 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
   await chosen.waitFor();
   check((await chosen.getByLabel("Quantité · Rune Ra Vi").inputValue()) === "1", "1 Ra Vi counted on the chosen Gelano");
   await shot("chosen-item");
+
+  step("Stop and start again without saving: the same session goes on");
+  await page.getByRole("button", { name: "Arrêter" }).click();
+  await page.getByRole("button", { name: "Lancer le suivi" }).click();
+  await page.waitForTimeout(200);
+  readings.push(unnamed(150), unnamed(149));
+  await page.waitForFunction(() => document.querySelector('[aria-label="Forgemagie · Gelano"] input[aria-label="Quantité · Rune Ra Vi"]')?.value === "2");
+  check((await chosen.count()) === 1, "one Gelano session with 2 Ra Vi");
+  await page.getByRole("button", { name: "Arrêter" }).click();
+
+  step("Resume the saved forgemagie from the history, use 2 more Ra Vi and save");
+  const history = page.getByRole("table", { name: "Historique des crafts, forgemagies et ventes" });
+  await history.getByRole("button", { name: `Reprendre le suivi · ${ITEM}` }).click();
+  await page.waitForTimeout(200);
+  readings.push(reading([99, 50, 17], [131, 0, 0]), reading([99, 50, 15], [131, 0, 0]));
+  await page.waitForFunction((item) => document.querySelector(`[aria-label="Forgemagie · ${item}"] input[aria-label="Quantité · Rune Ra Vi"]`)?.value === "6", ITEM);
+  await shot("resumed-from-history");
+  await page.getByRole("button", { name: "Arrêter" }).click();
+  await saveButton.first().click();
+  const saved = (await storage(TRADES_KEY)).filter((entry) => entry.kind === "smithmagic" && entry.itemName === ITEM);
+  check(saved.length === 1 && saved[0].amount === 36010, "the same history entry goes from 34 010 k to 36 010 k");
 }

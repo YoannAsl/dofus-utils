@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { HammerIcon, PencilIcon, ShoppingCartIcon, Trash2Icon } from "lucide-react";
+import { HammerIcon, PencilIcon, PlayIcon, ShoppingCartIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CopyName, EmptyRow, Gain, ItemIcon, Meta, Metric, MetricGrid, PageHeader } from "@/components/common";
 import { ItemSearch } from "@/components/item-search";
@@ -29,7 +29,7 @@ import { hdvTax, ledgerResult, summarizeTrades, type ItemLedger, type PricedRune
 import { runeById, shortRuneName } from "@/lib/runes";
 import { cn } from "@/lib/utils";
 import { usePrice, usePriceReader } from "@/stores/prices";
-import { reopenSmithmagic } from "@/stores/smithmagic-log";
+import { reopenSmithmagic, resumeSmithmagic } from "@/stores/smithmagic-log";
 import { deleteTrade, saveTrade, useTradeStore } from "@/stores/trades";
 
 const KIND_BADGES: Record<TradeKind, { label: string; className: string }> = {
@@ -129,10 +129,14 @@ function VentesPage() {
 
   const recorder = useRef<HTMLDivElement>(null);
 
+  function scrollToRecorder() {
+    recorder.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function edit(entry: TradeEntry) {
     if (entry.kind === "smithmagic") {
       reopenSmithmagic(entry);
-      recorder.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollToRecorder();
       return;
     }
     setDraft({
@@ -303,6 +307,20 @@ function VentesPage() {
                       <TableCell className="text-right tabular-nums">{entry.kind === "smithmagic" ? "–" : `${formatMoney(Math.abs(net) / entry.quantity)} k`}</TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
+                          {entry.kind === "smithmagic" ? (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              title="Reprendre le suivi"
+                              aria-label={`Reprendre le suivi · ${entry.itemName}`}
+                              onClick={() => {
+                                resumeSmithmagic(entry);
+                                scrollToRecorder();
+                              }}
+                            >
+                              <PlayIcon />
+                            </Button>
+                          ) : null}
                           <Button variant="ghost" size="icon-sm" title="Modifier" aria-label={`Modifier · ${entry.itemName}`} onClick={() => edit(entry)}>
                             <PencilIcon />
                           </Button>
