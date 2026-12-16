@@ -111,4 +111,5 @@ export interface FmReading {
   item: string;
   reliquat: number | null;
   rows: ReadRow[];
+  settled?: boolean;
 }

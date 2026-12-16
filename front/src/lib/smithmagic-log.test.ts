@@ -7,6 +7,7 @@ import {
   followStock,
   identifyingRanges,
   isSameForgeItem,
+  leaveForge,
   readForgeItem,
   sameItemName,
   type RuneUse,
@@ -49,6 +50,21 @@ describe("followStock", () => {
     expect(usedOver(2201, 0, 2200)).toBe(1);
     expect(usedOver(2, 1, 0)).toBe(2);
   });
+
+  test("recovers from the same misread seen several times", () => {
+    expect(usedOver(118, 18, 17, 116, 115)).toBe(3);
+  });
+
+  test("holds a large fall until the screen settles on it", () => {
+    const { track } = followStock(undefined, 1500);
+    expect(followStock(track, 150).used).toBe(0);
+    expect(followStock(track, 1400, true).used).toBe(100);
+  });
+
+  test("counts a stock emptied between two readings once the screen settles", () => {
+    const { track } = followStock(undefined, 5);
+    expect(followStock(followStock(track, 0).track, 0, true).used).toBe(5);
+  });
 });
 
 const VI = { simple: 1523, pa: 1548, ra: 1554 };
@@ -68,6 +84,39 @@ function usesOver(...readings: FmReading[]) {
   }
   return uses;
 }
+
+describe("buying runes away from the forge", () => {
+  const settled = (stock: number): FmReading => ({ ...reading("A", [stock]), settled: true });
+  function visits(...stocks: number[][]) {
+    let tracks: StockTracks = new Map();
+    let uses: RuneUse[] = [];
+    for (const visit of stocks) {
+      for (const stock of visit) {
+        const step = followReading(tracks, settled(stock));
+        tracks = step.tracks;
+        uses = addRuneUses(uses, step.uses);
+      }
+      tracks = leaveForge(tracks);
+    }
+    return uses.reduce((sum, use) => sum + use.count, 0);
+  }
+
+  test("never counts the bought runes", () => {
+    expect(visits([500, 498], [1498, 1497])).toBe(3);
+    expect(visits([500, 490], [495, 494])).toBe(11);
+  });
+
+  test("keeps the count when the new stock is misread for a while", () => {
+    expect(visits([500, 498], [1498, 1497, 497, 496, 1495])).toBe(5);
+  });
+
+  test("forgets a large fall read while the forge was closing", () => {
+    const open = followReading(new Map(), reading("A", [1500]));
+    const closing = followReading(open.tracks, reading("A", [15]));
+    const back = followReading(leaveForge(closing.tracks), { ...reading("A", [2499]), settled: true });
+    expect([...closing.uses, ...back.uses]).toEqual([]);
+  });
+});
 
 describe("followReading", () => {
   test("turns the column of a stock into the simple, Pa or Ra rune", () => {

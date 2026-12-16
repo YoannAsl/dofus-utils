@@ -13,7 +13,7 @@ from .births import Box, grab_dofus, normalize
 from .rune_stock import TABLE_RIGHT, TableGeometry, read_stocks
 from .windows_ocr import recognize_image
 
-WATCH_INTERVAL_SECONDS = 0.7
+WATCH_INTERVAL_SECONDS = 0.35
 IDLE_STOP_SECONDS = 30.0
 CHANGED_PIXEL_LEVEL = 40
 CHANGED_PIXELS = 4
@@ -68,6 +68,7 @@ class FmReading:
     item: str
     reliquat: float | None
     rows: tuple[FmRow, ...]
+    settled: bool = False
 
 
 def _box(raw: dict) -> Box:
@@ -357,6 +358,8 @@ class SmithmagicWatcher:
                 self._set_status("watching")
                 if reading is not False:
                     self._publish(reading)
+                elif self.reading is not None:
+                    self._publish(replace(self.reading, settled=True))
                 return
 
         self._region = None

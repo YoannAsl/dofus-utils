@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from statistics import median
 
 from PIL import Image, ImageChops
 
@@ -22,7 +23,9 @@ CELL_RIGHT = 0.074
 CELL_HALF_HEIGHT = 0.035
 COLUMN_PITCH = 0.1215
 COLUMN_TOLERANCE = 0.012
+MAX_TABLE_SHIFT = 0.04
 MAX_DIGIT_GAP = 0.018
+MAX_START_OFFSET = 0.015
 NEXT_COLUMN_REACH = 0.0175
 TABLE_RIGHT = 0.64
 
@@ -73,7 +76,31 @@ class _Blob:
 
 
 def read_stocks(image: Image.Image, geometry: TableGeometry, row_centers: list[float]) -> list[tuple[int | None, ...]]:
-    return [tuple(_read_cell(image, geometry, column, center) for column in range(len(FIRST_DIGIT_X))) for center in row_centers]
+    aligned = _align_to_digits(image, geometry, row_centers)
+    return [tuple(_read_cell(image, aligned, column, center) for column in range(len(FIRST_DIGIT_X))) for center in row_centers]
+
+
+def _align_to_digits(image: Image.Image, geometry: TableGeometry, row_centers: list[float]) -> TableGeometry:
+    span = geometry.span
+    digit_x = geometry.modif_x + FIRST_DIGIT_X[0] * span
+    factor = _read_factor(span)
+    shifts = []
+    for center in row_centers:
+        top, bottom = center - CELL_HALF_HEIGHT * span, center + CELL_HALF_HEIGHT * span
+        left, right = round(digit_x - 1.5 * MAX_TABLE_SHIFT * span), round(digit_x + CELL_RIGHT * span)
+        if top < 0 or bottom > image.height or left < 0 or right > image.width:
+            continue
+        strip = image.crop((left, round(top), right, round(bottom)))
+        digits = _digits_on_line(strip.resize((strip.width * factor, strip.height * factor), Image.LANCZOS), span * factor)
+        if digits:
+            shifts.append(left + digits[0].x0 / factor - digit_x)
+    if not shifts or abs(median(shifts)) > MAX_TABLE_SHIFT * span:
+        return geometry
+    return replace(geometry, modif_x=geometry.modif_x + median(shifts))
+
+
+def _read_factor(span: float) -> int:
+    return max(1, min(MAX_UPSCALE, round(READ_DIGIT_HEIGHT / (DIGIT_HEIGHT * span))))
 
 
 def _read_cell(image: Image.Image, geometry: TableGeometry, column: int, center: float) -> int | None:
@@ -85,11 +112,13 @@ def _read_cell(image: Image.Image, geometry: TableGeometry, column: int, center:
 
     left = round(digit_x - COLUMN_TOLERANCE * span)
     number = image.crop((left, round(top), min(image.width, round(geometry.modif_x + TABLE_RIGHT * span)), round(bottom)))
-    factor = max(1, min(MAX_UPSCALE, round(READ_DIGIT_HEIGHT / (DIGIT_HEIGHT * span))))
+    factor = _read_factor(span)
     next_column = digit_x + (COLUMN_PITCH - NEXT_COLUMN_REACH) * span - left
     digits = _digits_on_line(number.resize((number.width * factor, number.height * factor), Image.LANCZOS), span * factor)
     own = [digit for digit in digits if digit.x0 < next_column * factor]
     if own:
+        if left + own[0].x0 / factor - digit_x > MAX_START_OFFSET * span:
+            return None
         return _classify(own, MAX_DIGIT_GAP * span * factor)
 
     cell = image.crop((round(digit_x + CELL_LEFT * span), round(top), round(digit_x + CELL_RIGHT * span), round(bottom)))

@@ -140,11 +140,16 @@ class WatcherTests(unittest.TestCase):
 
         self.watcher.step()
         self.assertEqual(len(self.calls), 2)
-        self.assertEqual(self.watcher.sequence, sequence)
+        self.assertTrue(self.watcher.reading.settled)
+        self.assertEqual(self.watcher.sequence, sequence + 1)
+
+        self.watcher.step()
+        self.assertEqual(self.watcher.sequence, sequence + 1)
 
         self.frame.paste((230, 230, 230), (700, 380, 704, 386))
         self.watcher.step()
         self.assertEqual(len(self.calls), 3)
+        self.assertFalse(self.watcher.reading.settled)
         self.assertEqual(self.calls[-1][0] < self.frame.width * 3, True)
 
     def test_reports_no_window(self) -> None:

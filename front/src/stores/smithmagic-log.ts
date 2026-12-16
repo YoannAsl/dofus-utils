@@ -9,6 +9,7 @@ import {
   identifyingRanges,
   isExactItemName,
   isSameForgeItem,
+  leaveForge,
   mergeForgeItem,
   readForgeItem,
   sameItemName,
@@ -23,6 +24,7 @@ import { watchForge, type ForgeStatus } from "@/stores/smithmagic";
 import { saveTrade, useTradeStore } from "@/stores/trades";
 
 const SESSION_STORAGE_KEY = "dofus-fm-sessions-v1";
+const LAST_READING_MS = 2000;
 
 export interface FmSessionItem {
   id: number;
@@ -90,6 +92,7 @@ export const useSmithmagicLogStore = create<SmithmagicLogState>(() => ({
 
 const set = useSmithmagicLogStore.setState;
 let stopWatching: (() => void) | null = null;
+let lastReadingTimer: ReturnType<typeof setTimeout> | undefined;
 let tracks: StockTracks = new Map();
 
 function saveSessions(sessions: FmSession[]) {
@@ -208,22 +211,29 @@ export function resumeSession(session: FmSession) {
 }
 
 function record(target: RecordingTarget | null) {
-  stopFmRecording();
+  endWatching();
   tracks = new Map();
   forgeItems = [];
   currentForgeItem = null;
   set({ recording: true, target, status: "connecting", itemInForge: "", stocksRead: false });
   stopWatching = watchForge(({ status, reading }) => {
     set({ status });
-    const staleBaseline = status !== "watching" && tracks.size === 0;
-    if (reading && !staleBaseline) handleForgeReading(reading);
+    if (status === "no-forge") tracks = leaveForge(tracks);
+    if (reading && status === "watching") handleForgeReading(reading);
   });
 }
 
-export function stopFmRecording() {
+function endWatching() {
+  clearTimeout(lastReadingTimer);
   stopWatching?.();
   stopWatching = null;
-  set({ recording: false, target: null });
+  set({ target: null });
+}
+
+export function stopFmRecording() {
+  clearTimeout(lastReadingTimer);
+  lastReadingTimer = setTimeout(endWatching, LAST_READING_MS);
+  set({ recording: false });
 }
 
 export function resumeSmithmagic(entry: TradeEntry) {
@@ -245,7 +255,8 @@ export function setRuneCount(id: string, runeId: number, count: number) {
 }
 
 export function deleteSession(id: string) {
-  const { sessions } = useSmithmagicLogStore.getState();
+  const { recording, sessions } = useSmithmagicLogStore.getState();
+  if (!recording) endWatching();
   saveSessions(sessions.filter((session) => session.id !== id));
 }
 

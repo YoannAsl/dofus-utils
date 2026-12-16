@@ -49,6 +49,17 @@ class ReadStocksTests(unittest.TestCase):
                 rows = read_stocks(scaled, TableGeometry(min_x=-281 * scale, modif_x=8 * scale, span=289 * scale), [46 * scale, 81 * scale, 186.5 * scale])
                 self.assertEqual(rows, [(11042, 365, 197), (3790, 1114, 44), (2, 0, 0)])
 
+    def test_keeps_columns_apart_when_the_headers_are_read_off_centre(self) -> None:
+        image = Image.open(FIXTURES / "smithmagic_tight_stocks.png").convert("RGB")
+        for shift in (-6, -4, 4, 6):
+            with self.subTest(shift=shift):
+                rows = read_stocks(image, TableGeometry(min_x=-281, modif_x=8 + shift, span=289), [46, 81, 186.5])
+                self.assertEqual(rows, [(11042, 365, 197), (3790, 1114, 44), (2, 0, 0)])
+
+    def test_leaves_a_number_with_a_hidden_first_digit_unread(self) -> None:
+        ImageDraw.Draw(self.image).rectangle((106, 91, 116, 107), fill=(20, 20, 30))
+        self.assertIsNone(read_stocks(self.image, GEOMETRY, [57, 102, 147])[1][0])
+
     def test_leaves_a_row_cut_by_the_window_edge_unread(self) -> None:
         self.assertEqual(read_stocks(self.image, GEOMETRY, [self.image.height - 2]), [(None, None, None)])
 
