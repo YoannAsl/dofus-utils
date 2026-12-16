@@ -1,18 +1,9 @@
-import { create } from "zustand";
-import { trackReading, type FmReading, type TrackedItem } from "@/lib/smithmagic";
+import type { FmReading } from "@/lib/smithmagic";
 
 const SMITHMAGIC_PATH = "/api/smithmagic";
 const RETRY_MS = 3000;
 
 export type ForgeStatus = "connecting" | "watching" | "no-window" | "no-forge" | "offline" | "error";
-
-interface SmithmagicState {
-  status: ForgeStatus;
-  detail: string;
-  item: TrackedItem | null;
-}
-
-export const useSmithmagicStore = create<SmithmagicState>(() => ({ status: "connecting", detail: "", item: null }));
 
 function toStatus(status: string): ForgeStatus {
   if (status === "watching" || status === "no-window" || status === "no-forge") return status;
@@ -56,9 +47,3 @@ export const FORGE_STATUS_TEXT: Record<ForgeStatus, string> = {
   offline: "Serveur injoignable",
   error: "Erreur de lecture",
 };
-
-export function startForgeWatch() {
-  return watchForge(({ status, detail, reading }) =>
-    useSmithmagicStore.setState((state) => ({ status, detail, item: reading ? trackReading(state.item, reading) : state.item })),
-  );
-}

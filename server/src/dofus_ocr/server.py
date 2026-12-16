@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import mimetypes
 import re
-import subprocess
 import sys
 from collections import deque
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -286,7 +284,6 @@ def build_parser() -> argparse.ArgumentParser:
         default=default_static_dir(),
         help="Directory containing the built runes web app. Defaults to front/dist.",
     )
-    parser.add_argument("--overlay", action="store_true", help="Also open the always-on-top smithmagic overlay.")
     return parser
 
 
@@ -344,12 +341,6 @@ def main(argv: list[str] | None = None) -> int:
     safe_print(f"OCR module: {Path(windows_ocr.__file__).resolve()}")
     if not windows_ocr.in_process_available():
         safe_print("OCR goes through PowerShell: pip install the winrt packages from pyproject.toml to make it faster.")
-    if args.overlay:
-        if importlib.util.find_spec("webview") is None:
-            safe_print(f"Overlay not opened: pywebview is missing. Run: \"{sys.executable}\" -m pip install pywebview")
-        else:
-            subprocess.Popen([sys.executable, "-m", "dofus_ocr.overlay", "--url", f"{url}overlay/forgemagie"])
-            safe_print("Smithmagic overlay opened.")
     safe_print("Press Ctrl+C to stop.")
 
     try:

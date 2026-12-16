@@ -24,7 +24,6 @@ The player wants to know what smithmagicking a crafted item cost, next to what t
 
 ### Recording (`front/src/stores/smithmagic-log.ts`)
 
-- Recording runs in the main app and not in the overlay, because the overlay window has its own `localStorage`, without the prices and trades.
 - The player can choose the item before recording; every rune then goes to it. Otherwise the item is recognised.
 - The item name is the first line of the history panel and scrolls away after a few runes. The min and max of the lines stay visible and nearly always belong to one item, so they tell items apart when the name is missing, and three of them are enough to look the item up on DofusDB. A candidate needs 70 % of the read ranges and no equal rival; otherwise the player picks the item in the session.
 - A title in the history panel is told from a scrolled effect line by its capitals.
