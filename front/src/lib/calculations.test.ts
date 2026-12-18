@@ -219,6 +219,12 @@ describe("craft and sale ledger", () => {
     expect(ledgers[0]).toMatchObject({ key: "name:Gelano", shattered: 2, runeMissing: 2, runeValue: 0 });
   });
 
+  it("keeps transcendence runes in a stored forgemagie", () => {
+    const fm = { ...entry("smithmagic", 1, 900), runes: [{ runeId: 1519, count: 2, unitPrice: 50 }, { runeId: 20558, count: 1, unitPrice: 800 }] };
+    const [parsed] = parseTradeEntries([fm]);
+    expect(parsed?.runes?.map((use) => use.runeId)).toEqual([1519, 20558]);
+  });
+
   it("rounds the HDV tax up", () => {
     expect(hdvTax(1234)).toBe(25);
   });

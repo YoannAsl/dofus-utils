@@ -29,7 +29,7 @@ import { parsePrice } from "@/lib/prices";
 import { calculateRecipeCost } from "@/lib/pricing";
 import { calculateBreakResult } from "@/lib/shatter";
 import { hdvTax, ledgerResult, summarizeTrades, type ItemLedger, type PricedRuneUse, type TradeEntry, type TradeKind } from "@/lib/trades";
-import { runeById, shortRuneName } from "@/lib/runes";
+import { runeById, shortRuneName, smithmagicRuneById } from "@/lib/runes";
 import { cn } from "@/lib/utils";
 import { deleteEntry, fillDraft, useBrisageStore, type BrisageEntry } from "@/stores/brisage";
 import { usePrice, usePriceReader } from "@/stores/prices";
@@ -489,7 +489,7 @@ function VentesPage() {
 }
 
 function describeRunes(uses: PricedRuneUse[]) {
-  return uses.map((use) => `${formatQuantity(use.count)} × ${shortRuneName(runeById.get(String(use.runeId))!)}`).join(" · ");
+  return uses.map((use) => `${formatQuantity(use.count)} × ${shortRuneName(smithmagicRuneById.get(String(use.runeId))!)}`).join(" · ");
 }
 
 function describeShatterRunes(entry: BrisageEntry) {

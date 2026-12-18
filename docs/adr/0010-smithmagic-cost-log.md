@@ -37,5 +37,6 @@ The player wants to know what smithmagicking a crafted item cost, next to what t
 ## Consequences
 
 - A rune that has no line on the item (an exotic one, such as Ga Pa on an item without AP) shows no stock and is not counted. It is added by hand.
+- Transcendence runes (Ta, Pata, Rata) are not read from the forge either. They are added by hand, from their own list next to the forge runes, and priced like any resource.
 - Two copies of the same item made in one recording share a session.
 - Runes used within about a second of leaving the game can be missed.
