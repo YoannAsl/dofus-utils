@@ -271,7 +271,7 @@ function VentesPage() {
       </MetricGrid>
 
       <Card className="py-0">
-        <Table aria-label="Bilan par objet">
+        <Table aria-label="Bilan par objet" maxRows={5}>
           <TableHeader>
             <TableRow>
               <TableHead>Objet</TableHead>
@@ -374,7 +374,7 @@ function VentesPage() {
         <>
           <PageHeader title="Historique" />
           <Card className="py-0">
-            <Table aria-label="Historique des crafts, forgemagies, brisages et ventes">
+            <Table aria-label="Historique des crafts, forgemagies, brisages et ventes" maxRows={5}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
