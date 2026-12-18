@@ -66,11 +66,12 @@ Journeys live in `scripts/drive/journeys/`, one per feature in the map:
 | `brisage-log` | [features/brisage-log.md](features/brisage-log.md) |
 | `elevage-potions` | [features/elevage-potions.md](features/elevage-potions.md) |
 | `brisage-craft-cost` | [features/brisage-craft-cost.md](features/brisage-craft-cost.md) |
+| `ventes-forgemagie` | [features/ventes-forgemagie.md](features/ventes-forgemagie.md) |
 
 Run all of them after a change to shared code (`components/common`, `item-search`, `price-input`, stores, routing):
 
 ```powershell
-node .claude/skills/verify-atelier/scripts/drive/run.mjs elevage-etable elevage-couples elevage-carburants elevage-potions brisage-calculator brisage-log brisage-craft-cost
+node .claude/skills/verify-atelier/scripts/drive/run.mjs elevage-etable elevage-couples elevage-carburants elevage-potions brisage-calculator brisage-log brisage-craft-cost ventes-forgemagie
 ```
 
 Each line of output is a user step. The run ends with `PASS` or `FAIL → <evidence dir>` per journey, and exits 1 if any failed.

@@ -131,6 +131,25 @@ export async function searchEquipment(name: string, signal?: AbortSignal) {
   return (await fetchJson<Page<DofusItem>>(url, signal)).data;
 }
 
+export interface EffectRange {
+  characteristic: number;
+  min: number;
+  max: number;
+}
+
+export async function searchEquipmentByRanges(ranges: EffectRange[], signal?: AbortSignal) {
+  const url = query("items", [...MARKET_ITEM_FIELDS, "effects"]);
+  url.searchParams.set("$limit", String(MARKET_PAGE_SIZE));
+  ranges.forEach(({ characteristic, min, max }, index) => {
+    const effect = `$and[${index}][effects][$elemMatch]`;
+    url.searchParams.set(`${effect}[characteristic]`, String(characteristic));
+    url.searchParams.set(`${effect}[from]`, String(min));
+    url.searchParams.set(`${effect}[to]`, String(max));
+  });
+  for (const typeId of FM_JOB_GROUPS[0].typeIds) url.searchParams.append("typeId[$in][]", String(typeId));
+  return (await fetchJson<Page<DofusItem>>(url, signal)).data;
+}
+
 export async function searchCraftableItems(name: string, signal?: AbortSignal) {
   const pattern = marketNamePattern(name.trim().slice(0, 120));
   if (!pattern) return [];
