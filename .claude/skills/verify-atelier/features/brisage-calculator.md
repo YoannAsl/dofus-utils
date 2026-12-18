@@ -1,6 +1,6 @@
 # Brisage › Calculateur
 
-The user picks an equipment item, sets its coefficient and price, and sees for each characteristic the runes and kamas they get with and without focus, the best option, the profit and the break-even coefficient. Coefficients are remembered per item. `Noter ce brisage` copies the item into the log form below.
+The user picks an equipment item, sets its coefficient and price, and sees for each characteristic the runes and kamas they get with and without focus, the best option, the profit and the break-even coefficient. Coefficients are remembered per item. `Noter ce brisage` opens `Suivi des objets` with the item in the brisage form.
 
 ## Sub-features
 
@@ -26,7 +26,7 @@ Preconditions:
 - **Pick item.** Fill `Objet à briser` with `Bottes Lunaires`, then click the result button whose name starts with `Bottes Lunaires Niv.`. Table `Runes par caractéristique` shows body rows (11 at commit 78b3049).
 - **Coefficient.** Fill `#shatterCoef` with `100` and press Enter. `localStorage["dofus-brisage-coefficients-v1"]` holds 100 for the item.
 - **Prices.** Fill every `Prix HDV … (kamas par unité)` in the table with `100`, pressing Tab after each one. `Prix requis` disappears from the total.
-- **Note.** Click `Noter ce brisage`. `Objet brisé` contains `Bottes Lunaires` and `#brisageCoefficient` is `100`.
+- **Note.** Click `Noter ce brisage`. The page becomes `/ventes`, `Objet brisé` contains `Bottes Lunaires` and `#brisageCoefficient` is `100`.
 - Journey: `brisage-calculator` covers `calc-search`, `calc-runes`, `calc-coef`, `calc-prices` and `calc-note`. `calc-jets`, `calc-exo` and `calc-focus` are not driven yet.
 
 ## Gotchas

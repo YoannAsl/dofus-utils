@@ -39,8 +39,10 @@ export default async function ({ page, base, step, shot, aria, storage, check })
   const coefficients = await storage("dofus-brisage-coefficients-v1");
   check(coefficients && Object.values(coefficients).includes(100), "dofus-brisage-coefficients-v1 remembers coefficient 100");
 
-  step("Noter ce brisage copies the item into the log form");
+  step("Noter ce brisage opens Suivi des objets with the item in the brisage form");
   await page.getByRole("button", { name: "Noter ce brisage" }).click();
+  await page.waitForURL(/\/ventes$/);
+  await page.getByLabel("Objet brisé").waitFor();
   check((await page.getByLabel("Objet brisé").inputValue()).includes(ITEM), "Objet brisé is prefilled");
   check((await page.locator("#brisageCoefficient").inputValue()) === "100", "log coefficient is prefilled with 100");
   await shot("noted");

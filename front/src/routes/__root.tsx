@@ -17,8 +17,8 @@ const TOOLS = [
   { to: "/runes", label: "Prix des runes" },
   { to: "/items-fm", label: "Items FM" },
   { to: "/elevage", label: "Élevage" },
-  { to: "/brisage", label: "Brisage" },
-  { to: "/ventes", label: "Crafts & ventes" },
+  { to: "/brisage", label: "Calcul de brisage" },
+  { to: "/ventes", label: "Suivi des objets" },
 ] as const;
 
 function RootLayout() {

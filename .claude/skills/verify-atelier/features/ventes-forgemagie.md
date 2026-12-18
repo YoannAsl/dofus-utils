@@ -1,4 +1,4 @@
-# Crafts & ventes: smithmagic cost log
+# Suivi des objets: smithmagic cost log
 
 Route `/ventes`, journey `ventes-forgemagie`. Decisions are in `docs/adr/0010-smithmagic-cost-log.md`.
 

@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BrisageLog } from "@/components/brisage/brisage-log";
 import { ShatterCalculator } from "@/components/brisage/shatter-calculator";
 import { PageHeader } from "@/components/common";
 
@@ -10,13 +9,8 @@ export const Route = createFileRoute("/brisage")({
 function BrisagePage() {
   return (
     <>
-      <PageHeader
-        title="Rentabilité du brisage"
-      />
+      <PageHeader title="Rentabilité du brisage" />
       <ShatterCalculator />
-      <div className="mt-4 flex flex-col gap-5">
-        <BrisageLog />
-      </div>
     </>
   );
 }

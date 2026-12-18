@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { HammerIcon, PencilIcon, PlayIcon, ShoppingCartIcon, Trash2Icon } from "lucide-react";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CopyName, EmptyRow, Gain, ItemIcon, Meta, Metric, MetricGrid, PageHeader } from "@/components/common";
+import { GemIcon, HammerIcon, PencilIcon, PlayIcon, ShoppingCartIcon, Trash2Icon } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { BrisageForm, editShatter } from "@/components/brisage/brisage-form";
+import { CopyName, EmptyRow, Gain, ItemIcon, Meta, Metric, MetricGrid, MissingBadge, PageHeader } from "@/components/common";
 import { ItemSearch } from "@/components/item-search";
 import { SmithmagicRecorder } from "@/components/smithmagic-recorder";
 import {
@@ -25,24 +26,36 @@ import { fetchRecipe, itemName, searchCraftableItems, type DofusItem } from "@/l
 import { formatMoney, formatQuantity, plural } from "@/lib/format";
 import { parsePrice } from "@/lib/prices";
 import { calculateRecipeCost } from "@/lib/pricing";
+import { calculateBreakResult } from "@/lib/shatter";
 import { hdvTax, ledgerResult, summarizeTrades, type ItemLedger, type PricedRuneUse, type TradeEntry, type TradeKind } from "@/lib/trades";
 import { runeById, shortRuneName } from "@/lib/runes";
 import { cn } from "@/lib/utils";
+import { deleteEntry, fillDraft, useBrisageStore, type BrisageEntry } from "@/stores/brisage";
 import { usePrice, usePriceReader } from "@/stores/prices";
 import { reopenSmithmagic, resumeSmithmagic } from "@/stores/smithmagic-log";
 import { deleteTrade, saveTrade, useTradeStore } from "@/stores/trades";
 
-const KIND_BADGES: Record<TradeKind, { label: string; className: string }> = {
+type HistoryKind = TradeKind | "shatter";
+
+const KIND_BADGES: Record<HistoryKind, { label: string; className: string }> = {
   craft: { label: "Craft", className: "bg-info-muted text-info" },
   smithmagic: { label: "FM", className: "bg-warning-muted text-warning" },
+  shatter: { label: "Brisage", className: "bg-destructive/10 text-destructive" },
   sale: { label: "Vente", className: "bg-success-muted text-success" },
 };
 
-const DELETE_TITLES: Record<TradeKind, string> = {
+const DELETE_TITLES: Record<HistoryKind, string> = {
   craft: "Supprimer ce craft ?",
   smithmagic: "Supprimer cette forgemagie ?",
+  shatter: "Supprimer ce brisage ?",
   sale: "Supprimer cette vente ?",
 };
+
+type HistoryRow = { kind: "trade"; entry: TradeEntry } | { kind: "shatter"; entry: BrisageEntry };
+
+function historyKind(row: HistoryRow): HistoryKind {
+  return row.kind === "trade" ? row.entry.kind : "shatter";
+}
 
 export const Route = createFileRoute("/ventes")({
   component: VentesPage,
@@ -62,7 +75,7 @@ function emptyDraft(kind: TradeKind = "craft"): TradeDraft {
   return { kind, item: null, itemSearch: "", quantity: "1", amount: "", fees: "", editing: null };
 }
 
-function itemFromLedger(entry: Pick<TradeEntry, "itemId" | "itemName" | "iconId" | "level">): DofusItem {
+function itemFromLedger(entry: { itemId: number; itemName: string; iconId: number | null; level: number | null }): DofusItem {
   return { id: entry.itemId, name: entry.itemName, iconId: entry.iconId, level: entry.level, hasRecipe: true };
 }
 
@@ -97,27 +110,72 @@ function readDraft(draft: TradeDraft) {
 
 function VentesPage() {
   const entries = useTradeStore((state) => state.entries);
+  const shatters = useBrisageStore((state) => state.entries);
+  const shatterRevision = useBrisageStore((state) => state.draft.revision);
+  const shatterEditingId = useBrisageStore((state) => state.draft.editingId);
   const readPrice = usePriceReader();
   const [draft, setDraft] = useState<TradeDraft>(emptyDraft);
-  const [pendingDelete, setPendingDelete] = useState<TradeEntry | null>(null);
+  const [shattering, setShattering] = useState(() => {
+    const { item, editingId } = useBrisageStore.getState().draft;
+    return item !== null || editingId !== null;
+  });
+  const [pendingDelete, setPendingDelete] = useState<HistoryRow | null>(null);
   const formCard = useRef<HTMLDivElement>(null);
 
-  const ledgers = summarizeTrades(entries).map((ledger) => ({ ledger, result: ledgerResult(ledger, readPrice(ledger.itemId)) }));
+  useEffect(() => {
+    if (shatterRevision) setShattering(true);
+  }, [shatterRevision]);
+
+  const ledgers = summarizeTrades(entries, shatters).map((ledger) => ({
+    ledger,
+    result: ledgerResult(ledger, ledger.itemId === null ? null : readPrice(ledger.itemId)),
+  }));
   const totals = ledgers.reduce(
     (sum, { ledger, result }) => ({
       spent: sum.spent + ledger.spent,
+      craftCost: sum.craftCost + ledger.craftCost,
       smithmagic: sum.smithmagic + ledger.smithmagic,
+      bought: sum.bought + ledger.bought,
       netRevenue: sum.netRevenue + result.netRevenue,
+      runeValue: sum.runeValue + ledger.runeValue,
+      runeMissing: sum.runeMissing + ledger.runeMissing,
       fees: sum.fees + ledger.fees,
       stock: sum.stock + result.stock,
       stockValue: sum.stockValue + (result.stockValue ?? 0),
       unpriced: sum.unpriced + (result.stock && result.stockValue === null ? 1 : 0),
     }),
-    { spent: 0, smithmagic: 0, netRevenue: 0, fees: 0, stock: 0, stockValue: 0, unpriced: 0 },
+    { spent: 0, craftCost: 0, smithmagic: 0, bought: 0, netRevenue: 0, runeValue: 0, runeMissing: 0, fees: 0, stock: 0, stockValue: 0, unpriced: 0 },
+  );
+  const history: HistoryRow[] = [
+    ...entries.map((entry) => ({ kind: "trade" as const, entry })),
+    ...shatters.map((entry) => ({ kind: "shatter" as const, entry })),
+  ].sort((a, b) => b.entry.date.localeCompare(a.entry.date));
+
+  function pickKind(kind: HistoryKind) {
+    setShattering(kind === "shatter");
+    if (kind === "craft" || kind === "sale") setDraft({ ...draft, kind, amount: "", fees: "" });
+  }
+
+  const kindPicker = (
+    <ToggleGroup type="single" variant="outline" value={shattering ? "shatter" : draft.kind} onValueChange={(kind) => kind && pickKind(kind as HistoryKind)} aria-label="Type d’opération">
+      <ToggleGroupItem value="craft">
+        <HammerIcon />
+        Craft (dépense)
+      </ToggleGroupItem>
+      <ToggleGroupItem value="sale">
+        <ShoppingCartIcon />
+        Vente (recette)
+      </ToggleGroupItem>
+      <ToggleGroupItem value="shatter">
+        <GemIcon />
+        Brisage (runes)
+      </ToggleGroupItem>
+    </ToggleGroup>
   );
 
-  function startFor(kind: TradeKind, ledger: ItemLedger) {
+  function startFor(kind: TradeKind, ledger: ItemLedger & { itemId: number }) {
     const { stock } = ledger;
+    setShattering(false);
     setDraft({
       ...emptyDraft(kind),
       item: itemFromLedger(ledger),
@@ -127,18 +185,34 @@ function VentesPage() {
     focusForm();
   }
 
+  function startShatter(ledger: ItemLedger & { itemId: number }, unitCost: number | null) {
+    fillDraft({
+      item: itemFromLedger(ledger),
+      itemSearch: ledger.itemName,
+      quantity: String(ledger.stock || 1),
+      unitCost: unitCost === null ? "" : String(Math.round(unitCost)),
+      focus: "rune",
+    });
+  }
+
   const recorder = useRef<HTMLDivElement>(null);
 
   function scrollToRecorder() {
     recorder.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function edit(entry: TradeEntry) {
+  function edit(row: HistoryRow) {
+    if (row.kind === "shatter") {
+      editShatter(row.entry);
+      return;
+    }
+    const { entry } = row;
     if (entry.kind === "smithmagic") {
       reopenSmithmagic(entry);
       scrollToRecorder();
       return;
     }
+    setShattering(false);
     setDraft({
       kind: entry.kind,
       item: itemFromLedger(entry),
@@ -156,30 +230,36 @@ function VentesPage() {
     requestAnimationFrame(() => formCard.current?.querySelector<HTMLInputElement>("input[name=amount]")?.focus({ preventScroll: true }));
   }
 
+  const spentParts = [
+    totals.craftCost ? `Crafts ${formatMoney(totals.craftCost)} k` : "",
+    totals.smithmagic ? `FM ${formatMoney(totals.smithmagic)} k` : "",
+    totals.bought ? `Achats ${formatMoney(totals.bought)} k` : "",
+  ].filter(Boolean);
+  const incomeParts = [
+    totals.netRevenue || totals.fees ? `Ventes ${formatMoney(totals.netRevenue)} k${totals.fees ? ` net de ${formatMoney(totals.fees)} k de taxes` : ""}` : "",
+    totals.runeValue || totals.runeMissing ? `Runes ${formatMoney(totals.runeValue)} k${totals.runeMissing ? ` · ${totals.runeMissing} prix ${plural(totals.runeMissing, "manquant")}` : ""}` : "",
+  ].filter(Boolean);
+
   return (
     <>
       <PageHeader
-        title="Crafts & ventes"
-        description="Note ce que tu dépenses pour crafter et forgemager, et ce que tu encaisses en vendant. Le bilan se fait par objet."
+        title="Suivi des objets"
+        description="Note ce que tu dépenses pour crafter et forgemager, puis ce que l’objet te rapporte, vendu ou brisé. Le bilan se fait par objet."
       />
       <div ref={formCard} className="scroll-mt-4">
-        <TradeForm draft={draft} setDraft={setDraft} />
+        {shattering ? <BrisageForm kindPicker={kindPicker} /> : <TradeForm draft={draft} setDraft={setDraft} kindPicker={kindPicker} />}
       </div>
 
       <div ref={recorder} className="scroll-mt-4">
         <SmithmagicRecorder />
       </div>
 
-      <MetricGrid label="Bilan des crafts et ventes" className="lg:grid-cols-4">
-        <Metric label="Dépensé" value={`${formatMoney(totals.spent)} k`} meta={totals.smithmagic ? `Crafts ${formatMoney(totals.spent - totals.smithmagic)} k · FM ${formatMoney(totals.smithmagic)} k` : "Coût total des crafts."} />
+      <MetricGrid label="Bilan des objets" className="lg:grid-cols-4">
+        <Metric label="Dépensé" value={`${formatMoney(totals.spent)} k`} meta={spentParts.length > 1 ? spentParts.join(" · ") : "Coût total des crafts."} />
+        <Metric label="Encaissé" value={`${formatMoney(totals.netRevenue + totals.runeValue)} k`} meta={incomeParts.length ? incomeParts.join(" · ") : "Ventes nettes de taxes et runes des brisages."} />
+        <Metric label="Solde" value={history.length ? <Gain value={totals.netRevenue + totals.runeValue - totals.spent} /> : "–"} meta="Encaissé moins dépensé." />
         <Metric
-          label="Encaissé"
-          value={`${formatMoney(totals.netRevenue)} k`}
-          meta={totals.fees ? `Net de ${formatMoney(totals.fees)} k de taxes HDV.` : "Ventes nettes de taxes."}
-        />
-        <Metric label="Solde" value={entries.length ? <Gain value={totals.netRevenue - totals.spent} /> : "–"} meta="Encaissé moins dépensé." />
-        <Metric
-          label="Stock invendu"
+          label="Stock"
           value={`${formatQuantity(totals.stock)} ${plural(totals.stock, "objet")}`}
           meta={
             totals.stock
@@ -196,11 +276,13 @@ function VentesPage() {
               <TableHead>Objet</TableHead>
               <TableHead className="text-right">Craftés</TableHead>
               <TableHead className="text-right">Vendus</TableHead>
+              <TableHead className="text-right">Brisés</TableHead>
               <TableHead className="text-right">Stock</TableHead>
               <TableHead className="text-right">Craft</TableHead>
               <TableHead className="text-right">FM</TableHead>
               <TableHead className="text-right">Coût / u</TableHead>
               <TableHead className="text-right">Vente nette / u</TableHead>
+              <TableHead className="text-right">Runes</TableHead>
               <TableHead className="text-right">Marge</TableHead>
               <TableHead className="text-right">Solde</TableHead>
               <TableHead>
@@ -210,62 +292,84 @@ function VentesPage() {
           </TableHeader>
           <TableBody>
             {ledgers.length ? (
-              ledgers.map(({ ledger, result }) => (
-                <TableRow key={ledger.itemId}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      {ledger.iconId ? <ItemIcon item={{ iconId: ledger.iconId }} /> : null}
-                      <span>
-                        <CopyName name={ledger.itemName} />
-                        {ledger.level != null ? <Meta>Niv. {ledger.level}</Meta> : null}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatQuantity(ledger.crafted)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatQuantity(ledger.sold)}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatQuantity(result.stock)}
-                    {result.stockValue ? <Meta>≈ {formatMoney(result.stockValue)} k</Meta> : null}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{ledger.crafted ? `${formatMoney(ledger.spent - ledger.smithmagic)} k` : "–"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{ledger.smithmagic ? `${formatMoney(ledger.smithmagic)} k` : "–"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{result.unitCost === null ? "–" : `${formatMoney(result.unitCost)} k`}</TableCell>
-                  <TableCell className="text-right tabular-nums">{result.unitSale === null ? "–" : `${formatMoney(result.unitSale)} k`}</TableCell>
-                  <TableCell className="text-right">
-                    <Gain value={result.margin} />
-                    {result.uncostedSales ? (
-                      <Meta>
-                        {formatQuantity(result.uncostedSales)} {plural(result.uncostedSales, "vente")} sans craft noté
-                      </Meta>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Gain value={result.balance} />
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="icon-sm" title="Noter un craft" aria-label={`Noter un craft de ${ledger.itemName}`} onClick={() => startFor("craft", ledger)}>
-                        <HammerIcon />
-                      </Button>
-                      <Button variant="ghost" size="icon-sm" title="Noter une vente" aria-label={`Noter une vente de ${ledger.itemName}`} onClick={() => startFor("sale", ledger)}>
-                        <ShoppingCartIcon />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
+              ledgers.map(({ ledger, result }) => {
+                const known = ledger.itemId === null ? null : { ...ledger, itemId: ledger.itemId };
+                return (
+                  <TableRow key={ledger.key}>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        {ledger.iconId ? <ItemIcon item={{ iconId: ledger.iconId }} /> : null}
+                        <span>
+                          <CopyName name={ledger.itemName} />
+                          {ledger.level != null ? <Meta>Niv. {ledger.level}</Meta> : null}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{formatQuantity(ledger.crafted)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatQuantity(ledger.sold)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatQuantity(ledger.shattered)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatQuantity(result.stock)}
+                      {result.stockValue ? <Meta>≈ {formatMoney(result.stockValue)} k</Meta> : null}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {ledger.crafted ? `${formatMoney(ledger.craftCost)} k` : "–"}
+                      {ledger.bought ? <Meta>+ {formatMoney(ledger.bought)} k d’achat</Meta> : null}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{ledger.smithmagic ? `${formatMoney(ledger.smithmagic)} k` : "–"}</TableCell>
+                    <TableCell className="text-right tabular-nums">{result.unitCost === null ? "–" : `${formatMoney(result.unitCost)} k`}</TableCell>
+                    <TableCell className="text-right tabular-nums">{result.unitSale === null ? "–" : `${formatMoney(result.unitSale)} k`}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {ledger.shattered ? `${formatMoney(ledger.runeValue)} k` : "–"}
+                      <MissingBadge missing={ledger.runeMissing} />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Gain value={result.margin} />
+                      {result.uncostedSales ? (
+                        <Meta>
+                          {formatQuantity(result.uncostedSales)} {plural(result.uncostedSales, "vente")} sans craft noté
+                        </Meta>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Gain value={result.balance} />
+                    </TableCell>
+                    <TableCell>
+                      {known ? (
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon-sm" title="Noter un craft" aria-label={`Noter un craft de ${ledger.itemName}`} onClick={() => startFor("craft", known)}>
+                            <HammerIcon />
+                          </Button>
+                          <Button variant="ghost" size="icon-sm" title="Noter une vente" aria-label={`Noter une vente de ${ledger.itemName}`} onClick={() => startFor("sale", known)}>
+                            <ShoppingCartIcon />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            title="Noter un brisage"
+                            aria-label={`Noter un brisage de ${ledger.itemName}`}
+                            onClick={() => startShatter(known, result.stockUnitCost)}
+                          >
+                            <GemIcon />
+                          </Button>
+                        </div>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             ) : (
-              <EmptyRow colSpan={11}>Aucun craft ni vente enregistré.</EmptyRow>
+              <EmptyRow colSpan={13}>Aucun objet suivi.</EmptyRow>
             )}
           </TableBody>
         </Table>
       </Card>
 
-      {entries.length ? (
+      {history.length ? (
         <>
           <PageHeader title="Historique" />
           <Card className="py-0">
-            <Table aria-label="Historique des crafts, forgemagies et ventes">
+            <Table aria-label="Historique des crafts, forgemagies, brisages et ventes">
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
@@ -280,48 +384,54 @@ function VentesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {entries.map((entry) => {
-                  const net = entry.kind === "sale" ? entry.amount - entry.fees : -entry.amount;
+                {history.map((row) => {
+                  const { entry } = row;
+                  const kind = historyKind(row);
+                  const shatter = row.kind === "shatter" ? calculateBreakResult(row.entry) : null;
+                  const net = row.kind === "shatter" ? shatter!.value : row.entry.kind === "sale" ? row.entry.amount - row.entry.fees : -row.entry.amount;
+                  const editing = row.kind === "shatter" ? entry.id === shatterEditingId : entry.id === draft.editing?.id;
                   return (
-                    <TableRow key={entry.id} className={cn(entry.id === draft.editing?.id && "bg-info-muted/60 hover:bg-info-muted")}>
+                    <TableRow key={`${row.kind}-${entry.id}`} className={cn(editing && "bg-info-muted/60 hover:bg-info-muted")}>
                       <TableCell className="tabular-nums">
                         {new Date(entry.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" })}
                       </TableCell>
                       <TableCell>
-                        <Badge className={KIND_BADGES[entry.kind].className}>{KIND_BADGES[entry.kind].label}</Badge>
+                        <Badge className={KIND_BADGES[kind].className}>{KIND_BADGES[kind].label}</Badge>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           {entry.iconId ? <ItemIcon item={{ iconId: entry.iconId }} className="size-6" /> : null}
                           <div>
                             <CopyName name={entry.itemName} />
-                            {entry.runes?.length ? <Meta className="whitespace-normal">{describeRunes(entry.runes)}</Meta> : null}
+                            {row.kind === "trade" && row.entry.runes?.length ? <Meta className="whitespace-normal">{describeRunes(row.entry.runes)}</Meta> : null}
+                            {row.kind === "shatter" ? <Meta className="whitespace-normal">{describeShatterRunes(row.entry)}</Meta> : null}
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{entry.kind === "smithmagic" ? "–" : formatQuantity(entry.quantity)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{kind === "smithmagic" ? "–" : formatQuantity(entry.quantity)}</TableCell>
                       <TableCell className="text-right">
                         <Gain value={net} />
-                        {entry.fees ? <Meta>dont {formatMoney(entry.fees)} k de taxe</Meta> : null}
+                        {shatter ? <MissingBadge missing={shatter.missing} /> : null}
+                        {row.kind === "trade" && row.entry.fees ? <Meta>dont {formatMoney(row.entry.fees)} k de taxe</Meta> : null}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums">{entry.kind === "smithmagic" ? "–" : `${formatMoney(Math.abs(net) / entry.quantity)} k`}</TableCell>
+                      <TableCell className="text-right tabular-nums">{kind === "smithmagic" ? "–" : `${formatMoney(Math.abs(net) / entry.quantity)} k`}</TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
-                          {entry.kind === "smithmagic" ? (
+                          {row.kind === "trade" && row.entry.kind === "smithmagic" ? (
                             <Button
                               variant="ghost"
                               size="icon-sm"
                               title="Reprendre le suivi"
                               aria-label={`Reprendre le suivi · ${entry.itemName}`}
                               onClick={() => {
-                                resumeSmithmagic(entry);
+                                resumeSmithmagic(row.entry);
                                 scrollToRecorder();
                               }}
                             >
                               <PlayIcon />
                             </Button>
                           ) : null}
-                          <Button variant="ghost" size="icon-sm" title="Modifier" aria-label={`Modifier · ${entry.itemName}`} onClick={() => edit(entry)}>
+                          <Button variant="ghost" size="icon-sm" title="Modifier" aria-label={`Modifier · ${entry.itemName}`} onClick={() => edit(row)}>
                             <PencilIcon />
                           </Button>
                           <Button
@@ -330,7 +440,7 @@ function VentesPage() {
                             className="text-destructive hover:text-destructive"
                             title="Supprimer"
                             aria-label={`Supprimer · ${entry.itemName}`}
-                            onClick={() => setPendingDelete(entry)}
+                            onClick={() => setPendingDelete(row)}
                           >
                             <Trash2Icon />
                           </Button>
@@ -348,7 +458,7 @@ function VentesPage() {
       <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{pendingDelete ? DELETE_TITLES[pendingDelete.kind] : null}</AlertDialogTitle>
+            <AlertDialogTitle>{pendingDelete ? DELETE_TITLES[historyKind(pendingDelete)] : null}</AlertDialogTitle>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
@@ -356,8 +466,12 @@ function VentesPage() {
               variant="destructive"
               onClick={() => {
                 if (!pendingDelete) return;
-                deleteTrade(pendingDelete.id);
-                if (draft.editing?.id === pendingDelete.id) setDraft(emptyDraft());
+                if (pendingDelete.kind === "shatter") {
+                  deleteEntry(pendingDelete.entry.id);
+                  return;
+                }
+                deleteTrade(pendingDelete.entry.id);
+                if (draft.editing?.id === pendingDelete.entry.id) setDraft(emptyDraft());
               }}
             >
               Supprimer
@@ -373,7 +487,11 @@ function describeRunes(uses: PricedRuneUse[]) {
   return uses.map((use) => `${formatQuantity(use.count)} × ${shortRuneName(runeById.get(String(use.runeId))!)}`).join(" · ");
 }
 
-function TradeForm({ draft, setDraft }: { draft: TradeDraft; setDraft: (draft: TradeDraft) => void }) {
+function describeShatterRunes(entry: BrisageEntry) {
+  return entry.runes.map((rune) => `${formatQuantity(rune.quantity)} × ${shortRuneName(runeById.get(rune.id)!)}`).join(" · ");
+}
+
+function TradeForm({ draft, setDraft, kindPicker }: { draft: TradeDraft; setDraft: (draft: TradeDraft) => void; kindPicker: ReactNode }) {
   const [errors, setErrors] = useState<string[]>([]);
   const readPrice = usePriceReader();
   const marketPrice = usePrice(draft.item?.id ?? null);
@@ -440,22 +558,7 @@ function TradeForm({ draft, setDraft }: { draft: TradeDraft; setDraft: (draft: T
           }}
           className="flex flex-col gap-4"
         >
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            value={draft.kind}
-            onValueChange={(kind) => kind && change({ kind: kind as TradeKind, amount: "", fees: "" })}
-            aria-label="Type d’opération"
-          >
-            <ToggleGroupItem value="craft">
-              <HammerIcon />
-              Craft (dépense)
-            </ToggleGroupItem>
-            <ToggleGroupItem value="sale">
-              <ShoppingCartIcon />
-              Vente (recette)
-            </ToggleGroupItem>
-          </ToggleGroup>
+          {kindPicker}
 
           <div className="flex flex-wrap items-start gap-3">
             <Field className="w-auto min-w-64 flex-1">
