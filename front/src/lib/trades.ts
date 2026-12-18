@@ -1,4 +1,5 @@
 import { runeById } from "@/lib/runes";
+import { calculateBreakResult, type BreakEntryRune } from "@/lib/shatter";
 
 export type TradeKind = "craft" | "smithmagic" | "sale";
 
@@ -24,17 +25,34 @@ export interface TradeEntry {
   runes?: PricedRuneUse[];
 }
 
+export interface ShatterRecord {
+  date: string;
+  itemId: number | null;
+  itemName: string;
+  iconId: number | null;
+  level: number | null;
+  quantity: number;
+  unitCost: number;
+  runes: BreakEntryRune[];
+}
+
 export interface ItemLedger {
-  itemId: number;
+  key: string;
+  itemId: number | null;
   itemName: string;
   iconId: number | null;
   level: number | null;
   crafted: number;
   sold: number;
+  shattered: number;
+  craftCost: number;
   smithmagic: number;
+  bought: number;
   spent: number;
   revenue: number;
   fees: number;
+  runeValue: number;
+  runeMissing: number;
   stock: number;
   stockCost: number;
   matchedSales: number;
@@ -46,70 +64,118 @@ export function hdvTax(amount: number) {
   return Math.ceil(amount * HDV_TAX_RATE);
 }
 
-const KIND_ORDER: Record<TradeKind, number> = { craft: 0, smithmagic: 1, sale: 2 };
+type LedgerEvent = { date: string; order: number; item: Omit<ShatterRecord, "date" | "quantity" | "unitCost" | "runes">; apply: (ledger: ItemLedger) => void };
 
-function chronological(a: TradeEntry, b: TradeEntry) {
-  return a.date.localeCompare(b.date) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
+const KIND_ORDER = { craft: 0, smithmagic: 1, shatter: 2, sale: 3 } as const;
+
+export function ledgerKey(item: { itemId: number | null; itemName: string }) {
+  return item.itemId === null ? `name:${item.itemName}` : String(item.itemId);
 }
 
-export function summarizeTrades(entries: TradeEntry[]): ItemLedger[] {
-  const byItem = new Map<number, ItemLedger>();
-  for (const entry of [...entries].sort(chronological)) {
-    const ledger = byItem.get(entry.itemId) ?? {
-      itemId: entry.itemId,
-      itemName: entry.itemName,
-      iconId: entry.iconId,
-      level: entry.level,
+function takeFromStock(ledger: ItemLedger, quantity: number) {
+  const matched = Math.min(quantity, ledger.stock);
+  const cost = matched ? (ledger.stockCost / ledger.stock) * matched : 0;
+  ledger.stockCost -= cost;
+  ledger.stock -= matched;
+  return { matched, cost };
+}
+
+function tradeEvent(entry: TradeEntry): LedgerEvent {
+  return {
+    date: entry.date,
+    order: KIND_ORDER[entry.kind],
+    item: entry,
+    apply: (ledger) => {
+      if (entry.kind === "craft") {
+        ledger.crafted += entry.quantity;
+        ledger.craftCost += entry.amount;
+        ledger.spent += entry.amount;
+        ledger.stock += entry.quantity;
+        ledger.stockCost += entry.amount;
+      } else if (entry.kind === "smithmagic") {
+        ledger.smithmagic += entry.amount;
+        ledger.spent += entry.amount;
+        ledger.stockCost += entry.amount;
+      } else {
+        ledger.sold += entry.quantity;
+        ledger.revenue += entry.amount;
+        ledger.fees += entry.fees;
+        const { matched, cost } = takeFromStock(ledger, entry.quantity);
+        if (matched) {
+          ledger.matchedMargin += ((entry.amount - entry.fees) / entry.quantity) * matched - cost;
+          ledger.matchedSales += matched;
+        }
+      }
+    },
+  };
+}
+
+function shatterEvent(entry: ShatterRecord): LedgerEvent {
+  return {
+    date: entry.date,
+    order: KIND_ORDER.shatter,
+    item: entry,
+    apply: (ledger) => {
+      const { value, missing } = calculateBreakResult(entry);
+      const { matched, cost } = takeFromStock(ledger, entry.quantity);
+      const bought = (entry.quantity - matched) * entry.unitCost;
+      ledger.shattered += entry.quantity;
+      ledger.runeValue += value;
+      ledger.runeMissing += missing;
+      ledger.bought += bought;
+      ledger.spent += bought;
+      ledger.matchedMargin += value - cost - bought;
+    },
+  };
+}
+
+export function summarizeTrades(entries: TradeEntry[], shatters: ShatterRecord[] = []): ItemLedger[] {
+  const events = [...entries.map(tradeEvent), ...shatters.map(shatterEvent)].sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+  const byItem = new Map<string, ItemLedger>();
+  for (const event of events) {
+    const key = ledgerKey(event.item);
+    const ledger = byItem.get(key) ?? {
+      key,
+      itemId: event.item.itemId,
+      itemName: event.item.itemName,
+      iconId: event.item.iconId,
+      level: event.item.level,
       crafted: 0,
       sold: 0,
+      shattered: 0,
+      craftCost: 0,
       smithmagic: 0,
+      bought: 0,
       spent: 0,
       revenue: 0,
       fees: 0,
+      runeValue: 0,
+      runeMissing: 0,
       stock: 0,
       stockCost: 0,
       matchedSales: 0,
       matchedMargin: 0,
-      lastDate: entry.date,
+      lastDate: event.date,
     };
-    if (entry.kind === "craft") {
-      ledger.crafted += entry.quantity;
-      ledger.spent += entry.amount;
-      ledger.stock += entry.quantity;
-      ledger.stockCost += entry.amount;
-    } else if (entry.kind === "smithmagic") {
-      ledger.smithmagic += entry.amount;
-      ledger.spent += entry.amount;
-      ledger.stockCost += entry.amount;
-    } else {
-      ledger.sold += entry.quantity;
-      ledger.revenue += entry.amount;
-      ledger.fees += entry.fees;
-      const matched = Math.min(entry.quantity, ledger.stock);
-      if (matched) {
-        const cost = (ledger.stockCost / ledger.stock) * matched;
-        const proceeds = ((entry.amount - entry.fees) / entry.quantity) * matched;
-        ledger.matchedMargin += proceeds - cost;
-        ledger.matchedSales += matched;
-        ledger.stockCost -= cost;
-        ledger.stock -= matched;
-      }
-    }
-    ledger.lastDate = entry.date;
-    byItem.set(entry.itemId, ledger);
+    event.apply(ledger);
+    ledger.lastDate = event.date;
+    byItem.set(key, ledger);
   }
   return [...byItem.values()].sort((a, b) => b.lastDate.localeCompare(a.lastDate));
 }
 
 export function ledgerResult(ledger: ItemLedger, marketPrice: number | null) {
   const netRevenue = ledger.revenue - ledger.fees;
+  const income = netRevenue + ledger.runeValue;
   return {
     stock: ledger.stock,
     netRevenue,
-    balance: netRevenue - ledger.spent,
-    unitCost: ledger.crafted ? ledger.spent / ledger.crafted : null,
+    income,
+    balance: income - ledger.spent,
+    unitCost: ledger.crafted ? (ledger.craftCost + ledger.smithmagic) / ledger.crafted : null,
+    stockUnitCost: ledger.stock ? ledger.stockCost / ledger.stock : null,
     unitSale: ledger.sold ? netRevenue / ledger.sold : null,
-    margin: ledger.matchedSales ? ledger.matchedMargin : null,
+    margin: ledger.matchedSales || ledger.shattered ? ledger.matchedMargin : null,
     uncostedSales: ledger.sold - ledger.matchedSales,
     stockValue: marketPrice === null ? null : ledger.stock * marketPrice,
   };

@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { MinusIcon, NotebookPenIcon, PlusIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { ItemSearch } from "@/components/item-search";
@@ -119,6 +120,8 @@ export function ShatterCalculator() {
   const breakEven = best && cost !== null && coefficient !== null ? calculateBreakEvenCoefficient(cost, coefficient, best.value) : null;
   const usedCharacteristics = new Set(lines.map((line) => line.rune?.characteristic));
 
+  const navigate = useNavigate();
+
   function recordInLog() {
     if (!item) return;
     const focusIndex = activeLines.findIndex((line) => line.key === selectedFocus);
@@ -137,6 +140,7 @@ export function ShatterCalculator() {
       runes: totals.size ? [...totals].map(([rune, quantity]) => draftRune(rune.name, String(quantity))) : [draftRune()],
       focus: "rune",
     });
+    void navigate({ to: "/ventes" });
   }
 
   return (

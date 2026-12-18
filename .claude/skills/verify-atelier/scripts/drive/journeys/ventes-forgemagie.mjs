@@ -23,7 +23,7 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
     await route.fulfill({ json: { cursor: `test:${++sequence}`, status: "watching", reading: readings.shift() } }).catch(() => {});
   });
 
-  step("Open Crafts & ventes and record a craft at 100 000 k");
+  step("Open Suivi des objets and record a craft at 100 000 k");
   await page.goto(`${base}/ventes`);
   await page.getByLabel("Objet", { exact: true }).fill(ITEM);
   const option = page.getByRole("button", { name: new RegExp(`^${ITEM} Niv\\.`) }).first();
@@ -68,7 +68,7 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
   const ledger = page.getByRole("table", { name: "Bilan par objet" });
   const text = async () => (await ledger.locator("tbody tr").first().innerText()).replace(/[\u202f\u00a0]/g, " ");
   await page.waitForFunction(() => /33.010/.test(document.querySelector('table[aria-label="Bilan par objet"]')?.innerText ?? ""));
-  check(/100 000 k\s+33 010 k\s+133 010 k/.test(await text()), "the item shows craft 100 000 k, FM 33 010 k and cost 133 010 k");
+  check(/133 010 k\s+Craft 100 000 k\s+FM 33 010 k/.test(await text()), "the item shows 133 010 k spent: craft 100 000 k and FM 33 010 k");
   await aria("ledger", ledger);
 
   step("Reload: the saved forgemagie is still there");
@@ -81,7 +81,7 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
   check(/33 010 k/.test(await text()), "the cost survives a reload");
 
   step("Edit the saved forgemagie: 3 Ra Vi becomes 4");
-  await page.getByRole("table", { name: "Historique des crafts, forgemagies et ventes" }).getByRole("row", { name: /FM/ }).getByRole("button", { name: /^Modifier/ }).click();
+  await page.getByRole("table", { name: "Historique des crafts, forgemagies, brisages et ventes" }).getByRole("row", { name: /FM/ }).getByRole("button", { name: /^Modifier/ }).click();
   await session.getByLabel("Quantité · Rune Ra Vi", { exact: true }).fill("4");
   await saveButton.click();
   await page.waitForFunction(() => /34.010/.test(document.querySelector('table[aria-label="Bilan par objet"]')?.innerText ?? ""));
@@ -138,7 +138,7 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
   await page.getByRole("button", { name: "Arrêter" }).click();
 
   step("Resume the saved forgemagie from the history, use 2 more Ra Vi and save");
-  const history = page.getByRole("table", { name: "Historique des crafts, forgemagies et ventes" });
+  const history = page.getByRole("table", { name: "Historique des crafts, forgemagies, brisages et ventes" });
   await history.getByRole("button", { name: `Reprendre le suivi · ${ITEM}` }).click();
   await page.waitForTimeout(200);
   readings.push(reading([99, 50, 17], [131, 0, 0]), reading([99, 50, 15], [131, 0, 0]));

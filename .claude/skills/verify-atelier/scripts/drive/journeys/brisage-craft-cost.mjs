@@ -56,8 +56,9 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
   await aria("recipe", ingredients);
   await shot("ingredients-priced");
 
-  step(`Back on Brisage, pick "${ITEM}" in the log form: Coût unitaire (k) fills with the craft cost`);
-  await page.goto(`${base}/brisage`);
+  step(`On Suivi des objets, choose Brisage and pick "${ITEM}": Coût unitaire (k) fills with the craft cost`);
+  await page.goto(`${base}/ventes`);
+  await page.getByRole("radio", { name: "Brisage (runes)" }).click();
   await pickEquipment(page, "Objet brisé");
   const unitCost = page.getByLabel("Coût unitaire (k)");
   await page.waitForFunction(
@@ -70,6 +71,7 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
   await shot("log-prefilled");
 
   step(`Pick "${ITEM}" in the calculator: its price fills with the craft cost and is saved`);
+  await page.goto(`${base}/brisage`);
   await pickEquipment(page, "Objet à briser");
   await page.waitForFunction((value) => document.querySelector("#shatterPrice")?.value === value, String(craftCost), { timeout: 20_000 });
   check((await page.locator("#shatterPrice").inputValue()) === String(craftCost), `#shatterPrice is ${craftCost}`);

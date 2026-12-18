@@ -1,31 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { PencilIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { PlusIcon, XIcon } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ItemSearch } from "@/components/item-search";
-import { CopyName, EmptyRow, Gain, ItemIcon, Meta, Metric, MetricGrid, MissingBadge, PageHeader } from "@/components/common";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Gain, ItemIcon, Meta, MissingBadge } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { itemName, searchEquipment, type DofusItem } from "@/lib/dofusdb";
-import { formatMoney, formatNumber, formatQuantity, plural, round2 } from "@/lib/format";
+import { formatMoney, formatQuantity } from "@/lib/format";
 import { parsePrice } from "@/lib/prices";
-import { findRuneByName, runeById, runesByName, shortRuneName } from "@/lib/runes";
+import { findRuneByName, runeById, runesByName } from "@/lib/runes";
 import { calculateBreakResult } from "@/lib/shatter";
 import { fetchCraftCost } from "@/lib/craft-cost";
+import { ledgerKey, ledgerResult, summarizeTrades } from "@/lib/trades";
 import { cn } from "@/lib/utils";
 import {
-  deleteEntry,
   draftRune,
   fillDraft,
   resetDraft,
@@ -36,6 +26,7 @@ import {
   type BrisageEntry,
 } from "@/stores/brisage";
 import { getPrice, usePrice, usePriceReader } from "@/stores/prices";
+import { useTradeStore } from "@/stores/trades";
 
 function readDraft(draft: BrisageDraft, readRunePrice: (id: string) => number | null) {
   const errors: string[] = [];
@@ -79,7 +70,13 @@ function readDraft(draft: BrisageDraft, readRunePrice: (id: string) => number | 
   return { errors, entry };
 }
 
-function editEntry(entry: BrisageEntry) {
+function stockOf(itemId: number, excludeId: string | null) {
+  const shatters = useBrisageStore.getState().entries.filter((entry) => entry.id !== excludeId);
+  const ledger = summarizeTrades(useTradeStore.getState().entries, shatters).find((candidate) => candidate.key === ledgerKey({ itemId, itemName: "" }));
+  return ledger?.stock ? { stock: ledger.stock, unitCost: Math.round(ledgerResult(ledger, null).stockUnitCost!) } : null;
+}
+
+export function editShatter(entry: BrisageEntry) {
   fillDraft({
     item: { id: entry.itemId ?? 0, name: entry.itemName, iconId: entry.iconId, level: entry.level },
     itemSearch: entry.itemName,
@@ -92,158 +89,13 @@ function editEntry(entry: BrisageEntry) {
   });
 }
 
-export function BrisageLog() {
-  const entries = useBrisageStore((state) => state.entries);
-  const editingId = useBrisageStore((state) => state.draft.editingId);
-  const [pendingDelete, setPendingDelete] = useState<BrisageEntry | null>(null);
-
-  const rows = entries.map((entry) => ({ entry, result: calculateBreakResult(entry) }));
-  const totals = rows.reduce(
-    (sum, { entry, result }) => ({
-      items: sum.items + entry.quantity,
-      cost: sum.cost + result.cost,
-      value: sum.value + result.value,
-      missing: sum.missing + result.missing,
-    }),
-    { items: 0, cost: 0, value: 0, missing: 0 },
-  );
-  const profit = totals.value - totals.cost;
-
-  return (
-    <>
-      <PageHeader
-        title="Suivi des brisages"
-        description="Chaque brisage garde le prix des runes au moment où il est enregistré."
-      />
-      <BrisageForm />
-
-      <MetricGrid label="Synthèse des brisages" className="lg:grid-cols-4">
-        <Metric
-          label="Brisages"
-          value={`${formatQuantity(rows.length)} ${plural(rows.length, "brisage")}`}
-          meta={`${formatQuantity(totals.items)} ${plural(totals.items, "objet")} ${plural(totals.items, "brisé")}`}
-        />
-        <Metric label="Kamas investis" value={`${formatMoney(totals.cost)} k`} />
-        <Metric
-          label="Valeur des runes"
-          value={`${formatMoney(totals.value)} k`}
-          meta={
-            totals.missing
-              ? `Valeur partielle · ${totals.missing} prix de rune ${plural(totals.missing, "manquant")}`
-              : "Aux prix HDV des runes au moment de chaque brisage."
-          }
-        />
-        <Metric
-          label="Bénéfice"
-          value={rows.length ? <Gain value={profit} /> : "–"}
-          meta={rows.length && totals.cost ? `Rentabilité ${formatNumber(round2((profit / totals.cost) * 100))} %` : undefined}
-        />
-      </MetricGrid>
-
-      <Card className="py-0">
-        <Table aria-label="Historique des brisages">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Date</TableHead>
-              <TableHead>Objet</TableHead>
-              <TableHead className="text-right">Coef.</TableHead>
-              <TableHead className="text-right">Coût</TableHead>
-              <TableHead>Runes</TableHead>
-              <TableHead className="text-right">Valeur runes</TableHead>
-              <TableHead className="text-right">Bénéfice</TableHead>
-              <TableHead>
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length ? (
-              rows.map(({ entry, result }) => (
-                <TableRow key={entry.id} className={cn(entry.id === editingId && "bg-info-muted/60 hover:bg-info-muted")}>
-                  <TableCell className="tabular-nums">
-                    {new Date(entry.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" })}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      {entry.iconId ? <ItemIcon item={{ iconId: entry.iconId }} /> : null}
-                      <span>
-                        <CopyName name={entry.itemName} />
-                        <Meta>
-                          {entry.quantity > 1 ? `×${formatQuantity(entry.quantity)} · ` : ""}
-                          {entry.level != null ? `Niv. ${entry.level}` : ""}
-                        </Meta>
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{entry.coefficient === null ? "–" : `${formatNumber(entry.coefficient)} %`}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatMoney(result.cost)} k</TableCell>
-                  <TableCell className="max-w-64 whitespace-normal">
-                    <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-sm">
-                      {entry.runes.map(({ id, quantity, price }) => {
-                        const rune = runeById.get(id)!;
-                        return (
-                          <span key={id} title={price === null ? "Prix manquant" : `${formatMoney(price)} k/u`} className={cn(price === null && "text-warning")}>
-                            {formatQuantity(quantity)} {shortRuneName(rune)}
-                          </span>
-                        );
-                      })}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatMoney(result.value)} k
-                    <MissingBadge missing={result.missing} />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Gain value={result.profit} />
-                    {result.cost ? <Meta>{formatNumber(round2(result.roi! * 100))} %</Meta> : null}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="icon-sm" aria-label={`Modifier le brisage ${entry.itemName}`} title="Modifier" onClick={() => editEntry(entry)}>
-                        <PencilIcon />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="text-destructive hover:text-destructive"
-                        aria-label={`Supprimer le brisage ${entry.itemName}`}
-                        title="Supprimer"
-                        onClick={() => setPendingDelete(entry)}
-                      >
-                        <Trash2Icon />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : (
-              <EmptyRow colSpan={8}>Aucun brisage enregistré.</EmptyRow>
-            )}
-          </TableBody>
-        </Table>
-      </Card>
-
-      <AlertDialog open={pendingDelete !== null} onOpenChange={(open) => !open && setPendingDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer ce brisage du suivi ?</AlertDialogTitle>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => pendingDelete && deleteEntry(pendingDelete.id)}>
-              Supprimer
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
-  );
-}
-
-function BrisageForm() {
+export function BrisageForm({ kindPicker }: { kindPicker: ReactNode }) {
   const draft = useBrisageStore((state) => state.draft);
   const readPrice = usePriceReader();
   const itemPrice = usePrice(draft.item?.id || null);
+  useTradeStore((state) => state.entries);
+  useBrisageStore((state) => state.entries);
+  const inStock = draft.item ? stockOf(Number(draft.item.id), draft.editingId) : null;
   const [errors, setErrors] = useState<string[]>([]);
   const form = useRef<HTMLFormElement>(null);
   const quantityInput = useRef<HTMLInputElement>(null);
@@ -299,19 +151,20 @@ function BrisageForm() {
   }
 
   async function selectItem(item: DofusItem) {
-    const price = getPrice(item.id);
-    change({ item, itemSearch: itemName(item), ...(price === null ? {} : { unitCost: String(price) }) });
+    const known = stockOf(Number(item.id), draft.editingId)?.unitCost ?? getPrice(item.id);
+    change({ item, itemSearch: itemName(item), unitCost: known === null ? "" : String(known) });
     quantityInput.current?.focus();
-    if (price !== null) return;
+    if (known !== null) return;
     const craftCost = await fetchCraftCost(queryClient, item);
-    const { draft } = useBrisageStore.getState();
-    if (craftCost !== null && draft.item?.id === item.id && !draft.unitCost.trim()) updateDraft({ unitCost: String(craftCost) });
+    const { draft: current } = useBrisageStore.getState();
+    if (craftCost !== null && current.item?.id === item.id && !current.unitCost.trim()) updateDraft({ unitCost: String(craftCost) });
   }
 
   return (
     <Card className={cn(editing && "ring-2 ring-info")}>
       <CardContent>
         <form ref={form} noValidate onSubmit={submit} onReset={(event) => (event.preventDefault(), resetDraft(), setErrors([]))} className="flex scroll-mt-4 flex-col gap-4">
+          {kindPicker}
           <div className="flex flex-wrap items-start gap-3">
             <Field className="w-auto min-w-72 flex-1">
               <FieldLabel htmlFor="brisageItem">Objet brisé</FieldLabel>
@@ -330,6 +183,7 @@ function BrisageForm() {
                   <strong>{itemName(draft.item)}</strong>
                   <Meta className="inline">
                     {draft.item.level != null ? `Niv. ${draft.item.level}` : ""}
+                    {inStock ? ` · ${formatQuantity(inStock.stock)} en stock à ${formatMoney(inStock.unitCost)} k/u (craft + FM)` : ""}
                     {itemPrice !== null ? ` · prix HDV enregistré ${formatMoney(itemPrice)} k` : ""}
                   </Meta>
                 </div>
@@ -351,6 +205,7 @@ function BrisageForm() {
             <Field className="w-36">
               <FieldLabel htmlFor="brisageUnitCost">Coût unitaire (k)</FieldLabel>
               <Input id="brisageUnitCost" inputMode="numeric" autoComplete="off" value={draft.unitCost} onChange={(event) => change({ unitCost: event.currentTarget.value })} />
+              {inStock ? <Meta>Compte seulement au-delà du stock.</Meta> : null}
             </Field>
             <Field className="w-32">
               <FieldLabel htmlFor="brisageCoefficient">Coefficient (%)</FieldLabel>

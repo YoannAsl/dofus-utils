@@ -4,7 +4,7 @@ import { calculateRecipeCost, calculateRuneAcquisition, getOcrApplyPrice, getTar
 import { parsePrice, parsePriceMap } from "@/lib/prices";
 import { findRuneByName, findRuneByOcrName, runeFamily, runes } from "@/lib/runes";
 import { calculateBreakEvenCoefficient, calculateBreakResult, calculateShatter } from "@/lib/shatter";
-import { hdvTax, ledgerResult, parseTradeEntries, summarizeTrades, type TradeEntry } from "@/lib/trades";
+import { hdvTax, ledgerResult, parseTradeEntries, summarizeTrades, type ShatterRecord, type TradeEntry } from "@/lib/trades";
 import { parseBrisageEntries } from "@/stores/brisage";
 
 const rune = (name: string) => runes.find((entry) => entry.name === name)!;
@@ -145,7 +145,7 @@ describe("parsing", () => {
 });
 
 describe("craft and sale ledger", () => {
-  const entry = (kind: "craft" | "sale", quantity: number, amount: number, fees = 0, date = "2026-11-01T10:00:00.000Z"): TradeEntry => ({
+  const entry = (kind: TradeEntry["kind"], quantity: number, amount: number, fees = 0, date = "2026-11-01T10:00:00.000Z"): TradeEntry => ({
     id: `${kind}-${quantity}-${amount}`,
     date,
     kind,
@@ -193,6 +193,39 @@ describe("craft and sale ledger", () => {
       null,
     );
     expect(result).toMatchObject({ margin: 50, uncostedSales: 1, unitSale: 575 });
+  });
+
+  const shatter = (quantity: number, unitCost: number, runeValue: number | null, date = "2026-11-02T10:00:00.000Z"): ShatterRecord => ({
+    date,
+    itemId: 548,
+    itemName: "Potion de Rappel",
+    iconId: null,
+    level: 1,
+    quantity,
+    unitCost,
+    runes: [{ id: "1519", quantity: 1, price: runeValue }],
+  });
+
+  it("takes a shattered item out of stock at its craft and FM cost and counts its runes as income", () => {
+    const [ledger] = summarizeTrades(
+      [entry("craft", 2, 1000), { ...entry("smithmagic", 1, 400), id: "fm" }, entry("sale", 1, 900, 0, "2026-11-03T10:00:00.000Z")],
+      [shatter(1, 999, 1500)],
+    );
+    expect(ledger).toMatchObject({ shattered: 1, bought: 0, spent: 1400, runeValue: 1500 });
+    expect(ledgerResult(ledger!, null)).toMatchObject({ stock: 0, income: 2400, balance: 1000, margin: 1000, uncostedSales: 0 });
+  });
+
+  it("counts a shattered item missing from stock as bought at its unit cost", () => {
+    const [ledger] = summarizeTrades([entry("craft", 1, 100)], [shatter(3, 50, 600)]);
+    expect(ledger).toMatchObject({ bought: 100, spent: 200 });
+    expect(ledgerResult(ledger!, null)).toMatchObject({ stock: 0, balance: 400, margin: 400, unitCost: 100 });
+  });
+
+  it("keeps shatters of the same unidentified item together and counts unpriced runes", () => {
+    const old = { ...shatter(1, 10, null), itemId: null, itemName: "Gelano" };
+    const ledgers = summarizeTrades([], [old, { ...old, date: "2026-11-04T10:00:00.000Z" }]);
+    expect(ledgers).toHaveLength(1);
+    expect(ledgers[0]).toMatchObject({ key: "name:Gelano", shattered: 2, runeMissing: 2, runeValue: 0 });
   });
 
   it("rounds the HDV tax up", () => {
