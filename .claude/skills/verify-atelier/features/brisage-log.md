@@ -1,6 +1,6 @@
 # Suivi des objets › Brisages
 
-The user logs each batch of broken items in the same page as crafts, forgemagies and sales: the item, how many, the unit cost, an optional coefficient, and the runes obtained. A brisage takes the items out of stock at their craft + FM cost. Only units beyond the stock count as bought at the unit cost. The rune value, at the prices saved with the entry, counts as income in the item's row (`Brisés`, `Runes`, `Marge`, `Solde`) and in the page totals.
+The user logs each batch of broken items in the same page as crafts, forgemagies and sales: the item, how many, the unit cost, an optional coefficient, and the runes obtained. A brisage takes the items out of stock at their craft + FM cost. Only units beyond the stock count as bought at the unit cost. The rune value, at the prices saved with the entry, counts as income in the item's row (`Brisés`, `Encaissé`, `Marge`, `Solde`) and in the page totals.
 
 ## Sub-features
 

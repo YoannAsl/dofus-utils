@@ -68,7 +68,7 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
   const ledger = page.getByRole("table", { name: "Bilan par objet" });
   const text = async () => (await ledger.locator("tbody tr").first().innerText()).replace(/[\u202f\u00a0]/g, " ");
   await page.waitForFunction(() => /33.010/.test(document.querySelector('table[aria-label="Bilan par objet"]')?.innerText ?? ""));
-  check(/100 000 k\s+33 010 k\s+133 010 k/.test(await text()), "the item shows craft 100 000 k, FM 33 010 k and cost 133 010 k");
+  check(/133 010 k\s+Craft 100 000 k\s+FM 33 010 k/.test(await text()), "the item shows 133 010 k spent: craft 100 000 k and FM 33 010 k");
   await aria("ledger", ledger);
 
   step("Reload: the saved forgemagie is still there");

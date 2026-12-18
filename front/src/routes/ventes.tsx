@@ -278,11 +278,8 @@ function VentesPage() {
               <TableHead className="text-right">Vendus</TableHead>
               <TableHead className="text-right">Brisés</TableHead>
               <TableHead className="text-right">Stock</TableHead>
-              <TableHead className="text-right">Craft</TableHead>
-              <TableHead className="text-right">FM</TableHead>
-              <TableHead className="text-right">Coût / u</TableHead>
-              <TableHead className="text-right">Vente nette / u</TableHead>
-              <TableHead className="text-right">Runes</TableHead>
+              <TableHead className="text-right">Dépensé</TableHead>
+              <TableHead className="text-right">Encaissé</TableHead>
               <TableHead className="text-right">Marge</TableHead>
               <TableHead className="text-right">Solde</TableHead>
               <TableHead>
@@ -313,15 +310,22 @@ function VentesPage() {
                       {result.stockValue ? <Meta>≈ {formatMoney(result.stockValue)} k</Meta> : null}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {ledger.crafted ? `${formatMoney(ledger.craftCost)} k` : "–"}
-                      {ledger.bought ? <Meta>+ {formatMoney(ledger.bought)} k d’achat</Meta> : null}
+                      {ledger.spent ? `${formatMoney(ledger.spent)} k` : "–"}
+                      {ledger.crafted ? <Meta>Craft {formatMoney(ledger.craftCost)} k</Meta> : null}
+                      {ledger.smithmagic ? <Meta>FM {formatMoney(ledger.smithmagic)} k</Meta> : null}
+                      {ledger.bought ? <Meta>Achat {formatMoney(ledger.bought)} k</Meta> : null}
+                      {result.unitCost !== null && ledger.crafted > 1 ? <Meta>{formatMoney(result.unitCost)} k / u</Meta> : null}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{ledger.smithmagic ? `${formatMoney(ledger.smithmagic)} k` : "–"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{result.unitCost === null ? "–" : `${formatMoney(result.unitCost)} k`}</TableCell>
-                    <TableCell className="text-right tabular-nums">{result.unitSale === null ? "–" : `${formatMoney(result.unitSale)} k`}</TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {ledger.shattered ? `${formatMoney(ledger.runeValue)} k` : "–"}
-                      <MissingBadge missing={ledger.runeMissing} />
+                      {ledger.sold || ledger.shattered ? `${formatMoney(result.income)} k` : "–"}
+                      {ledger.sold ? <Meta>Ventes {formatMoney(result.netRevenue)} k</Meta> : null}
+                      {ledger.sold > 1 ? <Meta>{formatMoney(result.unitSale!)} k / u</Meta> : null}
+                      {ledger.shattered ? (
+                        <Meta>
+                          Runes {formatMoney(ledger.runeValue)} k
+                          <MissingBadge missing={ledger.runeMissing} />
+                        </Meta>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-right">
                       <Gain value={result.margin} />
@@ -359,7 +363,7 @@ function VentesPage() {
                 );
               })
             ) : (
-              <EmptyRow colSpan={13}>Aucun objet suivi.</EmptyRow>
+              <EmptyRow colSpan={10}>Aucun objet suivi.</EmptyRow>
             )}
           </TableBody>
         </Table>
