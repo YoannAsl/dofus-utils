@@ -18,6 +18,13 @@ The Brisage calculator predicts the runes an item gives when shattered, with and
 - DofusDB stores a malus as its own effect with a positive range (for example 157 "-# Force"). An effect that is not a rune effect is treated as negative.
 - Items FM offers an item for a rune when the item rolls the rune's characteristic with a positive value.
 
+### Reading jets from a capture
+
+- A capture of the item (pasted, dropped, picked or taken with the capture key while on Brisage) goes through `/api/ocr/text`. Lines shaped as a value then a characteristic are read as jets; the item is found by its name, and by its level when several items share it.
+- The image is read twice, enlarged three then two times, and a line missing from the first reading is taken from the second: on game tooltips each size loses different lines. The OCR reads the icon before a value as a stray character or two and some digits as letters (`IO` for 10); both are tolerated, and the `[min à max]` range after the label is ignored.
+- A read characteristic the item does not roll becomes an exo. A rolled line that was not read keeps its jet and is highlighted, never guessed. A fixed line (same min and max) is not flagged.
+- Windows OCR drops very short lines such as `+1 PA` or `+1 PM`. On the item they are fixed lines, so nothing is lost; an exo PA or PM is missed and must be added by hand.
+
 ## Consequences
 
 Results match the in-game shatter for single focuses but can differ from DoFocus on high-value runes. Tests in `front/src/lib/calculations.test.ts` pin the formula.

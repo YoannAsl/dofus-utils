@@ -1,15 +1,6 @@
 import type { MountFamily } from "@/lib/mounts/family";
 import { completeMountName, parseMountName, WILD } from "@/lib/mounts/names";
-
-export interface OcrWord {
-  text: string;
-  box?: { x: number; y: number; width: number; height: number } | null;
-}
-
-export interface OcrLine {
-  text: string;
-  words: OcrWord[];
-}
+import type { OcrLine, OcrWord } from "@/lib/ocr-text";
 
 const CONFUSABLE = ["ODQ", "ILJT", "UV", "EF", "MN", "BE", "SZ", "CG", "AR"];
 const confusable = new Set(CONFUSABLE.flatMap((group) => [...group].flatMap((a) => [...group].map((b) => a + b))));

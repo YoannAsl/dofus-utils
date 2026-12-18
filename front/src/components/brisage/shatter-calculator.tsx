@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { MinusIcon, NotebookPenIcon, PlusIcon, XIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { ImageIcon, MinusIcon, NotebookPenIcon, PlusIcon, XIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { firstImageFile } from "@/components/capture-tray";
 import { ItemSearch } from "@/components/item-search";
 import { CopyName, Gain, ItemIcon, Meta, Metric, MetricGrid, MissingBadge } from "@/components/common";
 import { PriceInput } from "@/components/price-input";
@@ -13,11 +14,15 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fetchItemWithEffects, itemName, searchEquipment, type DofusItem } from "@/lib/dofusdb";
 import { formatMoney, formatNumber, formatQuantity } from "@/lib/format";
+import { readItemCapture, type ItemCapture, type ReadEffect } from "@/lib/item-capture";
+import { readOcrLines, upscaledForOcr } from "@/lib/ocr-text";
 import { baseRuneByCharacteristic, runeById, runeEffectIds, shortRuneName, type Rune } from "@/lib/runes";
+import { isExactItemName } from "@/lib/smithmagic-log";
 import { calculateBreakEvenCoefficient, calculateShatter, type ShatterResult } from "@/lib/shatter";
 import { fetchCraftCost } from "@/lib/craft-cost";
 import { cn } from "@/lib/utils";
 import { draftRune, fillDraft, saveCoefficient, useBrisageStore } from "@/stores/brisage";
+import { setImagePasteHandler } from "@/stores/ocr";
 import { getPrice, setPrice, usePrice, usePriceReader } from "@/stores/prices";
 
 interface Line {
@@ -54,6 +59,48 @@ function clampJet(line: Line, value: number) {
   return Number.isFinite(jet) ? Math.min(line.to ?? Infinity, Math.max(min, jet)) : min;
 }
 
+function applyCapture(built: Line[], effects: ReadEffect[]) {
+  const unread = new Set(built.filter((line) => line.rune && line.from !== line.to).map((line) => line.key));
+  const read = new Set<string>();
+  const lines = built.map((line) => ({ ...line }));
+  const exos: Line[] = [];
+  for (const effect of effects) {
+    const negative = effect.value < 0;
+    const line = lines.find((candidate) => !read.has(candidate.key) && candidate.rune?.characteristic === effect.characteristic && candidate.negative === negative);
+    if (line) {
+      line.jet = Math.abs(effect.value);
+      read.add(line.key);
+      unread.delete(line.key);
+      continue;
+    }
+    const rune = baseRuneByCharacteristic.get(effect.characteristic);
+    if (negative || !rune || lines.some((candidate) => candidate.rune?.characteristic === effect.characteristic)) continue;
+    exos.push({ key: `exo-${nextExoKey++}`, rune, label: rune.effect.label, from: null, to: null, jet: effect.value, negative: false, exo: true });
+  }
+  return { lines: [...lines, ...exos], unread };
+}
+
+async function findCapturedItem(capture: ItemCapture) {
+  if (!capture.name) return null;
+  const found = await searchEquipment(capture.name);
+  const exact = found.filter((item) => isExactItemName(itemName(item), capture.name));
+  const candidates = exact.length ? exact : found;
+  const atLevel = candidates.filter((item) => capture.level !== null && item.level === capture.level);
+  if (atLevel.length === 1) return atLevel[0]!;
+  return candidates.length === 1 ? candidates[0]! : null;
+}
+
+function captureSummary(lines: Line[], unread: Set<string>) {
+  const labels = lines.filter((line) => unread.has(line.key)).map((line) => line.label);
+  const exos = lines.filter((line) => line.exo).length;
+  const parts = ["Jets lus sur la capture."];
+  if (exos) parts.push(`${exos} exo ajouté${exos > 1 ? "s" : ""}.`);
+  if (labels.length) parts.push(`Non lu${labels.length > 1 ? "s" : ""} : ${labels.join(", ")}. Vérifie ${labels.length > 1 ? "ces jets" : "ce jet"}.`);
+  return parts.join(" ");
+}
+
+const CAPTURE_UPSCALES = [3, 2];
+
 const exoRunes = [...baseRuneByCharacteristic.values()].sort((a, b) => a.effect.label.localeCompare(b.effect.label, "fr"));
 let nextExoKey = 1;
 
@@ -64,25 +111,32 @@ export function ShatterCalculator() {
   const [lines, setLines] = useState<Line[]>([]);
   const [coefficientText, setCoefficientText] = useState("100");
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [unreadKeys, setUnreadKeys] = useState<Set<string>>(new Set());
+  const [pendingCapture, setPendingCapture] = useState<ItemCapture | null>(null);
   const loadToken = useRef(0);
+  const captureInput = useRef<HTMLInputElement>(null);
   const coefficients = useBrisageStore((state) => state.coefficients);
   const readPrice = usePriceReader();
   const cost = usePrice(item?.id);
   const queryClient = useQueryClient();
 
-  async function selectItem(summary: DofusItem) {
+  async function selectItem(summary: DofusItem, capture = pendingCapture) {
     const token = ++loadToken.current;
     setStatus("Chargement des caractéristiques…");
     setItem(null);
+    setPendingCapture(null);
     try {
       const loaded = await fetchItemWithEffects(summary.id);
       if (token !== loadToken.current) return;
       const built = buildLines(loaded);
+      const read = capture ? applyCapture(built, capture.effects) : { lines: built, unread: new Set<string>() };
       setItem(loaded);
-      setLines(built);
+      setLines(read.lines);
+      setUnreadKeys(read.unread);
       setFocusKey(null);
       setCoefficientText(String(coefficients[loaded.id] ?? 100));
-      setStatus(built.length ? "" : "Cet objet n’a aucune caractéristique qui donne des runes.");
+      if (!built.length) setStatus("Cet objet n’a aucune caractéristique qui donne des runes.");
+      else setStatus(capture ? captureSummary(read.lines, read.unread) : "");
       if (getPrice(loaded.id) !== null) return;
       const craftCost = await fetchCraftCost(queryClient, summary);
       if (craftCost !== null && token === loadToken.current && getPrice(loaded.id) === null) setPrice(loaded.id, craftCost);
@@ -91,8 +145,44 @@ export function ShatterCalculator() {
     }
   }
 
-  const updateLine = (key: string, changes: Partial<Line>) =>
+  async function readCapture(file: Blob) {
+    const token = ++loadToken.current;
+    setStatus("Lecture de la capture…");
+    try {
+      const readings = await Promise.all(CAPTURE_UPSCALES.map(async (factor) => readOcrLines(await upscaledForOcr(file, factor))));
+      const capture = readItemCapture(readings.flat());
+      if (token !== loadToken.current) return;
+      if (!capture.effects.length) {
+        setStatus("Aucune caractéristique lue sur cette capture. Capture l’infobulle de l’objet en entier.");
+        return;
+      }
+      const found = await findCapturedItem(capture).catch(() => null);
+      if (token !== loadToken.current) return;
+      if (found) {
+        setSearch(itemName(found));
+        await selectItem(found, capture);
+        return;
+      }
+      if (item && !capture.name) {
+        await selectItem(item, capture);
+        return;
+      }
+      setPendingCapture(capture);
+      setSearch(capture.name);
+      setStatus(`${capture.name ? `« ${capture.name} » non reconnu.` : "Nom de l’objet illisible."} Choisis l’objet : les jets lus y seront appliqués.`);
+    } catch (error) {
+      if (token === loadToken.current) setStatus(`Capture illisible : ${(error as Error).message}`);
+    }
+  }
+
+  const readCaptureRef = useRef(readCapture);
+  readCaptureRef.current = readCapture;
+  useEffect(() => setImagePasteHandler((file) => void readCaptureRef.current(file), { captures: true }), []);
+
+  const updateLine = (key: string, changes: Partial<Line>) => {
+    setUnreadKeys((current) => (current.has(key) ? new Set([...current].filter((entry) => entry !== key)) : current));
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...changes } : line)));
+  };
 
   const coefficient = parseCoefficient(coefficientText);
   const activeLines = lines.filter((line): line is Line & { rune: Rune } => line.rune !== null);
@@ -149,8 +239,32 @@ export function ShatterCalculator() {
         <div className="flex flex-wrap items-end gap-3">
           <Field className="w-auto min-w-72 flex-1">
             <FieldLabel htmlFor="shatterSearch">Objet à briser</FieldLabel>
-            <ItemSearch scope="equipment" search={searchEquipment} emptyLabel="Aucun équipement trouvé." id="shatterSearch" placeholder="Bottes Lunaires, Gelano…" value={search} onValueChange={setSearch} onSelect={selectItem} />
+            <ItemSearch
+              scope="equipment"
+              search={searchEquipment}
+              emptyLabel="Aucun équipement trouvé."
+              id="shatterSearch"
+              placeholder="Bottes Lunaires, Gelano…"
+              value={search}
+              onValueChange={setSearch}
+              onSelect={(found) => void selectItem(found)}
+            />
           </Field>
+          <Button variant="outline" onClick={() => captureInput.current?.click()} title="Ou colle une capture avec Ctrl+V">
+            <ImageIcon data-icon="inline-start" />
+            Lire une capture de l’objet
+          </Button>
+          <input
+            ref={captureInput}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(event) => {
+              const file = firstImageFile(event.currentTarget.files);
+              if (file) void readCapture(file);
+              event.currentTarget.value = "";
+            }}
+          />
           {status ? (
             <p className="pb-2 text-sm text-muted-foreground" role="status">
               {status}
@@ -246,15 +360,16 @@ export function ShatterCalculator() {
                   key={preset}
                   variant="outline"
                   size="sm"
-                  onClick={() =>
+                  onClick={() => {
+                    setUnreadKeys(new Set());
                     setLines((current) =>
                       current.map((line) =>
                         line.exo || line.from === null || line.to === null
                           ? line
                           : { ...line, jet: preset === "min" ? line.from : preset === "max" ? line.to : Math.round((line.from + line.to) / 2) },
                       ),
-                    )
-                  }
+                    );
+                  }}
                 >
                   {preset === "min" ? "Min" : preset === "max" ? "Max" : "Moyen"}
                 </Button>
@@ -296,7 +411,10 @@ export function ShatterCalculator() {
                   const index = line.rune ? activeLines.indexOf(line as Line & { rune: Rune }) : -1;
                   const values = index === -1 ? undefined : result?.rows[index];
                   return (
-                    <TableRow key={line.key} className={cn(line.negative && "text-muted-foreground", line.exo && "bg-info-muted/40")}>
+                    <TableRow
+                      key={line.key}
+                      className={cn(line.negative && "text-muted-foreground", line.exo && "bg-info-muted/40", unreadKeys.has(line.key) && "bg-warning-muted/60 hover:bg-warning-muted")}
+                    >
                       <TableHead scope="row" className="font-medium">
                         {line.exo ? (
                           <span className="flex items-center gap-1">

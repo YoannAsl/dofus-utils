@@ -42,17 +42,23 @@ const set = useOcrStore.setState;
 let requestToken = 0;
 let deferredCaptureId: string | null = null;
 
-let imagePasteHandler: ((file: File | Blob) => void) | null = null;
+interface ImageHandler {
+  read: (file: File | Blob) => void;
+  captures: boolean;
+}
 
-export function setImagePasteHandler(handler: (file: File | Blob) => void) {
-  imagePasteHandler = handler;
+let imageHandler: ImageHandler | null = null;
+
+export function setImagePasteHandler(read: (file: File | Blob) => void, { captures = false } = {}) {
+  const handler = { read, captures };
+  imageHandler = handler;
   return () => {
-    if (imagePasteHandler === handler) imagePasteHandler = null;
+    if (imageHandler === handler) imageHandler = null;
   };
 }
 
 export function handlePastedImage(file: File | Blob) {
-  if (imagePasteHandler) imagePasteHandler(file);
+  if (imageHandler) imageHandler.read(file);
   else processOcrImage(file);
 }
 
@@ -221,6 +227,11 @@ export function startCapturePolling() {
       const captureId = response.headers.get("X-Capture-Id");
       if (!captureId) return;
       const image = await response.blob();
+      if (imageHandler?.captures) {
+        writeStorage(OCR_CAPTURE_CURSOR_KEY, captureId);
+        imageHandler.read(image);
+        return;
+      }
       const state = useOcrStore.getState();
       if (!state.loading && !state.pending && (await processOcrImage(image))) {
         deferredCaptureId = captureId;
