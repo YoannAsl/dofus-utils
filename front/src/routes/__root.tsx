@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { firstImageFile, OcrPanel } from "@/components/ocr-panel";
+import { CaptureTray, firstImageFile } from "@/components/capture-tray";
 import { PriceTools } from "@/components/price-tools";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Toaster } from "@/components/ui/sonner";
@@ -32,8 +32,24 @@ function RootLayout() {
       event.preventDefault();
       handlePastedImage(file);
     };
+    const carriesFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files");
+    const onDragOver = (event: DragEvent) => {
+      if (carriesFiles(event)) event.preventDefault();
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!carriesFiles(event) || event.defaultPrevented) return;
+      event.preventDefault();
+      const file = firstImageFile(event.dataTransfer?.files);
+      if (file) handlePastedImage(file);
+    };
     document.addEventListener("paste", onPaste);
-    return () => document.removeEventListener("paste", onPaste);
+    document.addEventListener("dragover", onDragOver);
+    document.addEventListener("drop", onDrop);
+    return () => {
+      document.removeEventListener("paste", onPaste);
+      document.removeEventListener("dragover", onDragOver);
+      document.removeEventListener("drop", onDrop);
+    };
   }, []);
 
   useEffect(() => {
@@ -67,8 +83,6 @@ function RootLayout() {
           </div>
         </nav>
 
-        <OcrPanel />
-
         <section className="flex flex-col gap-5">
           <Outlet />
         </section>
@@ -80,6 +94,7 @@ function RootLayout() {
           <p>Données issues de DofusDB. Utilisation soumise à la LPNC-IA 1.0.</p>
         </footer>
       </main>
+      <CaptureTray />
       <Toaster position="bottom-center" />
     </TooltipProvider>
   );

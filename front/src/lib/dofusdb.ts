@@ -148,6 +148,16 @@ export async function searchEquipmentByRanges(ranges: EffectRange[], signal?: Ab
   return (await fetchJson<Page<DofusItem>>(url, signal)).data;
 }
 
+export async function searchItemsByName(name: string, signal?: AbortSignal) {
+  const pattern = marketNamePattern(name.trim().slice(0, 120));
+  if (!pattern) return [];
+  const url = query("items", MARKET_ITEM_FIELDS);
+  url.searchParams.set("$limit", "8");
+  url.searchParams.set("$sort[level]", "-1");
+  url.searchParams.set("slug.fr[$regex]", pattern);
+  return (await fetchJson<Page<DofusItem>>(url, signal)).data;
+}
+
 export async function searchCraftableItems(name: string, signal?: AbortSignal) {
   const pattern = marketNamePattern(name.trim().slice(0, 120));
   if (!pattern) return [];

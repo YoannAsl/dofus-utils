@@ -1,7 +1,7 @@
 import { ChevronRightIcon, ImageUpIcon, LoaderCircleIcon, RadarIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MountCell, MountCode } from "@/components/elevage/mount-code";
-import { firstImageFile } from "@/components/ocr-panel";
+import { firstImageFile } from "@/components/capture-tray";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
