@@ -12,9 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BrisageRouteImport } from './routes/brisage'
 import { Route as ElevageRouteImport } from './routes/elevage'
+import { Route as EquipementsRouteImport } from './routes/equipements'
 import { Route as ItemsFmRouteImport } from './routes/items-fm'
 import { Route as PrixRouteImport } from './routes/prix'
-import { Route as RunesRouteImport } from './routes/runes'
 import { Route as VentesRouteImport } from './routes/ventes'
 
 const IndexRoute = IndexRouteImport.update({
@@ -32,6 +32,11 @@ const ElevageRoute = ElevageRouteImport.update({
   path: '/elevage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EquipementsRoute = EquipementsRouteImport.update({
+  id: '/equipements',
+  path: '/equipements',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ItemsFmRoute = ItemsFmRouteImport.update({
   id: '/items-fm',
   path: '/items-fm',
@@ -40,11 +45,6 @@ const ItemsFmRoute = ItemsFmRouteImport.update({
 const PrixRoute = PrixRouteImport.update({
   id: '/prix',
   path: '/prix',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RunesRoute = RunesRouteImport.update({
-  id: '/runes',
-  path: '/runes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VentesRoute = VentesRouteImport.update({
@@ -57,18 +57,18 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/brisage': typeof BrisageRoute
   '/elevage': typeof ElevageRoute
+  '/equipements': typeof EquipementsRoute
   '/items-fm': typeof ItemsFmRoute
   '/prix': typeof PrixRoute
-  '/runes': typeof RunesRoute
   '/ventes': typeof VentesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/brisage': typeof BrisageRoute
   '/elevage': typeof ElevageRoute
+  '/equipements': typeof EquipementsRoute
   '/items-fm': typeof ItemsFmRoute
   '/prix': typeof PrixRoute
-  '/runes': typeof RunesRoute
   '/ventes': typeof VentesRoute
 }
 export interface FileRoutesById {
@@ -76,26 +76,38 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/brisage': typeof BrisageRoute
   '/elevage': typeof ElevageRoute
+  '/equipements': typeof EquipementsRoute
   '/items-fm': typeof ItemsFmRoute
   '/prix': typeof PrixRoute
-  '/runes': typeof RunesRoute
   '/ventes': typeof VentesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/brisage' | '/elevage' | '/items-fm' | '/prix' | '/runes' | '/ventes'
+    | '/'
+    | '/brisage'
+    | '/elevage'
+    | '/equipements'
+    | '/items-fm'
+    | '/prix'
+    | '/ventes'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/brisage' | '/elevage' | '/items-fm' | '/prix' | '/runes' | '/ventes'
+    | '/'
+    | '/brisage'
+    | '/elevage'
+    | '/equipements'
+    | '/items-fm'
+    | '/prix'
+    | '/ventes'
   id:
     | '__root__'
     | '/'
     | '/brisage'
     | '/elevage'
+    | '/equipements'
     | '/items-fm'
     | '/prix'
-    | '/runes'
     | '/ventes'
   fileRoutesById: FileRoutesById
 }
@@ -103,9 +115,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BrisageRoute: typeof BrisageRoute
   ElevageRoute: typeof ElevageRoute
+  EquipementsRoute: typeof EquipementsRoute
   ItemsFmRoute: typeof ItemsFmRoute
   PrixRoute: typeof PrixRoute
-  RunesRoute: typeof RunesRoute
   VentesRoute: typeof VentesRoute
 }
 
@@ -132,6 +144,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ElevageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/equipements': {
+      id: '/equipements'
+      path: '/equipements'
+      fullPath: '/equipements'
+      preLoaderRoute: typeof EquipementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/items-fm': {
       id: '/items-fm'
       path: '/items-fm'
@@ -144,13 +163,6 @@ declare module '@tanstack/react-router' {
       path: '/prix'
       fullPath: '/prix'
       preLoaderRoute: typeof PrixRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/runes': {
-      id: '/runes'
-      path: '/runes'
-      fullPath: '/runes'
-      preLoaderRoute: typeof RunesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ventes': {
@@ -167,9 +179,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BrisageRoute: BrisageRoute,
   ElevageRoute: ElevageRoute,
+  EquipementsRoute: EquipementsRoute,
   ItemsFmRoute: ItemsFmRoute,
   PrixRoute: PrixRoute,
-  RunesRoute: RunesRoute,
   VentesRoute: VentesRoute,
 }
 export const routeTree = rootRouteImport

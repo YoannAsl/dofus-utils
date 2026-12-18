@@ -13,8 +13,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 const TOOLS = [
-  { to: "/prix", label: "Prix & crafts" },
-  { to: "/runes", label: "Prix des runes" },
+  { to: "/prix", label: "Ressources" },
+  { to: "/equipements", label: "Équipements" },
   { to: "/items-fm", label: "Items FM" },
   { to: "/elevage", label: "Élevage" },
   { to: "/brisage", label: "Calcul de brisage" },

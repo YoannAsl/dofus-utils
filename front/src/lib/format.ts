@@ -1,6 +1,5 @@
 const numberFormatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 const moneyFormatter = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-const XP_RATIO_DISPLAY_SCALE = 1000;
 
 export function round2(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -24,11 +23,6 @@ export function formatQuantity(value: number) {
 
 export function formatMarketPrice(value: number | null) {
   return value === null ? "–" : formatMoney(value);
-}
-
-export function formatXpRatio(value: number | null) {
-  if (!value) return "-";
-  return numberFormatter.format(value * XP_RATIO_DISPLAY_SCALE);
 }
 
 export function formatChance(probability: number) {

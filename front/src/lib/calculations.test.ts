@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateBreedingCosts } from "@/lib/breeding";
-import { calculateRecipeCost, calculateRuneAcquisition, getOcrApplyPrice, getTargetDensityCost } from "@/lib/pricing";
+import { calculateRecipeCost, calculateRuneAcquisition, getOcrApplyPrice } from "@/lib/pricing";
 import { parsePrice, parsePriceMap } from "@/lib/prices";
 import { findRuneByName, findRuneByOcrName, runeFamily, runes } from "@/lib/runes";
 import { calculateBreakEvenCoefficient, calculateBreakResult, calculateShatter } from "@/lib/shatter";
@@ -22,21 +22,12 @@ describe("rune acquisition", () => {
     const acquisition = calculateRuneAcquisition(raFo, runeFamily(raFo), read);
     expect(acquisition.options.map((option) => option.cost)).toEqual([75, 90, 100]);
     expect(acquisition.best?.label).toBe("Crafter via 3 Rune Pa Fo");
-    expect(acquisition.decision).toBe("craft");
-    expect(acquisition.saving).toBe(25);
-    expect(acquisition.profit).toBe(25);
   });
 
   it("asks for a price when nothing is known", () => {
     const sa = rune("Rune Sa");
     const acquisition = calculateRuneAcquisition(sa, runeFamily(sa), () => null);
-    expect(acquisition).toMatchObject({ best: null, decision: "missing", badge: "Prix requis" });
-  });
-
-  it("counts the runes needed for 1 000 density", () => {
-    const fo = rune("Rune Fo");
-    const target = getTargetDensityCost(fo, calculateRuneAcquisition(fo, runeFamily(fo), read));
-    expect(target).toEqual({ quantity: 1000, cost: 10_000, density: 1000 });
+    expect(acquisition).toEqual({ options: [], best: null });
   });
 });
 

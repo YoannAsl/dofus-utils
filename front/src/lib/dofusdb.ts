@@ -93,12 +93,10 @@ export async function fetchItemTypes(signal?: AbortSignal) {
   return types;
 }
 
-export type MarketCategory = "market" | "0" | "2" | "all";
+export const EQUIPMENT_CATEGORY_ID = 0;
 
-export function typesForCategory(types: DofusItemType[], category: MarketCategory) {
-  if (category === "all") return types;
-  const categories = category === "market" ? [0, 2] : [Number(category)];
-  return types.filter((type) => categories.includes(type.categoryId));
+export function typesInCategories(types: DofusItemType[], categoryIds: readonly number[]) {
+  return types.filter((type) => categoryIds.includes(type.categoryId));
 }
 
 export async function searchMarketItems(

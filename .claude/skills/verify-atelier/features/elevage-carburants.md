@@ -27,4 +27,4 @@ Preconditions:
 ## Gotchas
 
 - Price inputs commit on blur. Press Tab after filling, or the value is not saved.
-- Prices are shared by item ID with Prix & crafts and Items FM. A price set here shows up there too.
+- Prices are shared by item ID with Ressources, Équipements and Items FM. A price set here shows up there too.

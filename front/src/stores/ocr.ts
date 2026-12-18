@@ -25,7 +25,6 @@ interface OcrState {
   targetId: string;
   items: DofusItem[];
   priceInput: string;
-  updatedRuneId: string | null;
 }
 
 export const useOcrStore = create<OcrState>(() => ({
@@ -38,7 +37,6 @@ export const useOcrStore = create<OcrState>(() => ({
   targetId: "",
   items: [],
   priceInput: "",
-  updatedRuneId: null,
 }));
 
 const set = useOcrStore.setState;
@@ -93,11 +91,7 @@ function applyPrice(target: OcrTarget, price: number) {
   const id = String(target.id);
   setPrice(id, price);
   acknowledgeCapture();
-  set((state) => ({
-    pending: false,
-    updatedRuneId: runeById.has(id) ? id : state.updatedRuneId,
-    status: `${itemName(target)} · ${formatMarketPrice(price)} k/u enregistré`,
-  }));
+  set({ pending: false, status: `${itemName(target)} · ${formatMarketPrice(price)} k/u enregistré` });
 }
 
 export function applySelectedOcrPrice() {

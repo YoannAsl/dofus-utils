@@ -11,7 +11,7 @@ When the user picks an item in the Brisage calculator or log and has no HDV pric
 
 ## How to get to it (user POV)
 
-- Price the ingredients in `Prix & crafts` (`/prix`): search the item, open it, and fill `Prix unitaire · <ingrédient>`.
+- Price the ingredients in `Équipements` (`/equipements`): search the item, open it, and fill `Prix unitaire · <ingrédient>`.
 - Then pick the item in `Objet à briser` on `/brisage` or `Objet brisé` on `/ventes`.
 
 ## Driving it with Playwright
@@ -21,7 +21,7 @@ Preconditions:
 - Baseline from the README, with internet access to `api.dofusdb.fr` (items and recipes).
 
 - **Incomplete.** Pick `Bottes Lunaires` in `Objet à briser` and wait for the `recipes/<id>` response. `#shatterPrice` stays empty and the item price store stays empty.
-- **Price ingredients.** On `/prix`, fill `#marketSearch` with `Bottes Lunaires`, open it from `Catalogue des objets`, set every `Prix unitaire · …` to `100`. The status reads `Coût de craft · 13 500 k` (8 ingredients at commit 4d329e9).
+- **Price ingredients.** On `/equipements`, fill `#marketSearch` with `Bottes Lunaires`, open it from `Catalogue des objets`, set every `Prix unitaire · …` to `100`. The status reads `Coût de craft · 13 500 k` (8 ingredients at commit 4d329e9).
 - **Log.** On `/ventes`, choose `Brisage (runes)` and pick it in `Objet brisé`. `Coût unitaire (k)` becomes `13500`, and no price is saved for the item.
 - **Calculator.** Pick it in `Objet à briser`. `#shatterPrice` becomes `13500`. After a reload, `dofus-fm-item-prices-v1[21226]` is `13500`, and picking it again shows it.
 - Journey: `brisage-craft-cost` covers `craft-calc`, `craft-log` and `craft-incomplete`. `craft-keep` is not driven yet.
@@ -29,4 +29,4 @@ Preconditions:
 ## Gotchas
 
 - The prefill is asynchronous, after the recipe request. Wait for the input value, never a fixed delay. The incomplete case waits for the recipe response first.
-- The craft cost changes if DofusDB changes the recipe. Read it from the `/prix` status instead of hard-coding it.
+- The craft cost changes if DofusDB changes the recipe. Read it from the `/equipements` status instead of hard-coding it.
