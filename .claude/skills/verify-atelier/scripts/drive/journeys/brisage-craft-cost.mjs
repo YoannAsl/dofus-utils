@@ -25,8 +25,8 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
   check(!Object.keys((await storage(PRICES_KEY)) ?? {}).length, `${PRICES_KEY} stays empty when the recipe cost is incomplete`);
   await shot("calculator-no-ingredient-prices");
 
-  step(`Open Prix, search "${ITEM}" and open it from the catalogue`);
-  await page.goto(`${base}/prix`);
+  step(`Open Équipements, search "${ITEM}" and open it from the catalogue`);
+  await page.goto(`${base}/equipements`);
   await page.locator("#marketSearch").fill(ITEM);
   const catalogue = page.getByRole("table", { name: "Catalogue des objets" });
   const row = catalogue.getByRole("button", { name: new RegExp(`${ITEM}$`) }).first();

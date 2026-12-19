@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { itemName, searchEquipment, searchEquipmentByRanges, type DofusItem } from "@/lib/dofusdb";
-import { runeById } from "@/lib/runes";
+import { smithmagicRuneById } from "@/lib/runes";
 import type { FmReading } from "@/lib/smithmagic";
 import {
   addRuneUses,
@@ -73,7 +73,7 @@ function parseSessions(values: unknown): FmSession[] {
           iconId: Number.isInteger(item.iconId) ? item.iconId : null,
           level: Number.isInteger(item.level) ? item.level : null,
         },
-        runes: value.runes.filter((use: Partial<RuneUse> | null) => runeById.has(String(use?.runeId)) && Number.isInteger(use?.count) && use!.count! >= 0),
+        runes: value.runes.filter((use: Partial<RuneUse> | null) => smithmagicRuneById.has(String(use?.runeId)) && Number.isInteger(use?.count) && use!.count! >= 0),
         frozenPrices: value.frozenPrices && typeof value.frozenPrices === "object" ? value.frozenPrices : {},
       },
     ];

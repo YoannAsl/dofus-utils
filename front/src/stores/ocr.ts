@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { create } from "zustand";
 import { isBreedingFuel } from "@/lib/breeding";
 import { findMarketOcrItems, itemName, type DofusItem } from "@/lib/dofusdb";
@@ -6,7 +7,7 @@ import { getOcrApplyPrice, getOcrMarketPrice, type OcrResult } from "@/lib/prici
 import { parsePrice } from "@/lib/prices";
 import { findRuneByOcrName, runeById, type Rune } from "@/lib/runes";
 import { readStorageString, writeStorage } from "@/lib/storage";
-import { setPrice } from "@/stores/prices";
+import { getPrice, setPrice } from "@/stores/prices";
 
 const OCR_API_PATH = "/api/ocr";
 const OCR_HEALTH_PATH = "/api/health";
@@ -16,46 +17,48 @@ const OCR_CAPTURE_CURSOR_KEY = "dofus-ocr-capture-cursor";
 export type OcrTarget = Rune | DofusItem;
 
 interface OcrState {
-  open: boolean;
+  collapsed: boolean;
   loading: boolean;
   pending: boolean;
-  status: string;
   result: OcrResult | null;
   previewUrl: string | null;
   targetId: string;
   items: DofusItem[];
   priceInput: string;
-  updatedRuneId: string | null;
 }
 
 export const useOcrStore = create<OcrState>(() => ({
-  open: false,
+  collapsed: false,
   loading: false,
   pending: false,
-  status: "Colle une capture ou choisis un fichier.",
   result: null,
   previewUrl: null,
   targetId: "",
   items: [],
   priceInput: "",
-  updatedRuneId: null,
 }));
 
 const set = useOcrStore.setState;
 let requestToken = 0;
 let deferredCaptureId: string | null = null;
 
-let imagePasteHandler: ((file: File | Blob) => void) | null = null;
+interface ImageHandler {
+  read: (file: File | Blob) => void;
+  captures: boolean;
+}
 
-export function setImagePasteHandler(handler: (file: File | Blob) => void) {
-  imagePasteHandler = handler;
+let imageHandler: ImageHandler | null = null;
+
+export function setImagePasteHandler(read: (file: File | Blob) => void, { captures = false } = {}) {
+  const handler = { read, captures };
+  imageHandler = handler;
   return () => {
-    if (imagePasteHandler === handler) imagePasteHandler = null;
+    if (imageHandler === handler) imageHandler = null;
   };
 }
 
 export function handlePastedImage(file: File | Blob) {
-  if (imagePasteHandler) imagePasteHandler(file);
+  if (imageHandler) imageHandler.read(file);
   else processOcrImage(file);
 }
 
@@ -69,8 +72,8 @@ export function getOcrItemPrice(result: OcrResult | null, id: string) {
   return parsePrice(singleLot?.total_price);
 }
 
-export function setOcrOpen(open: boolean) {
-  set({ open });
+export function setOcrCollapsed(collapsed: boolean) {
+  set({ collapsed });
 }
 
 export function setOcrPriceInput(priceInput: string) {
@@ -91,13 +94,13 @@ function acknowledgeCapture() {
 
 function applyPrice(target: OcrTarget, price: number) {
   const id = String(target.id);
+  const previous = getPrice(id);
   setPrice(id, price);
   acknowledgeCapture();
-  set((state) => ({
-    pending: false,
-    updatedRuneId: runeById.has(id) ? id : state.updatedRuneId,
-    status: `${itemName(target)} · ${formatMarketPrice(price)} k/u enregistré`,
-  }));
+  set({ pending: false });
+  toast.success(`${itemName(target)} : ${formatMarketPrice(price)} k/u enregistré`, {
+    action: { label: "Annuler", onClick: () => setPrice(id, previous) },
+  });
 }
 
 export function applySelectedOcrPrice() {
@@ -111,7 +114,7 @@ export function applySelectedOcrPrice() {
 export function associateOcrItem(item: DofusItem) {
   const { result, loading, items } = useOcrStore.getState();
   if (!result || loading) return;
-  set({ items: [item, ...items.filter((entry) => entry.id !== item.id)], open: true });
+  set({ items: [item, ...items.filter((entry) => entry.id !== item.id)], pending: true, collapsed: false });
   changeOcrTarget(String(item.id));
 }
 
@@ -119,7 +122,7 @@ export function dismissOcrCapture() {
   const { previewUrl } = useOcrStore.getState();
   acknowledgeCapture();
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  set({ pending: false, result: null, targetId: "", items: [], previewUrl: null, status: "Capture ignorée." });
+  set({ pending: false, result: null, targetId: "", items: [], previewUrl: null });
 }
 
 export function isImageFile(file: File | Blob | null | undefined): file is File | Blob {
@@ -154,7 +157,7 @@ async function assertServerReady() {
 
 export async function processOcrImage(file: File | Blob) {
   if (!isImageFile(file)) {
-    set({ status: "Image requise pour l'OCR." });
+    toast.error("Image requise pour lire une capture HDV.");
     return false;
   }
 
@@ -162,10 +165,9 @@ export async function processOcrImage(file: File | Blob) {
   const { previewUrl } = useOcrStore.getState();
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   set({
-    open: true,
+    collapsed: false,
     loading: true,
     pending: false,
-    status: "Lecture de la capture…",
     result: null,
     targetId: "",
     items: [],
@@ -195,7 +197,6 @@ export async function processOcrImage(file: File | Blob) {
       pending: true,
       items: matchedItems,
       targetId,
-      status: target ? "Capture analysée." : "Choisis l’objet cible.",
       priceInput: String(marketPrice ?? ""),
     });
 
@@ -203,7 +204,8 @@ export async function processOcrImage(file: File | Blob) {
     if (target && price && !result.warnings?.length) applyPrice(target, price);
   } catch (error) {
     if (token !== requestToken) return false;
-    set({ result: null, targetId: "", status: `OCR impossible: ${(error as Error).message}` });
+    set({ result: null, targetId: "" });
+    toast.error(`Capture illisible : ${(error as Error).message}`);
   } finally {
     if (token === requestToken) set({ loading: false });
   }
@@ -225,6 +227,11 @@ export function startCapturePolling() {
       const captureId = response.headers.get("X-Capture-Id");
       if (!captureId) return;
       const image = await response.blob();
+      if (imageHandler?.captures) {
+        writeStorage(OCR_CAPTURE_CURSOR_KEY, captureId);
+        imageHandler.read(image);
+        return;
+      }
       const state = useOcrStore.getState();
       if (!state.loading && !state.pending && (await processOcrImage(image))) {
         deferredCaptureId = captureId;

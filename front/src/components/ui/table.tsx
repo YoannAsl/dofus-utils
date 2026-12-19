@@ -3,13 +3,37 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({ className, maxRows, ...props }: React.ComponentProps<"table"> & { maxRows?: number }) {
+  const tableRef = React.useRef<HTMLTableElement>(null)
+  const [maxHeight, setMaxHeight] = React.useState<number>()
+
+  React.useLayoutEffect(() => {
+    const table = tableRef.current
+    if (!maxRows || !table) return
+    const measure = () => {
+      const rows = Array.from(table.tBodies[0]?.rows ?? [])
+      if (rows.length <= maxRows) return setMaxHeight(undefined)
+      const visible = rows.slice(0, maxRows).reduce((sum, row) => sum + row.offsetHeight, 0)
+      setMaxHeight((table.tHead?.offsetHeight ?? 0) + visible + rows[maxRows]!.offsetHeight / 2)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(table)
+    return () => observer.disconnect()
+  }, [maxRows])
+
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className={cn(
+        "relative w-full overflow-x-auto",
+        maxHeight !== undefined &&
+          "overflow-y-auto overscroll-contain [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-card [&_thead_th]:shadow-[inset_0_-1px_0_var(--border)]",
+      )}
+      style={maxHeight === undefined ? undefined : { maxHeight }}
     >
       <table
+        ref={tableRef}
         data-slot="table"
         className={cn("w-full caption-bottom text-sm", className)}
         {...props}

@@ -4,13 +4,12 @@ import type { ObjectiveMode } from "@/lib/mounts/horizon";
 import { readMountList } from "@/lib/mounts/names";
 import type { StablePlan } from "@/lib/mounts/planner";
 import { PlannerCancelled, runPlanner } from "@/lib/mounts/planner-client";
-import { type OcrLine, readStableCapture } from "@/lib/mounts/stable-ocr";
+import { readStableCapture } from "@/lib/mounts/stable-ocr";
 import type { MountFamilyId } from "@/lib/mounts/types";
+import { readOcrLines, upscaledForOcr } from "@/lib/ocr-text";
 import { readStorage, writeStorage } from "@/lib/storage";
 
 const STORAGE_KEY = "dofus-elevage";
-const OCR_TEXT_PATH = "/api/ocr/text";
-const UPSCALE_BELOW_WIDTH = 2400;
 
 export interface FamilyStable {
   draft: string;
@@ -117,34 +116,8 @@ export function readStableDraft(draft: string, family: MountFamilyId) {
   return readMountList(entries, getMountFamily(family));
 }
 
-async function upscaledForOcr(file: Blob): Promise<Blob> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    if (bitmap.width >= UPSCALE_BELOW_WIDTH) return file;
-    const canvas = document.createElement("canvas");
-    canvas.width = bitmap.width * 2;
-    canvas.height = bitmap.height * 2;
-    const context = canvas.getContext("2d");
-    if (!context) return file;
-    context.imageSmoothingQuality = "high";
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return await new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? file), "image/png"));
-  } catch {
-    return file;
-  }
-}
-
 async function readCapture(image: Blob, family: MountFamilyId) {
-  let response: Response;
-  try {
-    response = await fetch(OCR_TEXT_PATH, { method: "POST", headers: { "Content-Type": image.type || "image/png" }, body: image });
-  } catch {
-    throw new Error("serveur OCR indisponible ; relance start.ps1");
-  }
-  if (response.status === 404) throw new Error("serveur OCR obsolète ; arrête-le puis relance start.ps1");
-  const payload = (await response.json().catch(() => null)) as { lines?: OcrLine[]; error?: string } | null;
-  if (!response.ok || !payload) throw new Error(payload?.error || `erreur HTTP ${response.status}`);
-  return readStableCapture(payload.lines ?? [], getMountFamily(family));
+  return readStableCapture(await readOcrLines(image), getMountFamily(family));
 }
 
 export async function readStableImage(family: MountFamilyId, file: Blob) {

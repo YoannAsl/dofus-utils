@@ -1,4 +1,5 @@
 import { RUNE_DATA } from "@/data/runes";
+import { TRANSCENDENCE_RUNE_DATA } from "@/data/transcendence-runes";
 import { EFFECTS, type Effect } from "@/lib/effects";
 import { round2 } from "@/lib/format";
 import { normalizeText } from "@/lib/text";
@@ -43,6 +44,10 @@ export const runesByName = [...runes].sort((a, b) => a.name.localeCompare(b.name
 export const xpRunes = runesByName.filter((rune) => rune.density > 0);
 export const runeById = new Map(runes.map((rune) => [String(rune.id), rune]));
 
+const smithmagicRunes = [...runes, ...TRANSCENDENCE_RUNE_DATA.map(enrichRune)];
+export const smithmagicRunesByName = [...smithmagicRunes].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+export const smithmagicRuneById = new Map(smithmagicRunes.map((rune) => [String(rune.id), rune]));
+
 export type RuneFamily = Map<TierRank, Rune>;
 const familyMap = new Map<string, RuneFamily>();
 for (const rune of runes) {
@@ -59,9 +64,17 @@ export function shortRuneName(rune: Rune) {
   return rune.name.replace(/^Rune\s+/, "");
 }
 
-export function findRuneByName(value: string) {
+function findByName<T extends Rune>(list: readonly T[], value: string) {
   const name = normalizeText(value).trim().replace(/^rune\s+/, "");
-  return runes.find((rune) => normalizeText(rune.name).replace(/^rune\s+/, "") === name) ?? null;
+  return list.find((rune) => normalizeText(rune.name).replace(/^rune\s+/, "") === name) ?? null;
+}
+
+export function findRuneByName(value: string) {
+  return findByName(runes, value);
+}
+
+export function findSmithmagicRuneByName(value: string) {
+  return findByName(smithmagicRunes, value);
 }
 
 function normalizeRuneNameForMatch(value: unknown) {

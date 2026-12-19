@@ -93,12 +93,10 @@ export async function fetchItemTypes(signal?: AbortSignal) {
   return types;
 }
 
-export type MarketCategory = "market" | "0" | "2" | "all";
+export const EQUIPMENT_CATEGORY_ID = 0;
 
-export function typesForCategory(types: DofusItemType[], category: MarketCategory) {
-  if (category === "all") return types;
-  const categories = category === "market" ? [0, 2] : [Number(category)];
-  return types.filter((type) => categories.includes(type.categoryId));
+export function typesInCategories(types: DofusItemType[], categoryIds: readonly number[]) {
+  return types.filter((type) => categoryIds.includes(type.categoryId));
 }
 
 export async function searchMarketItems(
@@ -147,6 +145,16 @@ export async function searchEquipmentByRanges(ranges: EffectRange[], signal?: Ab
     url.searchParams.set(`${effect}[to]`, String(max));
   });
   for (const typeId of FM_JOB_GROUPS[0].typeIds) url.searchParams.append("typeId[$in][]", String(typeId));
+  return (await fetchJson<Page<DofusItem>>(url, signal)).data;
+}
+
+export async function searchItemsByName(name: string, signal?: AbortSignal) {
+  const pattern = marketNamePattern(name.trim().slice(0, 120));
+  if (!pattern) return [];
+  const url = query("items", MARKET_ITEM_FIELDS);
+  url.searchParams.set("$limit", "8");
+  url.searchParams.set("$sort[level]", "-1");
+  url.searchParams.set("slug.fr[$regex]", pattern);
   return (await fetchJson<Page<DofusItem>>(url, signal)).data;
 }
 

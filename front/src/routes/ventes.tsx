@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { BrisageForm, editShatter } from "@/components/brisage/brisage-form";
 import { CopyName, EmptyRow, Gain, ItemIcon, Meta, Metric, MetricGrid, MissingBadge, PageHeader } from "@/components/common";
 import { ItemSearch } from "@/components/item-search";
+import { itemTypesQuery } from "@/components/market-catalog";
 import { SmithmagicRecorder } from "@/components/smithmagic-recorder";
 import {
   AlertDialog,
@@ -22,13 +23,13 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { fetchRecipe, itemName, searchCraftableItems, type DofusItem } from "@/lib/dofusdb";
+import { EQUIPMENT_CATEGORY_ID, fetchRecipe, itemName, searchCraftableItems, type DofusItem } from "@/lib/dofusdb";
 import { formatMoney, formatQuantity, plural } from "@/lib/format";
 import { parsePrice } from "@/lib/prices";
 import { calculateRecipeCost } from "@/lib/pricing";
 import { calculateBreakResult } from "@/lib/shatter";
 import { hdvTax, ledgerResult, summarizeTrades, type ItemLedger, type PricedRuneUse, type TradeEntry, type TradeKind } from "@/lib/trades";
-import { runeById, shortRuneName } from "@/lib/runes";
+import { runeById, shortRuneName, smithmagicRuneById } from "@/lib/runes";
 import { cn } from "@/lib/utils";
 import { deleteEntry, fillDraft, useBrisageStore, type BrisageEntry } from "@/stores/brisage";
 import { usePrice, usePriceReader } from "@/stores/prices";
@@ -270,7 +271,7 @@ function VentesPage() {
       </MetricGrid>
 
       <Card className="py-0">
-        <Table aria-label="Bilan par objet">
+        <Table aria-label="Bilan par objet" maxRows={5}>
           <TableHeader>
             <TableRow>
               <TableHead>Objet</TableHead>
@@ -373,7 +374,7 @@ function VentesPage() {
         <>
           <PageHeader title="Historique" />
           <Card className="py-0">
-            <Table aria-label="Historique des crafts, forgemagies, brisages et ventes">
+            <Table aria-label="Historique des crafts, forgemagies, brisages et ventes" maxRows={5}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Date</TableHead>
@@ -488,7 +489,7 @@ function VentesPage() {
 }
 
 function describeRunes(uses: PricedRuneUse[]) {
-  return uses.map((use) => `${formatQuantity(use.count)} × ${shortRuneName(runeById.get(String(use.runeId))!)}`).join(" · ");
+  return uses.map((use) => `${formatQuantity(use.count)} × ${shortRuneName(smithmagicRuneById.get(String(use.runeId))!)}`).join(" · ");
 }
 
 function describeShatterRunes(entry: BrisageEntry) {
@@ -515,6 +516,12 @@ function TradeForm({ draft, setDraft, kindPicker }: { draft: TradeDraft; setDraf
   const validQuantity = Number.isInteger(quantity) && quantity > 0;
   const amount = parsePrice(draft.amount);
   const recipeCost = recipe.data ? calculateRecipeCost(recipe.data, readPrice) : null;
+  const itemTypes = useQuery({ ...itemTypesQuery, enabled: Boolean(recipeCost?.missing) });
+  const itemCategory = itemTypes.data?.find((type) => type.id === draft.item?.typeId)?.categoryId;
+  const catalog =
+    itemCategory === undefined || itemCategory === EQUIPMENT_CATEGORY_ID
+      ? ({ to: "/equipements", label: "Équipements" } as const)
+      : ({ to: "/prix", label: "Ressources" } as const);
   const editing = draft.editing !== null;
   const isSale = draft.kind === "sale";
 
@@ -540,8 +547,8 @@ function TradeForm({ draft, setDraft, kindPicker }: { draft: TradeDraft; setDraf
       hint = (
         <>
           Recette incomplète · {recipeCost.missing} prix {plural(recipeCost.missing, "manquant")} ·{" "}
-          <Link to="/prix" search={{ q: itemName(draft.item), cat: "all" }} className="underline underline-offset-4">
-            compléter dans Prix & crafts
+          <Link to={catalog.to} search={{ q: itemName(draft.item) }} className="underline underline-offset-4">
+            compléter dans {catalog.label}
           </Link>
         </>
       );

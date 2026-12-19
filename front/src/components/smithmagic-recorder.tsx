@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { searchEquipment } from "@/lib/dofusdb";
 import { formatMoney, formatQuantity, plural } from "@/lib/format";
-import { findRuneByName, runeById, runesByName, shortRuneName } from "@/lib/runes";
+import { findSmithmagicRuneByName, shortRuneName, smithmagicRuneById, smithmagicRunesByName } from "@/lib/runes";
 import type { RuneUse } from "@/lib/smithmagic-log";
 import { usePriceReader } from "@/stores/prices";
 import { FORGE_STATUS_TEXT } from "@/stores/smithmagic";
@@ -203,7 +203,7 @@ function SessionCard({ session, canResume }: { session: FmSession; canResume: bo
 }
 
 function RuneRow({ sessionId, row }: { sessionId: string; row: RuneUse & { unitPrice: number | null; frozen: boolean } }) {
-  const rune = runeById.get(String(row.runeId))!;
+  const rune = smithmagicRuneById.get(String(row.runeId))!;
   return (
     <TableRow>
       <TableCell>
@@ -241,7 +241,7 @@ function RuneRow({ sessionId, row }: { sessionId: string; row: RuneUse & { unitP
 
 function AddRune({ session }: { session: FmSession }) {
   const [name, setName] = useState("");
-  const rune = findRuneByName(name);
+  const rune = findSmithmagicRuneByName(name);
 
   function add(event: FormEvent) {
     event.preventDefault();
@@ -256,13 +256,13 @@ function AddRune({ session }: { session: FmSession }) {
       <Input
         list={`fmRunes-${session.id}`}
         aria-label="Rune à ajouter"
-        placeholder="Ajouter une rune, par exemple Ga Pa"
+        placeholder="Ajouter une rune : Ga Pa, Ta Fo…"
         className="h-8 max-w-72"
         value={name}
         onChange={(event) => setName(event.currentTarget.value)}
       />
       <datalist id={`fmRunes-${session.id}`}>
-        {runesByName.map((option) => (
+        {smithmagicRunesByName.map((option) => (
           <option key={option.id} value={option.name} />
         ))}
       </datalist>

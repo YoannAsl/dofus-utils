@@ -1,4 +1,4 @@
-import { runeById } from "@/lib/runes";
+import { smithmagicRuneById } from "@/lib/runes";
 import { calculateBreakResult, type BreakEntryRune } from "@/lib/shatter";
 
 export type TradeKind = "craft" | "smithmagic" | "sale";
@@ -184,7 +184,7 @@ export function ledgerResult(ledger: ItemLedger, marketPrice: number | null) {
 function parseRuneUses(values: unknown): PricedRuneUse[] {
   if (!Array.isArray(values)) return [];
   return values.flatMap((value) =>
-    runeById.has(String(value?.runeId)) && Number.isInteger(value?.count) && value.count > 0 && Number.isFinite(value?.unitPrice) && value.unitPrice >= 0
+    smithmagicRuneById.has(String(value?.runeId)) && Number.isInteger(value?.count) && value.count > 0 && Number.isFinite(value?.unitPrice) && value.unitPrice >= 0
       ? [{ runeId: Number(value.runeId), count: value.count, unitPrice: value.unitPrice }]
       : [],
   );

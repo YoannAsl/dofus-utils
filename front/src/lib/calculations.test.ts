@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateBreedingCosts } from "@/lib/breeding";
-import { calculateRecipeCost, calculateRuneAcquisition, getOcrApplyPrice, getTargetDensityCost } from "@/lib/pricing";
+import { calculateRecipeCost, calculateRuneAcquisition, getOcrApplyPrice } from "@/lib/pricing";
 import { parsePrice, parsePriceMap } from "@/lib/prices";
 import { findRuneByName, findRuneByOcrName, runeFamily, runes } from "@/lib/runes";
 import { calculateBreakEvenCoefficient, calculateBreakResult, calculateShatter } from "@/lib/shatter";
@@ -22,21 +22,12 @@ describe("rune acquisition", () => {
     const acquisition = calculateRuneAcquisition(raFo, runeFamily(raFo), read);
     expect(acquisition.options.map((option) => option.cost)).toEqual([75, 90, 100]);
     expect(acquisition.best?.label).toBe("Crafter via 3 Rune Pa Fo");
-    expect(acquisition.decision).toBe("craft");
-    expect(acquisition.saving).toBe(25);
-    expect(acquisition.profit).toBe(25);
   });
 
   it("asks for a price when nothing is known", () => {
     const sa = rune("Rune Sa");
     const acquisition = calculateRuneAcquisition(sa, runeFamily(sa), () => null);
-    expect(acquisition).toMatchObject({ best: null, decision: "missing", badge: "Prix requis" });
-  });
-
-  it("counts the runes needed for 1 000 density", () => {
-    const fo = rune("Rune Fo");
-    const target = getTargetDensityCost(fo, calculateRuneAcquisition(fo, runeFamily(fo), read));
-    expect(target).toEqual({ quantity: 1000, cost: 10_000, density: 1000 });
+    expect(acquisition).toEqual({ options: [], best: null });
   });
 });
 
@@ -226,6 +217,12 @@ describe("craft and sale ledger", () => {
     const ledgers = summarizeTrades([], [old, { ...old, date: "2026-11-04T10:00:00.000Z" }]);
     expect(ledgers).toHaveLength(1);
     expect(ledgers[0]).toMatchObject({ key: "name:Gelano", shattered: 2, runeMissing: 2, runeValue: 0 });
+  });
+
+  it("keeps transcendence runes in a stored forgemagie", () => {
+    const fm = { ...entry("smithmagic", 1, 900), runes: [{ runeId: 1519, count: 2, unitPrice: 50 }, { runeId: 20558, count: 1, unitPrice: 800 }] };
+    const [parsed] = parseTradeEntries([fm]);
+    expect(parsed?.runes?.map((use) => use.runeId)).toEqual([1519, 20558]);
   });
 
   it("rounds the HDV tax up", () => {

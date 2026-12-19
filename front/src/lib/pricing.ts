@@ -14,16 +14,8 @@ export interface AcquisitionOption {
 }
 
 export interface RuneAcquisition {
-  directPrice: number | null;
   options: AcquisitionOption[];
   best: AcquisitionOption | null;
-  bestCraft: AcquisitionOption | null;
-  saving: number | null;
-  profit: number;
-  xpDirect: number | null;
-  xpOptimal: number | null;
-  decision: Decision;
-  badge: string;
 }
 
 type ReadRunePrice = (rune: Rune) => number | null;
@@ -51,35 +43,7 @@ export function calculateRuneAcquisition(rune: Rune, family: RuneFamily | undefi
   }
 
   options.sort((a, b) => a.cost - b.cost);
-  const best = options[0] ?? null;
-  const bestCraft = options.find((option) => option.kind === "craft") ?? null;
-  const saving = directPrice && bestCraft ? directPrice - bestCraft.cost : null;
-  const xpDirect = directPrice && rune.density > 0 ? rune.density / directPrice : null;
-  const xpOptimal = best && rune.density > 0 ? rune.density / best.cost : null;
-
-  let decision: Decision = "missing";
-  let badge = "Prix requis";
-  if (rune.density <= 0) {
-    decision = "neutral";
-    badge = "Hors XP";
-  } else if (best?.kind === "craft" && directPrice && best.cost < directPrice) {
-    decision = "craft";
-    badge = "Crafter";
-  } else if (best?.kind === "craft" && !directPrice) {
-    decision = "craft";
-    badge = "Craft possible";
-  } else if (best?.kind === "buy") {
-    decision = "buy";
-    badge = "Acheter";
-  }
-
-  return { directPrice, options, best, bestCraft, saving, profit: saving && saving > 0 ? saving : 0, xpDirect, xpOptimal, decision, badge };
-}
-
-export function getTargetDensityCost(rune: Rune, acquisition: RuneAcquisition) {
-  if (!acquisition.best || rune.density <= 0) return null;
-  const quantity = Math.ceil(XP_TARGET_DENSITY / rune.density);
-  return { quantity, cost: quantity * acquisition.best.cost, density: quantity * rune.density };
+  return { options, best: options[0] ?? null };
 }
 
 export function calculateItemEconomy(

@@ -157,7 +157,3 @@
     --color-warning: var(--warning);
     --color-warning-muted: var(--warning-muted);
 }
-
-@keyframes ocr-flash {
-    from { background-color: var(--color-success-muted); }
-}
