@@ -15,6 +15,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 const TOOLS = [
   { to: "/prix", label: "Ressources" },
   { to: "/equipements", label: "Équipements" },
+  { to: "/crafts", label: "Liste de craft" },
   { to: "/items-fm", label: "Items FM" },
   { to: "/elevage", label: "Élevage" },
   { to: "/brisage", label: "Calcul de brisage" },
