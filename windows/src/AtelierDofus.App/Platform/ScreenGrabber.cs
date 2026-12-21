@@ -43,7 +43,7 @@ public sealed class ScreenGrabber : IDisposable
         frame = new PixelImage(width, height);
     }
 
-    private void Release()
+    public void Release()
     {
         frame = null;
         if (memoryContext == 0) return;

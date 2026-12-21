@@ -16,7 +16,6 @@ public sealed class CaptureCoordinator : IDisposable
     private readonly PriceCapture capture;
     private readonly CaptureOverlay overlay;
     private readonly Dispatcher dispatcher;
-    private readonly ScreenGrabber grabber = new();
     private bool readingOnRequest;
 
     public CaptureCoordinator(IScreenTextReader reader, PriceCapture capture, CaptureOverlay overlay, Dispatcher dispatcher)
@@ -44,6 +43,7 @@ public sealed class CaptureCoordinator : IDisposable
                 Failed?.Invoke("Dofus n’est pas au premier plan.");
                 return;
             }
+            using var grabber = new ScreenGrabber();
             var frame = grabber.Grab(window.ClientArea);
             var found = await AuctionPopup.FindInAsync(reader, frame);
             if (found is null)
@@ -90,11 +90,7 @@ public sealed class CaptureCoordinator : IDisposable
         overlay.Hide();
     }
 
-    public void Dispose()
-    {
-        Watch.Dispose();
-        grabber.Dispose();
-    }
+    public void Dispose() => Watch.Dispose();
 
     private Task HandleWatchEventAsync(WatchEvent seen, PixelRect gameArea)
     {

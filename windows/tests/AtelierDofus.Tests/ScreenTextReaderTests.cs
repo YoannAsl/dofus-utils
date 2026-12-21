@@ -44,6 +44,21 @@ public class ScreenTextReaderTests
     }
 
     [Fact]
+    public async Task ReadingWorksAgainAfterItsBuffersWereReleased()
+    {
+        var reader = new UpscalingTextReader(recognizer);
+        var frame = Noise(400, 300);
+        await reader.ReadAsync(frame, new(37, 21, 90, 60), 2);
+        var expected = recognizer.LastPixels;
+
+        reader.ReleaseBuffers();
+        await reader.ReadAsync(frame, new(37, 21, 90, 60), 2);
+
+        Assert.Equal(expected, recognizer.LastPixels);
+        Assert.Equal(2, recognizer.Buffers.Count);
+    }
+
+    [Fact]
     public async Task ReadsAskedAtTheSameTimeDoNotMixTheirPixels()
     {
         var reader = new UpscalingTextReader(recognizer);

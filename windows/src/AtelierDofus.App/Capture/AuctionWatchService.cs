@@ -17,6 +17,7 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
 {
     private static readonly TimeSpan LookInterval = TimeSpan.FromMilliseconds(400);
     private static readonly TimeSpan IdleInterval = TimeSpan.FromMilliseconds(800);
+    private static readonly TimeSpan IdleBeforeReleasingMemory = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan PauseAfterFailure = TimeSpan.FromSeconds(3);
 
     private CancellationTokenSource? running;
@@ -48,6 +49,8 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
         using var grabber = new ScreenGrabber();
         var watcher = new AuctionWatcher(reader);
         nint watchedWindow = 0;
+        var lastLook = Stopwatch.GetTimestamp();
+        var holdsMemory = false;
         try
         {
             while (!cancellation.IsCancellationRequested)
@@ -55,6 +58,11 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
                 if (DofusWindow.InForeground() is not { } window)
                 {
                     Report(WatchStatus.WaitingForDofus, cancellation);
+                    if (holdsMemory && Stopwatch.GetElapsedTime(lastLook) > IdleBeforeReleasingMemory)
+                    {
+                        ReleaseMemory(grabber);
+                        holdsMemory = false;
+                    }
                     await Task.Delay(IdleInterval, cancellation);
                     continue;
                 }
@@ -66,7 +74,8 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
                     await onEvent(new WatchEvent.PopupClosed(), window.ClientArea);
                 }
 
-                var started = Stopwatch.GetTimestamp();
+                var started = lastLook = Stopwatch.GetTimestamp();
+                holdsMemory = true;
                 try
                 {
                     var frame = grabber.Grab(window.ClientArea);
@@ -88,6 +97,17 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
         catch (OperationCanceledException)
         {
         }
+        finally
+        {
+            ReleaseMemory(grabber);
+        }
+    }
+
+    private void ReleaseMemory(ScreenGrabber grabber)
+    {
+        grabber.Release();
+        reader.ReleaseBuffers();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 
     private void Report(WatchStatus status, CancellationToken cancellation)

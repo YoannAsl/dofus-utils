@@ -13,6 +13,8 @@ public interface ITextRecognizer
 public interface IScreenTextReader
 {
     Task<OcrDocument> ReadAsync(PixelImage frame, PixelRect region, int upscale, CancellationToken cancellation = default);
+
+    void ReleaseBuffers();
 }
 
 public sealed class UpscalingTextReader(ITextRecognizer recognizer) : IScreenTextReader
@@ -40,5 +42,13 @@ public sealed class UpscalingTextReader(ITextRecognizer recognizer) : IScreenTex
         {
             oneReadAtATime.Release();
         }
+    }
+
+    public void ReleaseBuffers()
+    {
+        if (!oneReadAtATime.Wait(0)) return;
+        croppedPixels.Release();
+        upscaler.Release();
+        oneReadAtATime.Release();
     }
 }

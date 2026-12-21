@@ -39,6 +39,10 @@ internal sealed class GameScene : IScreenTextReader
         return Task.FromResult(new OcrDocument([.. visible]));
     }
 
+    public void ReleaseBuffers()
+    {
+    }
+
     public static void Fill(PixelImage image, PixelRect area, uint color)
     {
         var visible = area.Intersect(image.Bounds);
