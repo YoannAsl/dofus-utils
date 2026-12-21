@@ -18,6 +18,7 @@ const PRAGMAS = [
 const lexers = {
   ".ts": lexJs, ".tsx": lexJs, ".js": lexJs, ".mjs": lexJs, ".jsx": lexJs,
   ".css": lexCss, ".html": lexHtml,
+  ".cs": lexCSharp, ".xaml": lexHtml, ".csproj": lexHtml, ".props": lexHtml, ".slnx": lexHtml, ".manifest": lexHtml,
   ".py": lexPython, ".ps1": lexPowerShell, ".toml": lexHash,
 };
 
@@ -99,6 +100,54 @@ function skipRegex(src, i) {
     else if (src[i] === "]") (inClass = false), i++;
     else if (src[i] === "/" && !inClass) return i + 1;
     else i++;
+  }
+  return i;
+}
+
+function lexCSharp(src) {
+  const out = [];
+  let i = 0;
+  while (i < src.length) i = nextCSharpToken(src, i, out);
+  return out;
+}
+
+function nextCSharpToken(src, i, out) {
+  if (src.startsWith("//", i) || src.startsWith("/*", i)) {
+    const isLine = src[i + 1] === "/";
+    const end = src.indexOf(isLine ? "\n" : "*/", i + 2);
+    const stop = end === -1 ? src.length : end + (isLine ? 0 : 2);
+    out.push([i, stop]);
+    return stop;
+  }
+  if (src[i] === "'") return skipQuoted(src, i, "'");
+  const [opening, prefix, quotes] = src.slice(i, i + 40).match(/^([$@]*)("+)/) ?? [];
+  if (!opening) return i + 1;
+  const dollars = prefix.split("$").length - 1;
+  if (quotes.length >= 3) return skipCSharpString(src, i + opening.length, { close: quotes, dollars, escapes: "none" }, out);
+  return skipCSharpString(src, i + prefix.length + 1, { close: '"', dollars, escapes: prefix.includes("@") ? "doubled" : "backslash" }, out);
+}
+
+function skipCSharpString(src, i, { close, dollars, escapes }, out) {
+  const hole = "{".repeat(dollars);
+  while (i < src.length) {
+    if (escapes === "backslash" && src[i] === "\\") i += 2;
+    else if (escapes === "doubled" && src.startsWith('""', i)) i += 2;
+    else if (src.startsWith(close, i)) return i + close.length;
+    else if (dollars && src.startsWith(hole, i)) {
+      if (escapes !== "none" && src[i + 1] === "{") i += 2;
+      else i = skipCSharpHole(src, i + dollars, "}".repeat(dollars), out);
+    } else i++;
+  }
+  return i;
+}
+
+function skipCSharpHole(src, i, close, out) {
+  let depth = 0;
+  while (i < src.length) {
+    if (!depth && src.startsWith(close, i)) return i + close.length;
+    if (src[i] === "{") depth++;
+    if (src[i] === "}") depth--;
+    i = nextCSharpToken(src, i, out);
   }
   return i;
 }
