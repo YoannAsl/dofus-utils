@@ -21,7 +21,7 @@ interface SharedState {
 }
 
 type DataAnswer = { available: true; revision: string; data?: SharedData } | { available: false; reason: SharedProblem };
-type MergeAnswer = { state: "merged" | "confirm"; added: EntryCounts } | { state: "already" };
+type MergeAnswer = { state: "merged"; added: EntryCounts; skipped: number } | { state: "confirm"; added: EntryCounts } | { state: "already" };
 
 export const useSharedStore = create<SharedState>(() => ({ linked: readLink().linked, problem: null }));
 
@@ -58,9 +58,16 @@ function isEmpty(data: SharedData) {
   return Object.values(countEntries(data)).every((count) => count === 0);
 }
 
+function warnAboutSkipped(count: number) {
+  const subject = count > 1 ? `${count} données de ce navigateur n’ont pas pu être partagées` : "Une donnée de ce navigateur n’a pas pu être partagée";
+  toast.warning(`${subject}. L’ancienne copie reste dans ce navigateur.`, { duration: Infinity });
+}
+
 async function merge(confirmed: boolean) {
   const { browser } = updateLink({ merging: true });
-  return request<MergeAnswer>(MERGE_PATH, { browser, confirmed, data: browserData() });
+  const answer = await request<MergeAnswer>(MERGE_PATH, { browser, confirmed, data: browserData() });
+  if (answer.state === "merged" && answer.skipped) warnAboutSkipped(answer.skipped);
+  return answer;
 }
 
 function offerRest(added: EntryCounts | null) {

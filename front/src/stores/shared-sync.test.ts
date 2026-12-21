@@ -3,7 +3,7 @@ import type { SharedChange, SharedData } from "@/lib/shared-data";
 import { applyChanges, countEntries } from "@/lib/shared-data";
 
 const RUNE = "1519";
-const toast = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() });
+const toast = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn() });
 vi.mock("sonner", () => ({ toast }));
 
 function shatter(id: string, price: number | null = null) {
@@ -29,6 +29,7 @@ class FakeServer {
   merges: { browser: string; confirmed: boolean; data: SharedData }[] = [];
   beforeAnswer = async () => {};
   loseNextAnswer = false;
+  skipped = 0;
 
   fetch = async (url: string, init: RequestInit) => {
     const path = url.split("?")[0]!;
@@ -61,7 +62,7 @@ class FakeServer {
         ]);
         this.mergeState = "already";
       }
-      return { state, added: countEntries(request.data) };
+      return { state, added: countEntries(request.data), skipped: this.skipped };
     }
     if (body) {
       const { changes } = body as { changes: SharedChange[] };
@@ -127,6 +128,14 @@ describe("first connection", () => {
     expect(server.data.prices).toEqual({ "289": 1234, "44": 8 });
     expect(app.getPrice(289)).toBe(1234);
     for (const [key, value] of before) expect(storage.values.get(key)).toBe(value);
+  });
+
+  test("says when some of this browser's data was refused", async () => {
+    server.skipped = 2;
+    await (await openPage()).sync();
+
+    expect(toast.warning).toHaveBeenCalledOnce();
+    expect(toast.warning.mock.calls[0]![0]).toContain("2 données");
   });
 
   test("a price typed while merging, or after a lost answer, reaches the database", async () => {
