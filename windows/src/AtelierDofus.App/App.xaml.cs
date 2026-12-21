@@ -69,6 +69,7 @@ public partial class App : Application
     {
         var settings = new SettingsStore(database);
         var prices = new PriceStore(database);
+        Own(new SharedDataWatch(prices));
         var knownItems = new KnownItemStore(database);
         var catalog = new DofusDbClient(Own(DofusDbClient.CreateHttpClient()));
         var notifications = new Notifications();

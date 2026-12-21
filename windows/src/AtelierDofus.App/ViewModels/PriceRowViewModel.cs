@@ -21,6 +21,8 @@ public sealed partial class PriceRowViewModel(PriceBook book, GameItem item, str
         set => book.Set(Item, value);
     }
 
+    public bool NeedsRecipe => Item.HasRecipe && recipe is null;
+
     public long? CraftCostValue => Cost is { } cost && cost.Missing < cost.Subtotals.Count ? cost.Total : null;
 
     public string CraftCostText

@@ -289,13 +289,23 @@ public sealed partial class PricesViewModel : ObservableObject
 
     private void Show(IEnumerable<GameItem> items, Func<GameItem, string> typeName)
     {
-        Rows.Clear();
-        foreach (var item in items) Rows.Add(new(book, item, typeName(item)));
+        var wanted = items.Select(item => (Item: item, TypeName: typeName(item))).ToList();
+        var kept = wanted.ToHashSet();
+        for (var index = Rows.Count - 1; index >= 0; index--)
+        {
+            if (!kept.Contains((Rows[index].Item, Rows[index].TypeName))) Rows.RemoveAt(index);
+        }
+        foreach (var (index, row) in wanted.Index())
+        {
+            var isShown = index < Rows.Count && Rows[index].Item == row.Item && Rows[index].TypeName == row.TypeName;
+            if (!isShown) Rows.Insert(index, new(book, row.Item, row.TypeName));
+        }
+        while (Rows.Count > wanted.Count) Rows.RemoveAt(Rows.Count - 1);
     }
 
     private async Task LoadCraftCostsAsync(CancellationToken cancellation)
     {
-        var craftable = Rows.Where(row => row.Item.HasRecipe).ToList();
+        var craftable = Rows.Where(row => row.NeedsRecipe).ToList();
         foreach (var batch in craftable.Chunk(DofusDbClient.PageSize))
         {
             IReadOnlyDictionary<int, IReadOnlyList<RecipeIngredient>> recipes;

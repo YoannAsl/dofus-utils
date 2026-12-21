@@ -27,6 +27,7 @@ public sealed class BackupTransfer(AtelierDatabase database, PriceStore prices, 
 
     public WebBackup Snapshot()
     {
+        prices.PickUpExternalChanges();
         var shatterRunes = database
             .Query("SELECT shatter_id, rune_id, quantity, price FROM shatter_runes ORDER BY shatter_id, position",
                 row => (Owner: row.GetString(0), Rune: new ShatterRune(row.GetInt64(1), row.GetInt64(2), row.IsDBNull(3) ? null : row.GetDouble(3))))
