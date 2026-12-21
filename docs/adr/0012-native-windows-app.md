@@ -14,7 +14,7 @@ The tools run as a web app beside a local Python server. A browser cannot see th
 - It lives in `windows/`: `AtelierDofus.Core` holds the rules, storage and watcher with no UI, `AtelierDofus.App` is the WPF shell, and `tests/` covers both.
 - The web app and the server stay as they are and keep working. Sections move over one at a time, and the app shows only sections that work.
 - The two apps do not share live data. The web app's JSON export is the bridge, in both directions.
-- The rune and fuel lists are generated from `front/src/data`, and the auction parser is a port of `parser.py`. Tests compare the lists with the front's and run the parser on the server's cases, so a change on one side fails until the other follows.
+- The rune and fuel lists are generated from `front/src/data`, and the auction parser is a port of `parser.py`. Tests compare the lists with the front's and run the parser on the server's cases.
 
 ### Limits with the game
 
@@ -60,6 +60,17 @@ The tools run as a web app beside a local Python server. A browser cannot see th
 | Cut name whose « … » is lost | 45.0 % | 53.7 % | 1.3 % |
 
   The last row's errors are names cut exactly where a shorter real name ends. The committed tests run the same simulation on invented near-twin names. The run on real names stays local: DofusDB's list is not published in this repository.
+
+### Trusting prices
+
+- Windows OCR sometimes skips a group of digits: « 3 442 288 » comes out as « 3 » and « 288 » with a hole between them, and joining the words gave 3 288. A price is now incomplete when two groups are too far apart, when a group after the first does not have three digits, when a letter is mixed in, or when it does not end on the same column as the other prices, which the game aligns on the right.
+- Words are read by column, not by OCR line, because a long price can share its line with « ACHETER » and was then ignored. A buy button or a quantity without a price makes the popup unclear.
+- An incomplete popup is read again at 3×. If that reading is not clear either, it goes to review. On 848 painted popups with random prices, aligned as in the game, wrong prices saved went from 7 to 1.
+- The cheapest lot is then checked. A popup goes to review when its unit price is at least 5 times below the next lot's, or 3 times below the average price the popup shows. The second test covers popups with one lot, so the last saved price is not used to raise a doubt: the average is in the same image and does not age.
+- The thresholds come from 69 different real popups. The widest normal gaps were 3.9 times between lots and 2.1 times from the average, so none is sent to review for nothing. Removing one digit, or one group of three, from their prices is caught 94 % and 97 % of the time when it would lower the saved price by a third or more. A smaller error, such as 1 900 read as 900, can still pass.
+- Only low prices are questioned: lost digits lower a price, while very high lots are common in the game and barely count in the saved price.
+- The review panel says why the price is doubted, and confirming it takes one click. A price close to the saved one is not questioned, so a confirmed popup is not asked about again, even after a restart. A corrected or ignored popup stays quiet until the app quits.
+- These rules are only in the Windows app; `parser.py` is unchanged.
 
 ### Readings to review
 
