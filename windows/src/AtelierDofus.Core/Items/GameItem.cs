@@ -2,6 +2,8 @@ namespace AtelierDofus.Core.Items;
 
 public sealed record GameItem(int Id, string Name, int? Level = null, int? TypeId = null, string? TypeName = null, bool HasRecipe = false, string? IconUrl = null)
 {
+    public int? IconId => IconUrl is { } url && int.TryParse(Path.GetFileNameWithoutExtension(url), out var id) ? id : null;
+
     public static string FallbackName(long id) => $"Objet n°{id}";
 }
 

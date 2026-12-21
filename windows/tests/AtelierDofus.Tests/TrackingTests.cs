@@ -1,0 +1,216 @@
+using AtelierDofus.App.Capture;
+using AtelierDofus.App.ViewModels;
+using AtelierDofus.Core.Items;
+using AtelierDofus.Core.Smithmagic;
+using AtelierDofus.Core.Storage;
+using Microsoft.Data.Sqlite;
+
+namespace AtelierDofus.Tests;
+
+public sealed class TrackingTests : IDisposable
+{
+    private const int VitalityRune = 1523;
+    private const int StrengthRune = 1519;
+
+    private static readonly GameItem Ring = new(7, "Anneau Brûlé", 60, HasRecipe: true, IconUrl: DofusDbClient.IconUrl(70));
+
+    private readonly TemporaryData data = new();
+    private readonly ManualClock clock = new(new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero));
+    private readonly AtelierDatabase database;
+    private readonly PriceStore prices;
+    private readonly PriceBook book;
+    private readonly TradeLog log;
+    private readonly SmithmagicSessionStore sessions;
+    private readonly DofusDbClient dofusDb = new FakeDofusDb((7, "anneau brule", "Anneau Brûlé")).Client();
+    private readonly Notifications notifications = new();
+    private readonly RecorderViewModel recorder;
+    private readonly TrackingViewModel page;
+
+    public TrackingTests()
+    {
+        database = data.Open(clock);
+        prices = new(database, clock);
+        log = new(database, prices);
+        sessions = new(database, log);
+        book = new(prices, new KnownItemStore(database));
+        var items = new ItemSuggestions(dofusDb, new ItemCatalogue(dofusDb, data.Directory.CatalogueFile));
+        var costs = new CraftCosts(dofusDb, book);
+        recorder = new(sessions, new SmithmagicRecorder(sessions, log, dofusDb, clock), book, items, notifications, handle => new ForgeWatchService(new NoScreen(), handle));
+        page = new(log, prices, book, new(log, book, costs, items, _ => { }, clock), new(log, book, costs, items, clock), recorder);
+    }
+
+    public void Dispose()
+    {
+        recorder.Dispose();
+        database.Dispose();
+        data.Dispose();
+    }
+
+    [Fact]
+    public void Saves_a_craft_then_a_sale_and_shows_what_they_brought()
+    {
+        page.Trade.Start(TradeKind.Craft, Ring, 2);
+        page.Trade.Amount = "1 000";
+        page.Trade.SubmitCommand.Execute(null);
+        clock.Advance(TimeSpan.FromHours(1));
+        page.NoteSaleCommand.Execute(Assert.Single(page.Ledgers.Shown));
+        page.Trade.Amount = "3000";
+        page.Trade.UseTaxCommand.Execute(null);
+        page.Trade.SubmitCommand.Execute(null);
+
+        var row = Assert.Single(page.Ledgers.Shown);
+        Assert.Equal((2, 2, 0, 1940.0), (row.Crafted, row.Sold, row.Stock, row.Balance));
+        Assert.Equal(["Vente", "Craft"], page.History.Shown.Select(entry => entry.KindLabel));
+        Assert.Equal((70L, 60L), (log.Trades[0].IconId, log.Trades[0].Level));
+    }
+
+    [Fact]
+    public void Explains_what_is_missing_and_saves_nothing()
+    {
+        page.Trade.Quantity = "0";
+        page.Trade.SubmitCommand.Execute(null);
+
+        Assert.Equal(["Choisis l’objet.", "La quantité doit être un entier positif.", "Renseigne le coût total du craft."], page.Trade.Errors!.Split(Environment.NewLine));
+        Assert.Empty(log.Trades);
+    }
+
+    [Fact]
+    public void An_edited_entry_keeps_its_date_and_deleting_it_empties_the_form()
+    {
+        log.Save(ACraft("a", 500));
+        page.EditCommand.Execute(page.History.Shown[0]);
+        Assert.True(page.History.Shown[0].IsEditing);
+        page.Trade.Amount = "600";
+        page.Trade.SubmitCommand.Execute(null);
+        Assert.Equal(("a", "2026-11-30T10:00:00.000Z", 600), (log.Trades[0].Id, log.Trades[0].Date, log.Trades[0].Amount));
+
+        page.EditCommand.Execute(page.History.Shown[0]);
+        page.Delete(page.History.Shown[0]);
+        Assert.Empty(log.Trades);
+        Assert.Equal((false, ""), (page.Trade.IsEditing, page.Trade.Picker.Text));
+    }
+
+    [Fact]
+    public void A_brisage_adds_up_repeated_runes_and_freezes_their_prices()
+    {
+        prices.Set(VitalityRune, 10);
+        page.Shatter.Start(Ring, 1, 100, runes: [(RuneOf(VitalityRune), 5), (RuneOf(VitalityRune), 2), (RuneOf(StrengthRune), 1)]);
+        page.Shatter.SubmitCommand.Execute(null);
+        prices.Set(VitalityRune, 99);
+        prices.Set(StrengthRune, 3);
+        prices.Set(StrengthRune, 4);
+
+        Assert.Equal([new(VitalityRune, 7, 10), new(StrengthRune, 1, 3)], log.Shatters[0].Runes);
+
+        page.EditCommand.Execute(page.History.Shown[0]);
+        page.Shatter.Quantity = "2";
+        page.Shatter.SubmitCommand.Execute(null);
+        Assert.Equal((2L, 10.0), (log.Shatters[0].Quantity, log.Shatters[0].Runes[0].Price));
+    }
+
+    [Fact]
+    public void A_rune_typed_without_its_prefix_is_understood_and_an_unknown_one_is_named()
+    {
+        page.Shatter.Start(Ring, 1, 0);
+        page.Shatter.Runes[0].Picker.Text = "pa vi";
+        page.Shatter.Runes[0].Quantity = "3";
+        page.Shatter.AddRuneAfterCommand.Execute(page.Shatter.Runes[0]);
+        page.Shatter.Runes[1].Picker.Text = "zzz";
+        page.Shatter.SubmitCommand.Execute(null);
+        Assert.Equal("Rune inconnue : « zzz ».", page.Shatter.Errors);
+
+        page.Shatter.RemoveRuneCommand.Execute(page.Shatter.Runes[1]);
+        page.Shatter.SubmitCommand.Execute(null);
+        Assert.Equal("Pa Vi", GameData.SmithmagicRune(Assert.Single(log.Shatters[0].Runes).RuneId)!.ShortName);
+    }
+
+    [Fact]
+    public async Task A_smithmagic_is_recorded_from_the_falling_stocks_and_saved_with_its_prices()
+    {
+        log.Save(ACraft("a", 500));
+        recorder.StartCommand.Execute(null);
+        await recorder.Handle(Seen(100));
+        await recorder.Handle(Seen(97));
+
+        var session = Assert.Single(recorder.Sessions);
+        Assert.Equal(("Anneau Brûlé", "Lecture en cours · Anneau Brûlé"), (session.Name, recorder.StatusText));
+        Assert.False(session.SaveCommand.CanExecute(null));
+        session.Runes[0].Price = 20;
+        Assert.True(session.SaveCommand.CanExecute(null));
+        session.SaveCommand.Execute(null);
+
+        Assert.Empty(sessions.All);
+        var saved = log.Trades.Single(trade => trade.Kind == TradeKind.Smithmagic);
+        Assert.Equal((7, 60, new TradeRune(VitalityRune, 3, 20)), (saved.ItemId, saved.Amount, Assert.Single(saved.Runes)));
+    }
+
+    [Fact]
+    public async Task A_saved_smithmagic_resumes_with_its_frozen_prices()
+    {
+        log.Save(new Trade("fm", "2026-11-30T10:00:00.000Z", TradeKind.Smithmagic, 7, "Anneau Brûlé", 70, 60, 1, 60, 0, [new(VitalityRune, 3, 20)]));
+        prices.Set(VitalityRune, 500);
+        page.ResumeSmithmagicCommand.Execute(page.History.Shown[0]);
+        await recorder.Handle(Seen(50));
+        await recorder.Handle(Seen(48));
+        recorder.StopCommand.Execute(null);
+        recorder.Sessions[0].SaveCommand.Execute(null);
+
+        var saved = Assert.Single(log.Trades);
+        Assert.Equal(("fm", "2026-11-30T10:00:00.000Z", 100), (saved.Id, saved.Date, saved.Amount));
+    }
+
+    [Fact]
+    public void A_discarded_session_comes_back_with_undo()
+    {
+        sessions.Save(new("one", "2026-12-01T10:00:00.000Z", "", null, [new(VitalityRune, 3)]));
+        recorder.Sessions[0].DiscardCommand.Execute(null);
+        Assert.Empty(sessions.All);
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal("one", Assert.Single(sessions.All).Id);
+    }
+
+    [Fact]
+    public void Changing_a_quantity_keeps_the_order_of_the_sessions()
+    {
+        sessions.Save(new("old", "2026-12-01T10:00:00.000Z", "", null, [new(VitalityRune, 3)]));
+        sessions.Save(new("new", "2026-12-01T11:00:00.000Z", "", null, [new(VitalityRune, 1)]));
+        recorder.Sessions[1].Runes[0].Count = "8";
+
+        Assert.Equal([("new", 1L), ("old", 8L)], sessions.All.Select(session => (session.Id, session.Runes[0].Count)));
+    }
+
+    [Fact]
+    public void What_the_site_writes_appears_without_restarting()
+    {
+        using (var site = new SqliteConnection($"Data Source={data.Directory.DatabaseFile};Pooling=False"))
+        {
+            site.Open();
+            using var command = site.CreateCommand();
+            command.CommandText = """
+                INSERT INTO trades VALUES ('site', '2026-12-01T09:00:00.000Z', 'craft', 7, 'Anneau Brûlé', 70, 60, 1, 400, 0);
+                INSERT INTO smithmagic_sessions VALUES ('fm', '2026-12-01T09:00:00.000Z', 'ANNEAU', NULL, NULL, NULL, NULL);
+                """;
+            command.ExecuteNonQuery();
+        }
+        log.PickUpExternalChanges();
+        sessions.PickUpExternalChanges();
+
+        Assert.Equal(("site", "ANNEAU"), (page.History.Shown[0].Id, recorder.Sessions[0].Name));
+    }
+
+    private static Rune RuneOf(int id) => GameData.SmithmagicRune(id)!;
+
+    private static Trade ACraft(string id, long amount) => new(id, "2026-11-30T10:00:00.000Z", TradeKind.Craft, 7, "Anneau Brûlé", 70, 60, 1, amount, 0, []);
+
+    private static ForgeUpdate Seen(int stock) =>
+        new(ForgeStatus.Watching, new("ANNEAU BRULÉ", null, [new(71, 100, 43, false, "Vitalité", "43 Vitalité") { Stock = [stock, 0, 0] }]));
+
+    private sealed class NoScreen : AtelierDofus.Core.Capture.IScreenTextReader
+    {
+        public Task<AtelierDofus.Core.Ocr.OcrDocument> ReadAsync(AtelierDofus.Core.Imaging.PixelImage frame, AtelierDofus.Core.Imaging.PixelRect region, int upscale, CancellationToken cancellation = default) => Task.FromResult(AtelierDofus.Core.Ocr.OcrDocument.Empty);
+
+        public void ReleaseBuffers()
+        {
+        }
+    }
+}

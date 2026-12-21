@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace AtelierDofus.Core.Storage;
 
-public sealed class PriceStore
+public sealed class PriceStore : ISharedStore
 {
     private readonly AtelierDatabase database;
     private readonly TimeProvider clock;

@@ -7,7 +7,7 @@ public sealed class PriceBook(PriceStore prices, KnownItemStore knownItems)
 {
     public long? Get(GameItem item) => prices.Get(item.Id);
 
-    public long? Get(int itemId) => prices.Get(itemId);
+    public long? Get(long itemId) => prices.Get(itemId);
 
     public void Set(GameItem item, long? price)
     {

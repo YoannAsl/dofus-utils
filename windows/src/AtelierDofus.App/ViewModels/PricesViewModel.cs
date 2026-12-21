@@ -131,27 +131,15 @@ public sealed partial class PricesViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Open(PriceRowViewModel row)
-    {
-        Detail = new(book, row.Item, row.TypeName);
-        _ = Detail.LoadRecipeAsync(catalog);
-    }
+    private void Open(PriceRowViewModel row) => ShowDetail(row.Item, row.TypeName);
 
     [RelayCommand]
     private void CloseDetail() => Detail = null;
 
-    [RelayCommand]
-    private void CopyName(GameItem item)
+    public void ShowDetail(GameItem item, string typeName = "")
     {
-        try
-        {
-            System.Windows.Clipboard.SetText(item.Name);
-            notifications.Show($"Copié : {item.Name}");
-        }
-        catch (System.Runtime.InteropServices.ExternalException)
-        {
-            notifications.Show("Le presse-papiers est occupé, réessaie.");
-        }
+        Detail = new(book, item, typeName);
+        _ = Detail.LoadRecipeAsync(catalog);
     }
 
     public void Import(string path)

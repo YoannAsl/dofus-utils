@@ -4,36 +4,51 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 ## 1. Suivi des objets (`/ventes`)
 
-- [ ] Three kinds in one form: craft, sale, brisage. Smithmagic comes from its own recorder.
-- [ ] Item search limited to craftable items, 8 results, highest level first, from two words in any spelling (accents, `oe`/`œ`, punctuation). Enter picks the first result, Escape closes the list.
-- [ ] Craft: total cost suggested from the recipe and saved prices, per unit and for the quantity; missing prices counted, with a link to complete them.
-- [ ] Sale: total suggested from the saved HDV price; tax field with a « 2 % » shortcut, rounded up.
-- [ ] Price per unit shown under the amount when the quantity is above 1.
-- [ ] Validation messages for item, quantity, amount and tax. Zero is a valid amount.
-- [ ] After saving, the form empties, keeps its kind and puts the cursor back in the search.
-- [ ] Brisage: item among equipment, quantity, unit cost, optional coefficient, runes obtained.
-- [ ] Brisage: unit cost filled from the stock's average cost, else the saved price, else the recipe cost, without replacing what was typed.
-- [ ] Brisage: item line with level, stock and its unit cost, saved price; note that the unit cost only counts beyond the stock.
-- [ ] Brisage: runes found by name with or without « Rune », duplicates added up, Enter on the last quantity adds a row, one empty row always left.
-- [ ] Brisage: live cost, rune value, missing prices and profit.
-- [ ] Brisage: rune prices frozen at save; an edit keeps the frozen price of runes already there; runes saved without a price take the first price known later.
-- [ ] Summary: spent (crafts, FM, purchases), received (net sales, taxes, runes, missing prices), balance, stock and its value at HDV price.
-- [ ] Table per item: crafted, sold, shattered, stock, spent, received, margin, balance, with their details, and sales without a noted craft.
-- [ ] Per item shortcuts: note a craft, a sale (quantity = stock), a brisage (quantity = stock, cost = stock cost).
-- [ ] History: date, kind, item, runes, quantity, amount, tax, per unit; newest first.
-- [ ] Every column of both tables sorts both ways, empty values last.
-- [ ] Edit and delete any entry, with a confirmation; the entry being edited is highlighted; deleting it empties the form.
-- [ ] Click a name to copy it.
+- [x] Three kinds in one form: craft, sale, brisage. Smithmagic comes from its own recorder.
+- [x] Item search limited to craftable items, 8 results, highest level first, from two words in any spelling (accents, `oe`/`œ`, punctuation). Enter picks the first result, Escape closes the list.
+- [x] Craft: total cost suggested from the recipe and saved prices, per unit and for the quantity; missing prices counted, with a link to complete them.
+- [x] Sale: total suggested from the saved HDV price; tax field with a « 2 % » shortcut, rounded up.
+- [x] Price per unit shown under the amount when the quantity is above 1.
+- [x] Validation messages for item, quantity, amount and tax. Zero is a valid amount.
+- [x] After saving, the form empties, keeps its kind and puts the cursor back in the search.
+- [x] Brisage: item among equipment, quantity, unit cost, optional coefficient, runes obtained.
+- [x] Brisage: unit cost filled from the stock's average cost, else the saved price, else the recipe cost, without replacing what was typed.
+- [x] Brisage: item line with level, stock and its unit cost, saved price; note that the unit cost only counts beyond the stock.
+- [x] Brisage: runes found by name with or without « Rune », duplicates added up, Enter on the last quantity adds a row, one empty row always left.
+- [x] Brisage: live cost, rune value, missing prices and profit.
+- [x] Brisage: rune prices frozen at save; an edit keeps the frozen price of runes already there; runes saved without a price take the first price known later.
+- [x] Summary: spent (crafts, FM, purchases), received (net sales, taxes, runes, missing prices), balance, stock and its value at HDV price.
+- [x] Table per item: crafted, sold, shattered, stock, spent, received, margin, balance, with their details, and sales without a noted craft.
+- [x] Per item shortcuts: note a craft, a sale (quantity = stock), a brisage (quantity = stock, cost = stock cost).
+- [x] History: date, kind, item, runes, quantity, amount, tax, per unit; newest first.
+- [x] Every column of both tables sorts both ways, empty values last.
+- [x] Edit and delete any entry, with a confirmation; the entry being edited is highlighted; deleting it empties the form.
+- [x] Click a name to copy it.
 
 ### Smithmagic recorder
 
-- [ ] Start and stop; status of the reading; item in the forge; warning when the stocks cannot be read.
-- [ ] Optional item chosen before starting; otherwise recognised by its ranges, then its name, a known craft first.
-- [ ] Counts runes from the fall of their stocks, with the rules of ADR 10.
-- [ ] Sessions kept until saved or removed: change the item, correct a quantity, add a rune by hand (transcendence included), set missing prices.
-- [ ] Remove a session with undo, resume it, save it as a smithmagic entry with frozen prices.
-- [ ] Resume or edit a saved smithmagic from the history, keeping its id, date and prices.
-- [ ] The last reading is still taken for 2 seconds after stopping.
+- [x] Start and stop; status of the reading; item in the forge; warning when the stocks cannot be read.
+- [x] Optional item chosen before starting; otherwise recognised by its ranges, then its name, a known craft first.
+- [x] Counts runes from the fall of their stocks, with the rules of ADR 10.
+- [x] Sessions kept until saved or removed: change the item, correct a quantity, add a rune by hand (transcendence included), set missing prices.
+- [x] Remove a session with undo, resume it, save it as a smithmagic entry with frozen prices.
+- [x] Resume or edit a saved smithmagic from the history, keeping its id, date and prices.
+- [x] The last reading is still taken for 2 seconds after stopping.
+
+### How it was checked
+
+- `TrackingParityTests` compares ledgers, totals, sorting, amounts, dates, forge labels and stock counting with the site's modules, on random logs ([ADR 15](adr/0015-windows-port-parity.md)).
+- `ForgeReadingTests` reads the server's forge screenshots, once with recorded OCR and once with Windows OCR.
+- `TrackingTests` covers the forms, the recorder, editing, frozen prices and changes written by the site.
+- Screens looked at in the real app with a temporary database, in both themes.
+- Not checked: recording a real smithmagic in the game.
+
+### Differences
+
+- The two tables share one place, switched by « Bilan par objet » and « Historique ».
+- « Compléter les prix » opens the item in the Prix page.
+- The app looks for the forge every second instead of every 0.35 s, and reads at the same pace as the site once it is found.
+- A loss under half a kama reads « 0 k »; the site shows « -0 k ».
 
 ## 2. Calcul de brisage (`/brisage`)
 

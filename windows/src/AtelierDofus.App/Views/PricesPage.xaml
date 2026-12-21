@@ -53,7 +53,7 @@
                     <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DataContext.CloseDetailCommand, ElementName=Page}" Content="Fermer" />
                     <Image Width="40" Height="40" Margin="0,0,12,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
                     <StackPanel>
-                        <Button Command="{Binding DataContext.CopyNameCommand, ElementName=Page}" CommandParameter="{Binding Item}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
+                        <Button Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
                             <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Item.Name}" />
                         </Button>
                         <TextBlock Style="{StaticResource Secondary}" Text="{Binding Description}" />
@@ -77,7 +77,7 @@
                                         <ColumnDefinition Width="150" />
                                     </Grid.ColumnDefinitions>
                                     <Image Width="26" Height="26" HorizontalAlignment="Left" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                    <Button Grid.Column="1" HorizontalAlignment="Left" Command="{Binding DataContext.CopyNameCommand, ElementName=Page}" CommandParameter="{Binding Item}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
+                                    <Button Grid.Column="1" HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
                                         <TextBlock Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" />
                                     </Button>
                                     <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding QuantityText, StringFormat=×{0}}" />

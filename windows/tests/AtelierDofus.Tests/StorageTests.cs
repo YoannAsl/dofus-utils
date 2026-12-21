@@ -110,7 +110,7 @@ public sealed class StorageTests : IDisposable
         var webExport = WebExport();
         using var database = data.Open();
         var prices = new PriceStore(database);
-        var transfer = new BackupTransfer(database, prices);
+        var transfer = new BackupTransfer(database, prices, new TradeLog(database, prices));
 
         transfer.Import(WebBackupReader.Read(webExport));
 
@@ -130,7 +130,7 @@ public sealed class StorageTests : IDisposable
         var prices = new PriceStore(database);
         prices.Set(289, 1);
         prices.Set(44, 700);
-        var transfer = new BackupTransfer(database, prices);
+        var transfer = new BackupTransfer(database, prices, new TradeLog(database, prices));
 
         transfer.Import(WebBackupReader.Read(WebExport()));
         transfer.Import(WebBackupReader.Read(WebExport()));

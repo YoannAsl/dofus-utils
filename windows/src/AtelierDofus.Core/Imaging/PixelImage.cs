@@ -29,6 +29,8 @@ public sealed class PixelImage
 
     public ReadOnlySpan<uint> Row(int y) => MemoryMarshal.Cast<byte, uint>(Bgra.AsSpan(y * Stride, Stride));
 
+    public static int Luminance(int red, int green, int blue) => (red * 19595 + green * 38470 + blue * 7471 + 0x8000) >> 16;
+
     public static int BytesFor(int width, int height) => checked(width * height * BytesPerPixel);
 
     public PixelImage Crop(PixelRect region)
