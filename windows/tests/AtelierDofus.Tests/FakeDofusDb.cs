@@ -13,6 +13,9 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
     public string GameVersion { get; set; } = "3.8.4.9";
     public int Requests { get; private set; }
 
+    public Dictionary<int, ItemEffect[]> Effects { get; } = [];
+    public Dictionary<int, (int Id, int Quantity)[]> Recipes { get; } = [];
+
     public DofusDbClient Client() => new(new HttpClient(this));
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -22,6 +25,16 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
         if (request.RequestUri!.AbsolutePath == "/version") return Reply(GameVersion);
 
         var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
+        if (Regex.Match(request.RequestUri.AbsolutePath, @"^/items/(\d+)$") is { Success: true } one)
+        {
+            var id = int.Parse(one.Groups[1].Value);
+            return Reply(new { id, name = new { fr = items.First(item => item.Id == id).Name }, level = 60, effects = Effects.GetValueOrDefault(id) ?? [] });
+        }
+        if (request.RequestUri.AbsolutePath == "/recipes")
+        {
+            var wanted = (query.GetValues("resultId[$in][]") ?? []).Select(int.Parse).Where(Recipes.ContainsKey).ToList();
+            return Reply(new { data = wanted.Select(id => new { resultId = id, ingredientIds = Recipes[id].Select(line => line.Id), quantities = Recipes[id].Select(line => line.Quantity) }), total = wanted.Count });
+        }
         var after = int.Parse(query["id[$gt]"] ?? "0");
         var found = items.Where(item => item.Id > after && Regex.IsMatch(item.Slug, query["slug.fr[$regex]"] ?? "")).OrderBy(item => item.Id).ToList();
         var page = found.Take(int.Parse(query["$limit"] ?? "10")).Select(item => new { id = item.Id, name = new { fr = item.Name }, exchangeable = true });

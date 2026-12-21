@@ -36,6 +36,18 @@ public static partial class GameData
     private static readonly HashSet<int> FuelIds = [.. BreedingFuels.Select(fuel => fuel.Id)];
     private static readonly Dictionary<string, Rune> RuneByComparableName = Runes.DistinctBy(rune => ComparableRuneName(rune.Name)).ToDictionary(rune => ComparableRuneName(rune.Name));
 
+    private static readonly HashSet<int> RuneEffectIds = [.. Runes.Where(rune => rune.EffectId is not null).Select(rune => rune.EffectId!.Value)];
+    private static readonly Dictionary<int, Rune> BaseRuneByCharacteristic = Runes
+        .Where(rune => rune is { Characteristic: not null, Effect.Weight: > 0 })
+        .GroupBy(rune => rune.Characteristic!.Value)
+        .ToDictionary(runes => runes.Key, runes => runes.MinBy(rune => rune.Value)!);
+
+    public static IReadOnlyList<Rune> BaseRunes { get; } = [.. BaseRuneByCharacteristic.Values.OrderBy(rune => rune.Effect!.Label, French.Alphabetical)];
+
+    public static Rune? BaseRune(int characteristic) => BaseRuneByCharacteristic.GetValueOrDefault(characteristic);
+
+    public static bool GivesRunes(int effectId) => RuneEffectIds.Contains(effectId);
+
     public static bool IsRune(long id) => id <= int.MaxValue && RuneIds.Contains((int)id);
 
     public static bool IsSmithmagicRune(long id) => SmithmagicRuneById.ContainsKey(id);

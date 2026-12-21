@@ -52,17 +52,27 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 ## 2. Calcul de brisage (`/brisage`)
 
-- [ ] Item search among equipment; lines built from the item's effects, maluses without runes.
-- [ ] Jets: min, average, max presets; minus and plus buttons; typed value kept inside the item's range.
-- [ ] Coefficient (100 by default), remembered per item.
-- [ ] Item price, filled with the craft cost only when there is none.
-- [ ] Price of each rune editable in the table.
-- [ ] Runes and kamas per line, with and without focus; total without focus; three best options ranked.
-- [ ] Best result, profit, break-even coefficient, and what is missing to know them.
-- [ ] Exos: add, choose among characteristics not used yet, remove.
-- [ ] Focus to record: best by default, or chosen.
-- [ ] « Noter ce brisage » opens the form with item, cost, coefficient and rounded runes.
-- [ ] Read a capture of the item (picked, pasted, dropped, capture key): item, level, jets, exos; unread lines highlighted; choice of the item when it is not recognised.
+- [x] Item search among equipment; lines built from the item's effects, maluses without runes.
+- [x] Jets: min, average, max presets; minus and plus buttons; typed value kept inside the item's range.
+- [x] Coefficient (100 by default), remembered per item.
+- [x] Item price, filled with the craft cost only when there is none.
+- [x] Price of each rune editable in the table.
+- [x] Runes and kamas per line, with and without focus; total without focus; three best options ranked.
+- [x] Best result, profit, break-even coefficient, and what is missing to know them.
+- [x] Exos: add, choose among characteristics not used yet, remove.
+- [x] Focus to record: best by default, or chosen.
+- [x] « Noter ce brisage » opens the form with item, cost, coefficient and rounded runes.
+- [x] Read a capture of the item (picked, pasted, dropped): item, level, jets, exos; unread lines highlighted; choice of the item when it is not recognised.
+
+### How it was checked
+
+- `ShatterParityTests` compares forecasts, break-even coefficients, lines built from effects, jets, exos and the reading of a tooltip's text with the site, on random inputs.
+- `ShatterCalculatorTests` covers the page: focus, coefficient, craft cost, exos, captures, and the form it fills.
+- In the real app, on a temporary database: real items, a drawn tooltip read by Windows OCR, both themes.
+
+### Open points
+
+- The site also reads a ShareX capture of the item. In the app, Win+Shift+S then Ctrl+V does it. The app's own capture key still reads the auction house only: finding a tooltip in the whole game window needs real screenshots to be reliable.
 
 ## 3. Ressources (`/prix`) and Équipements (`/equipements`)
 
@@ -118,7 +128,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 - [x] HDV capture read, matched, reviewed, corrected and undone.
 - [x] Paste or pick a capture.
-- [ ] Drop a capture on the window.
+- [x] Drop a capture on the window. It goes to the calculator on « Calcul de brisage », and to the price reader elsewhere.
 - [x] Export, import and clear prices.
 - [x] Light, dark or system theme.
 - [x] Prices, log and coefficients shared with the site.

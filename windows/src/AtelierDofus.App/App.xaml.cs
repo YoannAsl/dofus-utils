@@ -95,19 +95,27 @@ public partial class App : Application
         var items = new ItemSuggestions(catalog, names.Catalogue);
         ShellViewModel? shell = null;
         Section? pricesSection = null;
+        Section? trackingSection = null;
         var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), notifications);
         void OpenPrices(GameItem item)
         {
             pricesPage.ShowDetail(item);
-            if (shell is not null && pricesSection is not null) shell.Current = pricesSection;
+            shell!.Current = pricesSection!;
         }
         var recorder = Own(new RecorderViewModel(sessions, new SmithmagicRecorder(sessions, log, catalog), book, items, notifications,
             handle => new ForgeWatchService(reader, update => Dispatcher.InvokeAsync(() => handle(update)).Task.Unwrap())));
         var trackingPage = new TrackingViewModel(log, prices, book, new TradeFormViewModel(log, book, costs, items, OpenPrices), new ShatterFormViewModel(log, book, costs, items), recorder);
 
+        var shatterPage = new ShatterCalculatorViewModel(log, prices, book, costs, catalog, items, reader, note =>
+        {
+            trackingPage.NoteShatter(note.Item, 1, note.UnitCost, note.Coefficient, note.Runes);
+            shell!.Current = trackingSection!;
+        });
+
         pricesSection = new("Prix", "\uE8EC", pricesPage);
+        trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
         shell = new ShellViewModel(
-            [pricesSection, new("Suivi des objets", "\uE9D9", trackingPage), new("Réglages", "\uE713", settingsPage)],
+            [pricesSection, new("Calcul de brisage", "\uE8EF", shatterPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
             new ReviewsViewModel(capture, matcher, notifications),
             notifications,
             settings,

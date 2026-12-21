@@ -21,11 +21,7 @@ public partial class PricesPage : UserControl
         ManageButton.ContextMenu.IsOpen = true;
     }
 
-    private void OnReadImage(object sender, RoutedEventArgs e)
-    {
-        var dialog = new OpenFileDialog { Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.webp" };
-        if (dialog.ShowDialog(Window.GetWindow(this)) == true) _ = ((MainWindow)Window.GetWindow(this)!).ReadImageFileAsync(dialog.FileName);
-    }
+    private void OnReadImage(object sender, RoutedEventArgs e) => this.ReadPickedImage();
 
     private void OnImport(object sender, RoutedEventArgs e)
     {

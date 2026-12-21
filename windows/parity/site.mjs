@@ -5,11 +5,22 @@ import { pathToFileURL } from "node:url";
 const front = path.resolve(import.meta.dirname, "../../front");
 const { createServer } = await import(pathToFileURL(createRequire(path.join(front, "package.json")).resolve("vite")).href);
 
+const INTERNALS = { "shatter-calculator.tsx": ["buildLines", "clampJet", "applyCapture", "parseCoefficient"] };
+const exposeInternals = {
+  name: "expose-internals",
+  enforce: "pre",
+  transform: (code, id) => {
+    const names = INTERNALS[path.basename(id)];
+    return names ? `${code}\nexport { ${names.join(", ")} };\n` : null;
+  },
+};
+
 const server = await createServer({
   root: front,
   configFile: false,
   logLevel: "error",
   appType: "custom",
+  plugins: [exposeInternals],
   server: { middlewareMode: true, ws: false, watch: null },
   optimizeDeps: { noDiscovery: true },
   resolve: { alias: { "@": path.join(front, "src") } },

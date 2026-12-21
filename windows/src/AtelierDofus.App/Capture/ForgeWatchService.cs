@@ -16,7 +16,14 @@ public enum ForgeStatus
 
 public sealed record ForgeUpdate(ForgeStatus Status, ForgeReading? Reading = null);
 
-public sealed class ForgeWatchService(IScreenTextReader reader, Func<ForgeUpdate, Task> onUpdate) : IDisposable
+public interface IForgeWatch : IDisposable
+{
+    void Start();
+
+    void Stop();
+}
+
+public sealed class ForgeWatchService(IScreenTextReader reader, Func<ForgeUpdate, Task> onUpdate) : IForgeWatch
 {
     private static readonly TimeSpan LookInterval = TimeSpan.FromMilliseconds(350);
     private static readonly TimeSpan SearchInterval = TimeSpan.FromSeconds(1);

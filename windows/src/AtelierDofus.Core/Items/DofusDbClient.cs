@@ -70,6 +70,9 @@ public sealed class DofusDbClient(HttpClient http)
         return [.. page.Data.Select(item => item.ToItemWithEffects())];
     }
 
+    public async Task<ItemWithEffects> GetWithEffectsAsync(int id, CancellationToken cancellation = default) =>
+        (await GetAsync<ItemDto>($"items/{id}", Select([.. ItemFields, "effects"]), cancellation)).ToItemWithEffects();
+
     public async Task<IReadOnlyList<GameItem>> FindBySlugAsync(string regex, CancellationToken cancellation = default) =>
         (await GetItemsAsync([("$limit", $"{PageSize}"), ("slug.fr[$regex]", regex)], cancellation)).Items;
 

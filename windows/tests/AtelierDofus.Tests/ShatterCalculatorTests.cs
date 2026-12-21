@@ -1,0 +1,145 @@
+using AtelierDofus.App.ViewModels;
+using AtelierDofus.Core.Capture;
+using AtelierDofus.Core.Imaging;
+using AtelierDofus.Core.Items;
+using AtelierDofus.Core.Ocr;
+using AtelierDofus.Core.Storage;
+using AtelierDofus.Core.Trading;
+
+namespace AtelierDofus.Tests;
+
+public sealed class ShatterCalculatorTests : IDisposable
+{
+    private const int VitalityRune = 1523;
+    private const int StrengthRune = 1519;
+
+    private static readonly GameItem Ring = new(7, "Anneau Brûlé", 60, HasRecipe: true);
+
+    private readonly TemporaryData data = new();
+    private readonly AtelierDatabase database;
+    private readonly PriceStore prices;
+    private readonly TradeLog log;
+    private readonly FakeDofusDb dofusDb = new((7, "anneau brule", "Anneau Brûlé"), (8, "anneau brise", "Anneau Brisé"));
+    private readonly WrittenText screen = new();
+    private readonly ShatterCalculatorViewModel page;
+    private ShatterNote? noted;
+
+    public ShatterCalculatorTests()
+    {
+        dofusDb.Effects[7] = [new(125, 30, 50, 11), new(118, 5, 0, 10)];
+        dofusDb.Recipes[7] = [(300, 2)];
+        database = data.Open();
+        prices = new(database);
+        log = new(database, prices);
+        prices.Set(VitalityRune, 10);
+        prices.Set(StrengthRune, 100);
+        var book = new PriceBook(prices, new KnownItemStore(database));
+        var client = dofusDb.Client();
+        page = new(log, prices, book, new CraftCosts(client, book), client, new(client, new ItemCatalogue(client, data.Directory.CatalogueFile)), screen, note => noted = note);
+    }
+
+    public void Dispose()
+    {
+        database.Dispose();
+        data.Dispose();
+    }
+
+    [Fact]
+    public void Shows_the_result_of_the_chosen_item_and_notes_its_runes()
+    {
+        page.Picker.PickCommand.Execute(Ring);
+
+        Assert.Equal(["40", "5"], page.Lines.Select(line => line.JetText));
+        Assert.Equal((1, "Focus Force"), (page.Lines[1].Rank, page.BestNote));
+        page.NoteCommand.Execute(null);
+        var focused = Assert.Single(noted!.Runes);
+        Assert.Equal((StrengthRune, 100.0), (focused.Rune.Id, noted.Coefficient));
+
+        page.Focus = page.FocusChoices[0];
+        page.NoteCommand.Execute(null);
+        Assert.Equal([VitalityRune, StrengthRune], noted!.Runes.Select(rune => rune.Rune.Id));
+    }
+
+    [Fact]
+    public void Remembers_the_coefficient_of_each_item()
+    {
+        page.Picker.PickCommand.Execute(Ring);
+        page.CoefficientText = "87,5";
+        page.RememberCoefficientCommand.Execute(null);
+        page.Picker.PickCommand.Execute(new GameItem(8, "Anneau Brisé"));
+        Assert.Equal("100", page.CoefficientText);
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal(("87,5", 87.5), (page.CoefficientText, log.CoefficientOf(7)));
+    }
+
+    [Fact]
+    public void Fills_the_price_from_the_recipe_only_when_there_is_none()
+    {
+        prices.Set(300, 40);
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal(80, prices.Get(7));
+
+        prices.Set(7, 500);
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal((500L, page.Forecast!.Best!.Value.Value - 500), (page.Price, page.Profit));
+    }
+
+    [Fact]
+    public void A_typed_jet_counts_at_once_and_returns_to_its_range_on_leaving_the_field()
+    {
+        page.Picker.PickCommand.Execute(Ring);
+        var before = page.Lines[0].RunesText;
+        page.Lines[0].JetText = "400";
+        Assert.NotEqual(before, page.Lines[0].RunesText);
+        page.Lines[0].FinishJetCommand.Execute(null);
+        Assert.Equal("50", page.Lines[0].JetText);
+        page.UseJetsCommand.Execute(ShatterJet.Min);
+        Assert.Equal(["30", "5"], page.Lines.Select(line => line.JetText));
+    }
+
+    [Fact]
+    public void An_exo_offers_only_the_characteristics_left()
+    {
+        page.Picker.PickCommand.Execute(Ring);
+        page.AddExoCommand.Execute(null);
+        var exo = page.Lines[2];
+        Assert.DoesNotContain(exo.ExoChoices, rune => rune.Id is VitalityRune or StrengthRune);
+        exo.Rune = exo.ExoChoices.First(rune => rune.Effect!.Label == "PA");
+        Assert.Equal("Prix requis · 1 prix manquant", page.TotalText);
+        page.RemoveExoCommand.Execute(exo);
+        Assert.Equal(2, page.Lines.Count);
+    }
+
+    [Fact]
+    public async Task A_capture_fills_the_jets_and_names_the_ones_it_missed()
+    {
+        screen.Lines = ["Anneau Brûlé", "Niveau 60", "12 Force", "1 PA"];
+        await page.ReadImageAsync(new PixelImage(10, 10));
+
+        Assert.Equal(["40", "12", "1"], page.Lines.Select(line => line.JetText));
+        Assert.Equal([true, false, false], page.Lines.Select(line => line.IsUnread));
+        Assert.Equal("Jets lus sur la capture. 1 exo ajouté. Non lu : Vitalité. Vérifie ce jet.", page.Status);
+    }
+
+    [Fact]
+    public async Task An_unknown_capture_keeps_its_jets_for_the_item_picked_next()
+    {
+        screen.Lines = ["Bague Perdue", "12 Force"];
+        await page.ReadImageAsync(new PixelImage(10, 10));
+        Assert.StartsWith("« Bague Perdue » non reconnu.", page.Status);
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("12", page.Lines[1].JetText);
+    }
+
+    private sealed class WrittenText : IScreenTextReader
+    {
+        public string[] Lines { get; set; } = [];
+
+        public Task<OcrDocument> ReadAsync(PixelImage frame, PixelRect region, int upscale, CancellationToken cancellation = default) =>
+            Task.FromResult(new OcrDocument([.. Lines.Select(line => new OcrLine(line, [new(line, default)]))]));
+
+        public void ReleaseBuffers()
+        {
+        }
+    }
+}

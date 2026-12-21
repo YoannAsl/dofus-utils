@@ -14,7 +14,7 @@ public static class Table
 
     public static readonly DependencyProperty HoldsNumbersProperty = DependencyProperty.RegisterAttached("HoldsNumbers", typeof(bool), typeof(Table));
 
-    public static readonly DependencyProperty HighlightProperty = DependencyProperty.RegisterAttached("Highlight", typeof(string), typeof(Table));
+    public static readonly DependencyProperty HighlightProperty = DependencyProperty.RegisterAttached("Highlight", typeof(string), typeof(Table), new(null, (target, _) => ExtendOnceLoaded((DataGrid)target)));
 
     public static bool GetHoldsNumbers(DataGridColumn column) => (bool)column.GetValue(HoldsNumbersProperty);
 
@@ -34,12 +34,18 @@ public static class Table
         grid.Sorting -= OnSorting;
         if (change.NewValue is not ISortableRows rows) return;
         grid.Sorting += OnSorting;
-        if (grid.IsLoaded) ExtendThemeStyles(grid);
-        else grid.Loaded += OnLoaded;
+        ExtendOnceLoaded(grid);
         grid.SetBinding(ItemsControl.ItemsSourceProperty, new Binding("Shown") { Source = rows, NotifyOnTargetUpdated = true });
         Binding.RemoveTargetUpdatedHandler(grid, OnItemsReplaced);
         Binding.AddTargetUpdatedHandler(grid, OnItemsReplaced);
         ShowDirection(grid, rows);
+    }
+
+    private static void ExtendOnceLoaded(DataGrid grid)
+    {
+        if (grid.IsLoaded) return;
+        grid.Loaded -= OnLoaded;
+        grid.Loaded += OnLoaded;
     }
 
     private static void OnLoaded(object sender, RoutedEventArgs e)

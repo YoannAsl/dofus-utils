@@ -134,11 +134,11 @@ public sealed partial class RecorderViewModel : ObservableObject, IDisposable
     private readonly SmithmagicRecorder recorder;
     private readonly ItemSuggestions items;
     private readonly Notifications notifications;
-    private readonly ForgeWatchService watch;
+    private readonly IForgeWatch watch;
     private readonly DispatcherTimer ending;
     private ForgeStatus status;
 
-    public RecorderViewModel(SmithmagicSessionStore sessions, SmithmagicRecorder recorder, PriceBook book, ItemSuggestions items, Notifications notifications, Func<Func<ForgeUpdate, Task>, ForgeWatchService> watchWith)
+    public RecorderViewModel(SmithmagicSessionStore sessions, SmithmagicRecorder recorder, PriceBook book, ItemSuggestions items, Notifications notifications, Func<Func<ForgeUpdate, Task>, IForgeWatch> watchWith)
     {
         this.sessions = sessions;
         this.recorder = recorder;

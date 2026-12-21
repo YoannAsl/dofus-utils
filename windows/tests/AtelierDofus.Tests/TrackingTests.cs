@@ -35,7 +35,7 @@ public sealed class TrackingTests : IDisposable
         book = new(prices, new KnownItemStore(database));
         var items = new ItemSuggestions(dofusDb, new ItemCatalogue(dofusDb, data.Directory.CatalogueFile));
         var costs = new CraftCosts(dofusDb, book);
-        recorder = new(sessions, new SmithmagicRecorder(sessions, log, dofusDb, clock), book, items, notifications, handle => new ForgeWatchService(new NoScreen(), handle));
+        recorder = new(sessions, new SmithmagicRecorder(sessions, log, dofusDb, clock), book, items, notifications, _ => new NoForgeWatch());
         page = new(log, prices, book, new(log, book, costs, items, _ => { }, clock), new(log, book, costs, items, clock), recorder);
     }
 
@@ -205,11 +205,17 @@ public sealed class TrackingTests : IDisposable
     private static ForgeUpdate Seen(int stock) =>
         new(ForgeStatus.Watching, new("ANNEAU BRULÉ", null, [new(71, 100, 43, false, "Vitalité", "43 Vitalité") { Stock = [stock, 0, 0] }]));
 
-    private sealed class NoScreen : AtelierDofus.Core.Capture.IScreenTextReader
+    private sealed class NoForgeWatch : IForgeWatch
     {
-        public Task<AtelierDofus.Core.Ocr.OcrDocument> ReadAsync(AtelierDofus.Core.Imaging.PixelImage frame, AtelierDofus.Core.Imaging.PixelRect region, int upscale, CancellationToken cancellation = default) => Task.FromResult(AtelierDofus.Core.Ocr.OcrDocument.Empty);
+        public void Start()
+        {
+        }
 
-        public void ReleaseBuffers()
+        public void Stop()
+        {
+        }
+
+        public void Dispose()
         {
         }
     }
