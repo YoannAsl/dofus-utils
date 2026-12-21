@@ -30,7 +30,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasReview), nameof(Title), nameof(ReadName), nameof(Lots), nameof(Remaining), nameof(Seen))]
+    [NotifyPropertyChangedFor(nameof(HasReview), nameof(Title), nameof(ReadName), nameof(Lots), nameof(Remaining), nameof(Seen), nameof(Explanation))]
     public partial CaptureReview? Review { get; private set; }
 
     [ObservableProperty]
@@ -55,6 +55,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
 
     public bool HasReview => Review is not null;
     public string? Title => Review?.Problem.Title();
+    public string? Explanation => Review?.Explanation();
     public string? ReadName => Review is { } review ? review.Reading.ItemName ?? "Nom illisible sur la capture." : null;
     public string Lots => string.Join("   ", (Review?.Reading.Lots ?? []).Select(lot => $"×{French.Number(lot.Quantity)} {French.Number(lot.TotalPrice)} k"));
     public string Remaining => capture.Reviews.Count > 1 ? $"À vérifier ({capture.Reviews.Count})" : "À vérifier";

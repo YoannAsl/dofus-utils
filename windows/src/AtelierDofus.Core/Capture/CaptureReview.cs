@@ -8,6 +8,7 @@ public enum CaptureProblem
     CatalogUnavailable,
     PriceUnread,
     LotsToCheck,
+    PriceSuspicious,
 }
 
 public sealed record CaptureReview(AuctionReading Reading, CaptureProblem Problem, DateTimeOffset SeenAt, int Times, string? ImageName);

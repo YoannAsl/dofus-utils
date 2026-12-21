@@ -29,6 +29,7 @@ public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, M
 
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly HashSet<(long ItemId, long Price)> undone = [];
+    private readonly List<AuctionReading> settled = [];
     private (long ItemId, long Price)? lastAutomaticSave;
     private AuctionReading? lastAutomaticReview;
 
@@ -46,6 +47,7 @@ public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, M
             : item is null ? CaptureProblem.ItemUnknown
             : price is null ? CaptureProblem.PriceUnread
             : !reading.IsClear ? CaptureProblem.LotsToCheck
+            : IsSuspicious(reading, item, price.Value) ? CaptureProblem.PriceSuspicious
             : null;
 
         return problem is { } unclear ? AddReview(reading, unclear, preview, seenAt, trigger) : Save(reading, item!, price!.Value, seenAt, trigger);
@@ -75,7 +77,16 @@ public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, M
 
     public void Dismiss(CaptureReview review)
     {
+        settled.Add(review.Reading);
         if (reviews.Remove(review)) ReviewsChanged?.Invoke();
+    }
+
+    private static bool ShowsTheSameOffers(AuctionReading one, AuctionReading other) => one.ItemName == other.ItemName && one.Lots.SequenceEqual(other.Lots);
+
+    private bool IsSuspicious(AuctionReading reading, GameItem item, long price)
+    {
+        var isCloseToTheSavedPrice = prices.Get(item.Id) is { } saved && PriceDoubt.AreClose(price, saved);
+        return !isCloseToTheSavedPrice && PriceDoubt.About(reading) is not null;
     }
 
     private async Task<(GameItem? Item, bool CatalogAnswered)> FindItemAsync(AuctionReading reading, CancellationToken cancellation)
@@ -118,7 +129,7 @@ public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, M
     {
         if (trigger == CaptureTrigger.Automatic)
         {
-            if (lastAutomaticReview?.SameTextAs(reading) == true) return new CaptureOutcome.AlreadyHandled();
+            if (lastAutomaticReview?.SameTextAs(reading) == true || settled.Any(known => ShowsTheSameOffers(known, reading))) return new CaptureOutcome.AlreadyHandled();
             lastAutomaticReview = reading;
         }
         var review = reviews.Add(reading, problem, preview, seenAt);

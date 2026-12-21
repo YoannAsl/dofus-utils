@@ -5,6 +5,7 @@ using AtelierDofus.App.Views;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Ocr;
+using AtelierDofus.Core.Prices;
 using AtelierDofus.Core.Text;
 
 namespace AtelierDofus.App.Capture;
@@ -125,8 +126,20 @@ public static class CaptureWording
         CaptureProblem.ItemUnknown => "Objet non reconnu",
         CaptureProblem.CatalogUnavailable => "Catalogue DofusDB indisponible",
         CaptureProblem.PriceUnread => "Prix non lu",
+        CaptureProblem.PriceSuspicious => "Prix à confirmer",
         _ => "Lots à vérifier",
     };
+
+    public static string? Explanation(this CaptureReview review) => review.Problem switch
+    {
+        CaptureProblem.PriceSuspicious when PriceDoubt.About(review.Reading) is { } doubt =>
+            $"Le lot ×{French.Number(doubt.Lot.Quantity)} revient à {UnitPrice(doubt.Lot.UnitPrice)} k/u, contre {UnitPrice(doubt.Reference)} k/u {(doubt.IsAgainstDisplayedAverage ? "de prix moyen" : "pour le lot suivant")}. Il manque peut-être des chiffres.",
+        CaptureProblem.LotsToCheck when review.Reading.Warnings.Contains(AuctionWarning.PriceDigitsMissing) => "Il manque des chiffres dans au moins un prix.",
+        CaptureProblem.LotsToCheck when review.Reading.Warnings.Contains(AuctionWarning.PriceMissing) => "Le prix d’au moins un lot n’a pas été lu.",
+        _ => null,
+    };
+
+    private static string UnitPrice(double price) => French.Price(Math.Max(1, (long)Math.Round(price)));
 
     public static string Summary(this SavedPrice saved) => $"{saved.Item.Name} : {French.Price(saved.Price)} k/u enregistré";
 }

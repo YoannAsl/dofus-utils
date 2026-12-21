@@ -136,6 +136,57 @@ public sealed class ReviewTests : IDisposable
         Assert.IsType<CaptureOutcome.Saved>(await capture.HandleAsync(Reading("Ble", 120), Preview(), CaptureTrigger.Automatic));
     }
 
+    [Theory]
+    [InlineData(new long[] { 27948, 809723, 3288, 65956132 }, null, true)]
+    [InlineData(new long[] { 84688, 60939, 9920, 41818744 }, null, true)]
+    [InlineData(new long[] { 43, 979, 2397, 6190 }, null, false)]
+    [InlineData(new long[] { 995, 10990, 39998 }, 315L, false)]
+    [InlineData(new long[] { 999998, 24994, 239736 }, 2379L, false)]
+    [InlineData(new long[] { 588, 3998, 67998, 1500006 }, 829L, false)]
+    [InlineData(new long[] { 288 }, 7000L, true)]
+    [InlineData(new long[] { 7442 }, 7000L, false)]
+    [InlineData(new long[] { 288 }, null, false)]
+    public async Task A_lot_far_below_the_others_or_the_average_waits_for_a_confirmation(long[] totals, long? average, bool isSuspicious)
+    {
+        var outcome = await capture.HandleAsync(Offers(average, totals), Preview(), CaptureTrigger.Automatic);
+
+        Assert.Equal(isSuspicious, outcome is CaptureOutcome.ToReview { Review.Problem: CaptureProblem.PriceSuspicious });
+        Assert.Equal(isSuspicious, prices.Get(289) is null);
+    }
+
+    [Fact]
+    public async Task A_confirmed_price_is_not_questioned_again_even_after_a_restart()
+    {
+        var popup = Offers(7000, 288);
+        await capture.HandleAsync(popup, Preview(), CaptureTrigger.Automatic);
+        Assert.NotNull(capture.Resolve(capture.Reviews[0], Wheat, 288));
+        capture.ForgetOpenPopup();
+
+        Assert.IsNotType<CaptureOutcome.ToReview>(await capture.HandleAsync(popup, Preview(), CaptureTrigger.Automatic));
+        Restart();
+        Assert.IsNotType<CaptureOutcome.ToReview>(await capture.HandleAsync(popup, Preview(), CaptureTrigger.Automatic));
+        Assert.Equal(288, prices.Get(289));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_corrected_or_ignored_popup_does_not_come_back(bool corrected)
+    {
+        var popup = Offers(7000, 288);
+        await capture.HandleAsync(popup, Preview(), CaptureTrigger.Automatic);
+        if (corrected) capture.Resolve(capture.Reviews[0], Wheat, 7288);
+        else capture.Dismiss(capture.Reviews[0]);
+        capture.ForgetOpenPopup();
+
+        Assert.IsType<CaptureOutcome.AlreadyHandled>(await capture.HandleAsync(popup, Preview(), CaptureTrigger.Automatic));
+        Assert.Empty(capture.Reviews);
+        Assert.Equal(corrected ? 7288 : null, prices.Get(289));
+    }
+
+    private static AuctionReading Offers(long? average, params long[] totals) =>
+        new("Blé", average, [.. totals.Select((total, index) => new LotOffer((int)Math.Pow(10, index), total))], [], new(default, default, 1));
+
     private static AuctionReading Reading(string name, long price) =>
         new(name, null, [new(1, price)], [], new(default, default, 1)) { Level = name == "Xyzzy" ? 160 : null, RawText = $"{name}\nNiv. 160" };
 
