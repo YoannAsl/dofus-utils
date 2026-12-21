@@ -1,6 +1,8 @@
 bin/
 obj/
-publish/
+publish*/
 TestResults/
 *.user
 .vs/
+catalogue-objets.json
+item-names.tsv

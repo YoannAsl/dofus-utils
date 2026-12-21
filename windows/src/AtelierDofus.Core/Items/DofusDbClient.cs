@@ -14,6 +14,9 @@ public sealed class DofusDbClient(HttpClient http)
     private const int SuggestionCount = 8;
     private const int LongestSearch = 120;
 
+    private static readonly TimeSpan PauseBetweenPages = TimeSpan.FromMilliseconds(100);
+
+    private static readonly string[] IndexFields = ["id", "name.fr", "level", "iconId", "hasRecipe", "exchangeable"];
     private static readonly string[] ItemFields = ["id", "name.fr", "level", "typeId", "hasRecipe", "img", "iconId"];
 
     private readonly ConcurrentDictionary<string, object> pagesForThisSession = new();
@@ -80,6 +83,27 @@ public sealed class DofusDbClient(HttpClient http)
         return resultIds.Distinct().Where(recipesForThisSession.ContainsKey).ToDictionary(id => id, id => recipesForThisSession[id]);
     }
 
+    public async Task<CatalogueStamp> GetStampAsync(CancellationToken cancellation = default)
+    {
+        var version = await FetchAsync<string>($"{BaseUrl}/version", cancellation).ConfigureAwait(false);
+        var count = await FetchAsync<Page<ItemDto>>(Url("items", [("$limit", "0")]), cancellation).ConfigureAwait(false);
+        return new(version, count.Total);
+    }
+
+    public async Task<IReadOnlyList<IndexedItem>> DownloadAllItemsAsync(CancellationToken cancellation = default)
+    {
+        var items = new List<IndexedItem>();
+        while (true)
+        {
+            var after = items.Count == 0 ? 0 : items[^1].Id;
+            var url = Url("items", [.. Select(IndexFields), ("$limit", $"{PageSize}"), ("$sort[id]", "1"), ("id[$gt]", $"{after}")]);
+            var page = await FetchAsync<Page<ItemDto>>(url, cancellation).ConfigureAwait(false);
+            items.AddRange(page.Data.Select(item => item.ToIndexedItem()));
+            if (page.Data.Count == 0 || page.Data.Count >= page.Total) return items;
+            await Task.Delay(PauseBetweenPages, cancellation).ConfigureAwait(false);
+        }
+    }
+
     private static string Shorten(string search) => search.Length <= LongestSearch ? search : search[..LongestSearch];
 
     private async Task<ItemPage> GetItemsAsync(IEnumerable<(string, string)> filters, CancellationToken cancellation)
@@ -92,14 +116,21 @@ public sealed class DofusDbClient(HttpClient http)
 
     private async Task<T> GetAsync<T>(string path, IEnumerable<(string Name, string Value)> parameters, CancellationToken cancellation) where T : class
     {
-        var query = string.Join('&', parameters.Select(parameter => $"{Uri.EscapeDataString(parameter.Name)}={Uri.EscapeDataString(parameter.Value)}"));
-        var url = $"{BaseUrl}/{path}?{query}";
+        var url = Url(path, parameters);
         if (pagesForThisSession.TryGetValue(url, out var known)) return (T)known;
+        var page = await FetchAsync<T>(url, cancellation);
+        pagesForThisSession[url] = page;
+        return page;
+    }
+
+    private static string Url(string path, IEnumerable<(string Name, string Value)> parameters) =>
+        $"{BaseUrl}/{path}?{string.Join('&', parameters.Select(parameter => $"{Uri.EscapeDataString(parameter.Name)}={Uri.EscapeDataString(parameter.Value)}"))}";
+
+    private async Task<T> FetchAsync<T>(string url, CancellationToken cancellation) where T : class
+    {
         try
         {
-            var page = await http.GetFromJsonAsync<T>(url, JsonSerializerOptions.Web, cancellation) ?? throw new HttpRequestException("Réponse DofusDB vide.");
-            pagesForThisSession[url] = page;
-            return page;
+            return await http.GetFromJsonAsync<T>(url, JsonSerializerOptions.Web, cancellation).ConfigureAwait(false) ?? throw new HttpRequestException("Réponse DofusDB vide.");
         }
         catch (JsonException error)
         {
@@ -122,9 +153,11 @@ public sealed class DofusDbClient(HttpClient http)
 
     private sealed record ItemTypeNameDto(NameDto? Name);
 
-    private sealed record ItemDto(int Id, NameDto? Name, int? Level, int? TypeId, ItemTypeNameDto? Type, bool HasRecipe, string? Img, int? IconId)
+    private sealed record ItemDto(int Id, NameDto? Name, int? Level, int? TypeId, ItemTypeNameDto? Type, bool HasRecipe, string? Img, int? IconId, bool Exchangeable = false)
     {
         public GameItem ToItem() => new(Id, Name?.French ?? GameItem.FallbackName(Id), Level, TypeId, Type?.Name?.French, HasRecipe, Icon());
+
+        public IndexedItem ToIndexedItem() => new(Id, Name?.French ?? GameItem.FallbackName(Id), Level, IconId, HasRecipe, Exchangeable);
 
         private string? Icon()
         {

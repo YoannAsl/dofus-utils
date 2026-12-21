@@ -6,5 +6,7 @@ public sealed record DataDirectory(string Path)
         new(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AtelierDofus"));
 
     public string DatabaseFile => System.IO.Path.Combine(Path, "atelier.db");
+    public string CatalogueFile => System.IO.Path.Combine(Path, "catalogue-objets.json");
+    public string ReviewsFolder => System.IO.Path.Combine(Path, "a-verifier");
     public string BackupsFolder => System.IO.Path.Combine(Path, "sauvegardes");
 }
