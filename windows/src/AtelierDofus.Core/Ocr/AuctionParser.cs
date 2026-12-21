@@ -24,7 +24,7 @@ public static partial class AuctionParser
         var quantities = ResolveQuantities(ExtractQuantityRows(auctionLines, lotHeader), priceRows, warnings);
         var lots = quantities.Zip(priceRows, (quantity, price) => new LotOffer(quantity, price.Value)).ToList();
         var table = new AuctionTable(lotHeader, priceHeader, ExtractActionRows(auctionLines, priceHeader).Count);
-        return new(ExtractItemName(auctionLines), ExtractDisplayedAverage(auctionLines), lots, warnings, table);
+        return new(ExtractItemName(auctionLines), ExtractDisplayedAverage(auctionLines), lots, warnings, table) { Level = ExtractLevel(auctionLines) };
     }
 
     private static (OcrBox Lot, OcrBox Price)? FindTableHeaders(IReadOnlyList<OcrLine> lines)
@@ -79,6 +79,12 @@ public static partial class AuctionParser
         }
 
         return readingOrder.Find(line => !NotItemNames.Any(prefix => GameText.NormalizeOcr(line.Text).StartsWith(prefix, StringComparison.Ordinal)))?.Text.Trim();
+    }
+
+    private static int? ExtractLevel(IReadOnlyList<OcrLine> lines)
+    {
+        var levels = lines.Select(line => LevelLabel().Match(line.Text)).Where(match => match.Success).ToList();
+        return levels.Count > 0 && int.TryParse(levels[0].Groups[1].Value, out var level) ? level : null;
     }
 
     private static long? ExtractDisplayedAverage(IReadOnlyList<OcrLine> lines)
@@ -199,4 +205,7 @@ public static partial class AuctionParser
 
     [GeneratedRegex(@"prix\s+moyen\s*:?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AveragePriceLabel();
+
+    [GeneratedRegex(@"^\s*niv\w*\W+(\d{1,3})(?!\d)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LevelLabel();
 }

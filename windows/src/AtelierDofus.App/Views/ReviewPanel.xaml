@@ -10,7 +10,8 @@
                     <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
                 </StackPanel>
             </DockPanel>
-            <TextBlock DockPanel.Dock="Top" Margin="0,4,0,8" Style="{StaticResource Secondary}" Text="{Binding ReadName}" />
+            <TextBlock DockPanel.Dock="Top" Margin="0,4,0,0" Style="{StaticResource Secondary}" Text="{Binding ReadName}" TextWrapping="Wrap" />
+            <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Seen}" />
             <Image DockPanel.Dock="Top" MaxHeight="260" HorizontalAlignment="Left" AutomationProperties.Name="Capture HDV" Source="{Binding Preview}" StretchDirection="DownOnly" />
 
             <StackPanel DockPanel.Dock="Bottom">

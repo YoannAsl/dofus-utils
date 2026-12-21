@@ -12,17 +12,7 @@ public enum CaptureTrigger
     Requested,
 }
 
-public enum CaptureProblem
-{
-    ItemUnknown,
-    CatalogUnavailable,
-    PriceUnread,
-    LotsToCheck,
-}
-
-public sealed record SavedPrice(GameItem Item, long Price, long? Previous);
-
-public sealed record CaptureReview(AuctionReading Reading, PixelImage Preview, IReadOnlyList<GameItem> Candidates, CaptureProblem Problem);
+public sealed record SavedPrice(GameItem Item, long Price, long? Previous, DateTimeOffset? PreviousDate);
 
 public abstract record CaptureOutcome
 {
@@ -33,24 +23,23 @@ public abstract record CaptureOutcome
     public sealed record AlreadyHandled : CaptureOutcome;
 }
 
-public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, MarketItemMatcher matcher)
+public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, MarketItemMatcher matcher, ReviewStore reviews, TimeProvider? clock = null)
 {
-    private const int ReviewsKept = 20;
     private static readonly TimeSpan LongestCatalogWait = TimeSpan.FromSeconds(6);
 
-    private readonly List<CaptureReview> reviews = [];
+    private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly HashSet<(long ItemId, long Price)> undone = [];
     private (long ItemId, long Price)? lastAutomaticSave;
     private AuctionReading? lastAutomaticReview;
 
     public event Action? ReviewsChanged;
 
-    public IReadOnlyList<CaptureReview> Reviews => reviews;
+    public IReadOnlyList<CaptureReview> Reviews => reviews.All;
 
     public async Task<CaptureOutcome> HandleAsync(AuctionReading reading, PixelImage preview, CaptureTrigger trigger, CancellationToken cancellation = default)
     {
-        var (candidates, catalogAnswered) = await FindItemsAsync(reading.ItemName, cancellation);
-        var item = candidates is [var only] ? only : null;
+        var seenAt = clock.GetUtcNow();
+        var (item, catalogAnswered) = await FindItemAsync(reading, cancellation);
         var price = item is null ? null : PriceRules.FromReading(reading, item.Id);
         CaptureProblem? problem =
             !catalogAnswered ? CaptureProblem.CatalogUnavailable
@@ -59,7 +48,7 @@ public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, M
             : !reading.IsClear ? CaptureProblem.LotsToCheck
             : null;
 
-        return problem is { } unclear ? AddReview(new(reading, preview, candidates, unclear), trigger) : Save(reading, item!, price!.Value, trigger);
+        return problem is { } unclear ? AddReview(reading, unclear, preview, seenAt, trigger) : Save(reading, item!, price!.Value, seenAt, trigger);
     }
 
     public void ForgetOpenPopup()
@@ -71,13 +60,17 @@ public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, M
     public void Undo(SavedPrice saved)
     {
         undone.Add((saved.Item.Id, saved.Price));
-        if (prices.Get(saved.Item.Id) == saved.Price) prices.Set(saved.Item.Id, saved.Previous);
+        if (prices.Get(saved.Item.Id) != saved.Price) return;
+        prices.Restore(saved.Item.Id, saved is { Previous: { } previous, PreviousDate: { } date } ? (previous, date) : null);
     }
 
-    public SavedPrice Resolve(CaptureReview review, GameItem item, long price)
+    public PixelImage? LoadImage(CaptureReview review) => reviews.LoadImage(review);
+
+    public SavedPrice? Resolve(CaptureReview review, GameItem item, long price)
     {
+        var saved = Store(item, price, review.SeenAt);
         Dismiss(review);
-        return Store(item, price);
+        return saved;
     }
 
     public void Dismiss(CaptureReview review)
@@ -85,53 +78,50 @@ public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, M
         if (reviews.Remove(review)) ReviewsChanged?.Invoke();
     }
 
-    private async Task<(IReadOnlyList<GameItem> Items, bool CatalogAnswered)> FindItemsAsync(string? name, CancellationToken cancellation)
+    private async Task<(GameItem? Item, bool CatalogAnswered)> FindItemAsync(AuctionReading reading, CancellationToken cancellation)
     {
         using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         patience.CancelAfter(LongestCatalogWait);
         try
         {
-            return (await matcher.FindAsync(name, patience.Token), true);
+            return (await matcher.RecognizeAsync(reading.ItemName, reading.Level, patience.Token), true);
         }
         catch (HttpRequestException)
         {
-            return ([], false);
+            return (null, false);
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {
-            return ([], false);
+            return (null, false);
         }
     }
 
-    private CaptureOutcome Save(AuctionReading reading, GameItem item, long price, CaptureTrigger trigger)
+    private CaptureOutcome Save(AuctionReading reading, GameItem item, long price, DateTimeOffset seenAt, CaptureTrigger trigger)
     {
         if (trigger == CaptureTrigger.Automatic)
         {
             if (lastAutomaticSave == (item.Id, price) || undone.Contains((item.Id, price))) return new CaptureOutcome.AlreadyHandled();
             lastAutomaticSave = (item.Id, price);
         }
-        if (reviews.RemoveAll(older => older.Reading.ItemName == reading.ItemName) > 0) ReviewsChanged?.Invoke();
-        return new CaptureOutcome.Saved(Store(item, price));
+        if (reviews.RemoveSameItem(reading)) ReviewsChanged?.Invoke();
+        return Store(item, price, seenAt) is { } saved ? new CaptureOutcome.Saved(saved) : new CaptureOutcome.AlreadyHandled();
     }
 
-    private SavedPrice Store(GameItem item, long price)
+    private SavedPrice? Store(GameItem item, long price, DateTimeOffset seenAt)
     {
-        var saved = new SavedPrice(item, price, prices.Get(item.Id));
+        var before = new SavedPrice(item, price, prices.Get(item.Id), prices.DateOf(item.Id));
         knownItems.Remember([item]);
-        prices.Set(item.Id, price);
-        return saved;
+        return prices.SetAsSeen(item.Id, price, seenAt) ? before : null;
     }
 
-    private CaptureOutcome AddReview(CaptureReview review, CaptureTrigger trigger)
+    private CaptureOutcome AddReview(AuctionReading reading, CaptureProblem problem, PixelImage preview, DateTimeOffset seenAt, CaptureTrigger trigger)
     {
         if (trigger == CaptureTrigger.Automatic)
         {
-            if (lastAutomaticReview?.SameTextAs(review.Reading) == true) return new CaptureOutcome.AlreadyHandled();
-            lastAutomaticReview = review.Reading;
+            if (lastAutomaticReview?.SameTextAs(reading) == true) return new CaptureOutcome.AlreadyHandled();
+            lastAutomaticReview = reading;
         }
-        reviews.RemoveAll(older => older.Reading.ItemName == review.Reading.ItemName);
-        reviews.Insert(0, review);
-        if (reviews.Count > ReviewsKept) reviews.RemoveAt(reviews.Count - 1);
+        var review = reviews.Add(reading, problem, preview, seenAt);
         ReviewsChanged?.Invoke();
         return new CaptureOutcome.ToReview(review);
     }

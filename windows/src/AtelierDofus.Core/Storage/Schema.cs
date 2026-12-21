@@ -74,6 +74,21 @@ internal static class Schema
             PRIMARY KEY (trade_id, position)
         ) STRICT;
         """,
+        """
+        CREATE TABLE capture_reviews (
+            id INTEGER PRIMARY KEY,
+            item_name TEXT,
+            level INTEGER,
+            average_price INTEGER,
+            lots TEXT NOT NULL,
+            warnings TEXT NOT NULL,
+            raw_text TEXT NOT NULL,
+            problem TEXT NOT NULL,
+            seen_at TEXT NOT NULL,
+            times INTEGER NOT NULL CHECK (times > 0),
+            image TEXT
+        ) STRICT;
+        """,
     ];
 
     public static int CurrentVersion => Steps.Count;

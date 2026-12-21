@@ -1,3 +1,4 @@
+using AtelierDofus.App.Platform;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Items;
@@ -26,7 +27,7 @@ public sealed class AuctionWatcherTests : IDisposable
     {
         database = data.Open();
         prices = new(database);
-        capture = new(prices, new(database), new(dofusDb.Client()));
+        capture = new(prices, new(database), new(dofusDb.Client(), new(dofusDb.Client(), data.Directory.CatalogueFile)), new(database, new PngFiles()));
         watcher = new(scene, clock);
     }
 

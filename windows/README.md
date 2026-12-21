@@ -24,7 +24,14 @@ Closing the window leaves the app in the tray. Quit from the tray icon's menu.
 dotnet test windows
 ```
 
-The OCR tests use Windows OCR, so they need Windows with OCR installed for one of your profile's languages.
+The OCR tests use Windows OCR, so they need Windows with French OCR installed.
+
+The matching tests use invented names. Another one simulates misreadings of every real item in about 50 seconds. It is skipped unless you point it at the list the app downloaded, which must not be committed:
+
+```powershell
+$env:ATELIER_CATALOGUE = "$env:LOCALAPPDATA\AtelierDofus\catalogue-objets.json"
+dotnet test windows -c Release --logger "console;verbosity=detailed" --filter whole_catalogue
+```
 
 ## Publish
 
@@ -36,6 +43,14 @@ This writes `windows/publish/AtelierDofus.exe`, a single file that needs no .NET
 
 ## Data
 
-Everything is in `%LOCALAPPDATA%\AtelierDofus`: the database `atelier.db`, and daily backups in `sauvegardes`. To restore one, quit the app from the tray and copy the backup over `atelier.db`.
+Everything is in `%LOCALAPPDATA%\AtelierDofus`:
+
+- `atelier.db`: the database, with daily backups in `sauvegardes`.
+- `a-verifier`: images of the popups waiting for review, 50 at most.
+- `catalogue-objets.json`: the item names from DofusDB. The app downloads it on first start, which takes a minute or two, and again after a game update. It can be deleted.
+
+French OCR reads item names best. If Windows does not have it, add French in Settings > Time & language > Language & region.
+
+To restore a backup, quit the app from the tray and copy the backup over `atelier.db`.
 
 To bring data from the web app, export it there, then use « Gérer les prix » on the Prix page. The export holds prices, shatters, coefficients and trades. It leaves out the craft list, open smithmagic sessions and everything from Élevage.

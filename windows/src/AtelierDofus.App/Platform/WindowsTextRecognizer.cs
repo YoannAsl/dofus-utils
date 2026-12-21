@@ -12,7 +12,7 @@ public sealed class WindowsTextRecognizer : ITextRecognizer
     private static readonly SemaphoreSlim OneRecognitionAtATime = new(1, 1);
 
     private readonly Lazy<OcrEngine> engine = new(() =>
-        OcrEngine.TryCreateFromUserProfileLanguages() ?? throw new InvalidOperationException("La reconnaissance de texte de Windows n’est installée pour aucune langue de ton profil."));
+        FrenchEngine() ?? OcrEngine.TryCreateFromUserProfileLanguages() ?? throw new InvalidOperationException("La reconnaissance de texte de Windows n’est installée pour aucune langue de ton profil."));
 
     public int LongestSide => (int)OcrEngine.MaxImageDimension;
 
@@ -30,6 +30,9 @@ public sealed class WindowsTextRecognizer : ITextRecognizer
             OneRecognitionAtATime.Release();
         }
     }
+
+    private static OcrEngine? FrenchEngine() =>
+        OcrEngine.AvailableRecognizerLanguages.FirstOrDefault(language => language.LanguageTag.StartsWith("fr", StringComparison.OrdinalIgnoreCase)) is { } french ? OcrEngine.TryCreateFromLanguage(french) : null;
 
     private static OcrWord ToWord(Windows.Media.Ocr.OcrWord word) =>
         new(word.Text, new(word.BoundingRect.X, word.BoundingRect.Y, word.BoundingRect.Width, word.BoundingRect.Height));

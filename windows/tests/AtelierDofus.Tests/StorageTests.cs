@@ -88,6 +88,22 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public void Upgrades_a_first_version_database_without_losing_anything()
+    {
+        using (var database = data.Open())
+        {
+            database.Execute("DROP TABLE capture_reviews");
+            database.Execute("PRAGMA user_version = 1");
+            new PriceStore(database).Set(289, 1234);
+        }
+
+        using var upgraded = data.Open();
+        Assert.Equal(1234, new PriceStore(upgraded).Get(289));
+        Assert.Empty(new ReviewStore(upgraded, new AtelierDofus.App.Platform.PngFiles()).All);
+        Assert.Contains("avant-mise-a-niveau", Assert.Single(data.Backups));
+    }
+
+    [Fact]
     public void Imports_everything_the_web_app_exports_and_exports_it_back_unchanged()
     {
         var webExport = WebExport();

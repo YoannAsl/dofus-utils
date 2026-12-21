@@ -12,23 +12,29 @@ namespace AtelierDofus.App.ViewModels;
 
 public sealed partial class ReviewsViewModel : ObservableObject
 {
+    private const int SuggestionCount = 8;
+    private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(250);
+
     private readonly PriceCapture capture;
-    private readonly DofusDbClient catalog;
+    private readonly MarketItemMatcher matcher;
     private readonly Notifications notifications;
     private CancellationTokenSource? search;
 
-    public ReviewsViewModel(PriceCapture capture, DofusDbClient catalog, Notifications notifications)
+    public ReviewsViewModel(PriceCapture capture, MarketItemMatcher matcher, Notifications notifications)
     {
         this.capture = capture;
-        this.catalog = catalog;
+        this.matcher = matcher;
         this.notifications = notifications;
         capture.ReviewsChanged += ShowNext;
         ShowNext();
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasReview), nameof(Title), nameof(ReadName), nameof(Lots), nameof(Remaining), nameof(Preview))]
+    [NotifyPropertyChangedFor(nameof(HasReview), nameof(Title), nameof(ReadName), nameof(Lots), nameof(Remaining), nameof(Seen))]
     public partial CaptureReview? Review { get; private set; }
+
+    [ObservableProperty]
+    public partial BitmapSource? Preview { get; private set; }
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = "";
@@ -52,7 +58,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
     public string? ReadName => Review is { } review ? review.Reading.ItemName ?? "Nom illisible sur la capture." : null;
     public string Lots => string.Join("   ", (Review?.Reading.Lots ?? []).Select(lot => $"×{French.Number(lot.Quantity)} {French.Number(lot.TotalPrice)} k"));
     public string Remaining => capture.Reviews.Count > 1 ? $"À vérifier ({capture.Reviews.Count})" : "À vérifier";
-    public BitmapSource? Preview => Review is { } review ? ImageConversion.ToBitmap(review.Preview) : null;
+    public string? Seen => Review is { } review ? $"Vu le {review.SeenAt.ToLocalTime():d MMMM à HH:mm}{(review.Times > 1 ? $", {review.Times} fois" : "")}" : null;
 
     private bool CanSave => SelectedItem is not null && PriceRules.Parse(PriceText) is not null;
 
@@ -66,14 +72,18 @@ public sealed partial class ReviewsViewModel : ObservableObject
         search?.Cancel();
         if (value == Review?.Reading.ItemName) return;
         search = new();
-        _ = SearchAsync(value, search.Token);
+        _ = SearchAsync(value, TypingPause, search.Token);
     }
 
     [RelayCommand(CanExecute = nameof(CanSave))]
     private void Save()
     {
         if (Review is not { } review || SelectedItem is not { } item || PriceRules.Parse(PriceText) is not { } price) return;
-        var saved = capture.Resolve(review, item, price);
+        if (capture.Resolve(review, item, price) is not { } saved)
+        {
+            notifications.Show($"{item.Name} : un prix plus récent est déjà enregistré, il est conservé.");
+            return;
+        }
         notifications.Show(saved.Summary(), () => capture.Undo(saved));
     }
 
@@ -94,21 +104,38 @@ public sealed partial class ReviewsViewModel : ObservableObject
         search?.Cancel();
         Review = next;
         SearchStatus = null;
+        Preview = next is not null && capture.LoadImage(next) is { } image ? ImageConversion.ToBitmap(image) : null;
         SearchText = next?.Reading.ItemName ?? "";
-        Suggestions = next?.Candidates.Take(8).ToList() ?? [];
-        SelectedItem = Suggestions is [var only] ? only : null;
-        if (SelectedItem is null) PriceText = next is null ? "" : PriceRules.FromReading(next.Reading, 0)?.ToString() ?? "";
+        Suggestions = [];
+        SelectedItem = null;
+        PriceText = next is null ? "" : PriceRules.FromReading(next.Reading, 0)?.ToString() ?? "";
+        if (next is null) return;
+        search = new();
+        _ = SuggestAsync(next, search.Token);
     }
 
-    private async Task SearchAsync(string text, CancellationToken cancellation)
+    private async Task SuggestAsync(CaptureReview review, CancellationToken cancellation)
+    {
+        await SearchAsync(review.Reading.ItemName ?? "", TimeSpan.Zero, cancellation);
+        try
+        {
+            var recognized = await matcher.RecognizeAsync(review.Reading.ItemName, review.Reading.Level, cancellation);
+            if (recognized is not null && !cancellation.IsCancellationRequested) SelectedItem ??= Suggestions.FirstOrDefault(item => item.Id == recognized.Id);
+        }
+        catch (Exception error) when (error is OperationCanceledException or System.Net.Http.HttpRequestException)
+        {
+        }
+    }
+
+    private async Task SearchAsync(string text, TimeSpan delay, CancellationToken cancellation)
     {
         try
         {
-            await Task.Delay(250, cancellation);
+            await Task.Delay(delay, cancellation);
             SearchStatus = "Recherche…";
-            var found = await catalog.SearchByNameAsync(text, cancellation);
+            var found = await matcher.FindClosestAsync(text, SuggestionCount, cancellation);
+            cancellation.ThrowIfCancellationRequested();
             Suggestions = found;
-            SelectedItem = found is [var only] ? only : null;
             SearchStatus = found.Count == 0 ? "Aucun objet trouvé." : null;
         }
         catch (OperationCanceledException)

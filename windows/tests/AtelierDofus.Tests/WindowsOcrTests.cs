@@ -1,6 +1,7 @@
 using AtelierDofus.App.Platform;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
+using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Ocr;
 using AtelierDofus.Core.Text;
 
@@ -24,6 +25,21 @@ public class WindowsOcrTests
         Assert.Equal("bois de frene", GameText.Normalize(found.Reading.ItemName));
         Assert.Equal([new(1, 43), new(10, 979), new(100, 2397), new(1000, 26190)], found.Reading.Lots);
         Assert.True(found.Reading.IsClear);
+    }
+
+    [Theory]
+    [InlineData("Sphénoïde du Kimbo")]
+    [InlineData("Amulette de l'Œil Attentif")]
+    [InlineData("Caleçon Fourré du Glutin")]
+    [InlineData("Boîte de Bouataklône")]
+    [InlineData("Haïku du Kharnozor")]
+    public async Task Reads_french_letters(string name)
+    {
+        var found = await AuctionPopup.FindInAsync(reader, PopupPainter.Paint(1280, 720, Tree with { Name = name, Level = "Niv. 160 • Os" }, 300, 200));
+
+        Assert.Equal(ItemNameIndex.KeyOf(name), ItemNameIndex.KeyOf(found?.Reading.ItemName ?? ""));
+        Assert.Equal(160, found?.Reading.Level);
+        Assert.Contains("ACHETER", found?.Reading.RawText);
     }
 
     [Fact]

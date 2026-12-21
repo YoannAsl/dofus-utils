@@ -20,4 +20,6 @@ public readonly record struct PixelRect(int X, int Y, int Width, int Height)
     public PixelRect Offset(int x, int y) => this with { X = X + x, Y = Y + y };
 
     public PixelRect Expand(int left, int top, int right, int bottom) => FromEdges(X - left, Y - top, Right + right, Bottom + bottom);
+
+    public bool Contains(double x, double y) => x >= X && x < Right && y >= Y && y < Bottom;
 }

@@ -7,6 +7,7 @@ public sealed class PriceStore
     private readonly AtelierDatabase database;
     private readonly TimeProvider clock;
     private Dictionary<long, long> prices = [];
+    private Dictionary<long, DateTimeOffset> dates = [];
 
     public PriceStore(AtelierDatabase database, TimeProvider? clock = null)
     {
@@ -21,19 +22,28 @@ public sealed class PriceStore
 
     public long? Get(long itemId) => prices.TryGetValue(itemId, out var price) ? price : null;
 
+    public DateTimeOffset? DateOf(long itemId) => dates.TryGetValue(itemId, out var date) ? date : null;
+
     public void Set(long itemId, long? price)
     {
         if (Get(itemId) == price) return;
-        if (price is { } value)
-        {
-            Upsert(itemId, value);
-            prices[itemId] = value;
-        }
-        else
-        {
-            database.Execute("DELETE FROM prices WHERE item_id = $id", ("$id", itemId));
-            prices.Remove(itemId);
-        }
+        if (price is { } value) Write(itemId, value, clock.GetUtcNow());
+        else Remove(itemId);
+        Changed?.Invoke();
+    }
+
+    public bool SetAsSeen(long itemId, long price, DateTimeOffset seenAt)
+    {
+        if (DateOf(itemId) > seenAt) return false;
+        Write(itemId, price, seenAt);
+        Changed?.Invoke();
+        return true;
+    }
+
+    public void Restore(long itemId, (long Price, DateTimeOffset Date)? previous)
+    {
+        if (previous is var (price, date)) Write(itemId, price, date);
+        else Remove(itemId);
         Changed?.Invoke();
     }
 
@@ -45,10 +55,12 @@ public sealed class PriceStore
         Changed?.Invoke();
     }
 
-    internal void Upsert(long itemId, long price) =>
+    internal void Upsert(long itemId, long price) => Upsert(itemId, price, clock.GetUtcNow());
+
+    private void Upsert(long itemId, long price, DateTimeOffset date) =>
         database.Execute(
             "INSERT INTO prices (item_id, price, updated_at) VALUES ($id, $price, $now) ON CONFLICT (item_id) DO UPDATE SET price = excluded.price, updated_at = excluded.updated_at",
-            ("$id", itemId), ("$price", price), ("$now", clock.GetUtcNow().ToString("O", CultureInfo.InvariantCulture)));
+            ("$id", itemId), ("$price", price), ("$now", date.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)));
 
     internal void ReloadAfterImport()
     {
@@ -56,5 +68,24 @@ public sealed class PriceStore
         Changed?.Invoke();
     }
 
-    private void Reload() => prices = database.Query("SELECT item_id, price FROM prices", row => (Id: row.GetInt64(0), Price: row.GetInt64(1))).ToDictionary(row => row.Id, row => row.Price);
+    private void Write(long itemId, long price, DateTimeOffset date)
+    {
+        Upsert(itemId, price, date);
+        prices[itemId] = price;
+        dates[itemId] = date;
+    }
+
+    private void Remove(long itemId)
+    {
+        database.Execute("DELETE FROM prices WHERE item_id = $id", ("$id", itemId));
+        prices.Remove(itemId);
+        dates.Remove(itemId);
+    }
+
+    private void Reload()
+    {
+        var rows = database.Query("SELECT item_id, price, updated_at FROM prices", row => (Id: row.GetInt64(0), Price: row.GetInt64(1), Date: DateTimeOffset.Parse(row.GetString(2), CultureInfo.InvariantCulture)));
+        prices = rows.ToDictionary(row => row.Id, row => row.Price);
+        dates = rows.ToDictionary(row => row.Id, row => row.Date);
+    }
 }

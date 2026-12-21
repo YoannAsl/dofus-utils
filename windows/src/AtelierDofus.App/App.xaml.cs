@@ -75,7 +75,10 @@ public partial class App : Application
         var hotkey = Own(new GlobalHotkey());
         var settingsPage = new SettingsViewModel(settings, hotkey, database.Directory);
 
-        var capture = new PriceCapture(prices, knownItems, new MarketItemMatcher(catalog));
+        var names = Own(new CatalogueRefresher(new ItemCatalogue(catalog, database.Directory.CatalogueFile)));
+        var matcher = new MarketItemMatcher(catalog, names.Catalogue);
+        names.Start();
+        var capture = new PriceCapture(prices, knownItems, matcher, new ReviewStore(database, new PngFiles()));
         var overlay = new CaptureOverlay();
         var coordinator = Own(new CaptureCoordinator(new UpscalingTextReader(new WindowsTextRecognizer()), capture, overlay, Dispatcher));
         coordinator.Saved += saved => notifications.Show(saved.Summary(), () => coordinator.Undo(saved));
@@ -85,7 +88,7 @@ public partial class App : Application
         var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices), notifications);
         var shell = new ShellViewModel(
             [new("Prix", "\uE8EC", pricesPage), new("Réglages", "\uE713", settingsPage)],
-            new ReviewsViewModel(capture, catalog, notifications),
+            new ReviewsViewModel(capture, matcher, notifications),
             notifications,
             settings,
             coordinator.Watch);

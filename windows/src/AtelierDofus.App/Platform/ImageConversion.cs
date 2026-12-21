@@ -5,6 +5,21 @@ using AtelierDofus.Core.Imaging;
 
 namespace AtelierDofus.App.Platform;
 
+public sealed class PngFiles : IImageFiles
+{
+    public string Extension => ".png";
+
+    public PixelImage Read(string path) => ImageConversion.FromFile(path);
+
+    public void Write(PixelImage image, string path)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(ImageConversion.ToBitmap(image)));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+    }
+}
+
 internal static class ImageConversion
 {
     public static PixelImage FromFile(string path)

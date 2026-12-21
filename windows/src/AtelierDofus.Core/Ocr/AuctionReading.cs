@@ -21,6 +21,10 @@ public sealed record AuctionReading(
     IReadOnlyList<AuctionWarning> Warnings,
     AuctionTable? Table)
 {
+    public int? Level { get; init; }
+
+    public string RawText { get; init; } = "";
+
     public LotOffer? BestLot => Lots.MinBy(lot => lot.UnitPrice);
 
     public double? WeightedAverageUnitPrice =>

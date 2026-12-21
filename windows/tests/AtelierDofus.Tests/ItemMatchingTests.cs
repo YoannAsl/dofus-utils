@@ -10,12 +10,12 @@ public class ItemMatchingTests
         (32256, "ame glacee du chevalier de glace", "Âme glacée du Chevalier de Glace"));
 
     [Theory]
-    [InlineData("Gigantesque Philtre d'Expérience de", new[] { 33404 })]
-    [InlineData("Gigantesque Philtre d'Amour", new[] { 33401 })]
-    [InlineData("Gigantesque Philtre de", new[] { 33399, 33400, 33403 })]
-    public async Task Matches_breeding_fuels_without_the_catalogue(string name, int[] expected)
+    [InlineData("Gigantesque Philtre d'Expérience de", 33404)]
+    [InlineData("Gigantesque Philtre d'Amour", 33401)]
+    [InlineData("Gigantesque Philtre de", null)]
+    public async Task Matches_breeding_fuels_without_the_catalogue(string name, int? expected)
     {
-        Assert.Equal(expected, (await FindAsync(name)).Order());
+        Assert.Equal(expected, await FindAsync(name));
         Assert.Equal(0, dofusDb.Requests);
     }
 
@@ -26,16 +26,16 @@ public class ItemMatchingTests
     [InlineData("Arne glacée du Chevalier de Glace", 32256)]
     public async Task Matches_names_the_game_cut_or_the_ocr_misread(string name, int expected)
     {
-        Assert.Equal([expected], await FindAsync(name));
+        Assert.Equal(expected, await FindAsync(name));
     }
 
     [Fact]
     public async Task Asks_the_catalogue_once_for_a_name_read_again()
     {
-        var matcher = new MarketItemMatcher(dofusDb.Client());
-        await matcher.FindAsync("Âme glacée du Chevalier de Glace");
+        var matcher = Matcher();
+        await matcher.RecognizeAsync("Âme glacée du Chevalier de Glace");
         var requests = dofusDb.Requests;
-        await matcher.FindAsync("Âme glacée du Chevalier de Glace");
+        await matcher.RecognizeAsync("Âme glacée du Chevalier de Glace");
 
         Assert.Equal(requests, dofusDb.Requests);
     }
@@ -74,5 +74,7 @@ public class ItemMatchingTests
         Assert.Equal(web, windows);
     }
 
-    private async Task<IEnumerable<int>> FindAsync(string name) => (await new MarketItemMatcher(dofusDb.Client()).FindAsync(name)).Select(item => item.Id);
+    private async Task<int?> FindAsync(string name) => (await Matcher().RecognizeAsync(name))?.Id;
+
+    private MarketItemMatcher Matcher() => new(dofusDb.Client(), new(dofusDb.Client(), "absent.json"));
 }

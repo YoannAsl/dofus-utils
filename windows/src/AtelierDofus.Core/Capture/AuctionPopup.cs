@@ -35,8 +35,11 @@ public static class AuctionPopup
 
     public static async Task<PopupReading?> ReadInAsync(IScreenTextReader reader, PixelImage frame, PixelRect region, CancellationToken cancellation = default)
     {
-        var reading = AuctionParser.Parse(await reader.ReadAsync(frame, region, SmallTextUpscale, cancellation).ConfigureAwait(false));
-        return reading.Table is { } table ? new(reading, RegionOf(table, frame.Bounds)) : null;
+        var document = await reader.ReadAsync(frame, region, SmallTextUpscale, cancellation).ConfigureAwait(false);
+        var reading = AuctionParser.Parse(document);
+        if (reading.Table is not { } table) return null;
+        var popup = RegionOf(table, frame.Bounds);
+        return new(reading with { RawText = TextInside(document, popup) }, popup);
     }
 
     public static async Task<PopupReading?> FindInAsync(IScreenTextReader reader, PixelImage image, CancellationToken cancellation = default)
@@ -63,6 +66,9 @@ public static class AuctionPopup
             (int)(area.X + RightOfButtons * scale),
             (int)(area.Bottom + BelowLastButton * scale)).Intersect(bounds);
     }
+
+    private static string TextInside(OcrDocument document, PixelRect popup) =>
+        string.Join('\n', document.Lines.Where(line => popup.Contains(line.Box.CenterX, line.Box.CenterY)).Select(line => line.Text));
 
     public static bool MightShowPopup(OcrDocument document) =>
         document.Lines.SelectMany(line => line.Words).Any(word => AuctionParser.IsBuyWord(word) || GameText.NormalizeOcr(word.Text) is "lot" or "prix");
