@@ -4,7 +4,7 @@ Status: accepted
 
 ## Context
 
-Prices, the shatter log, stables and the theme live in `localStorage`. Users keep exported backups. Storage can be full or blocked.
+Prices, the shatter log, stables and the theme live in `localStorage`. Since [ADR 13](0013-shared-data.md), prices, shatters, coefficients and trades move to the Windows app's database when there is one. Users keep exported backups. Storage can be full or blocked.
 
 ## Decision
 

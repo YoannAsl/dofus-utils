@@ -4,13 +4,13 @@ Track Dofus market prices and calculate crafting costs. The **Prix & crafts** ta
 
 Open an item to save its market price in kamas per unit. For craftable items, the recipe shows the required quantities and the cost of buying those ingredients. Enter missing prices directly in the recipe. The app shows a known subtotal until every ingredient has a price.
 
-Prices are stored in the current browser by Dofus item ID. Equipment prices are shared with **Items FM**. Use **Gérer les prix** to export a backup or merge prices from a previous export.
+Prices are stored by Dofus item ID, in the Windows app's database when it exists and in the current browser otherwise. The footer says which. Equipment prices are shared with **Items FM**. Use **Gérer les prix** to export a backup or merge prices from a previous export.
 
 The **Brisage** tab starts with a shattering calculator. Pick an equipment and set its coefficient and price. For each characteristic, it shows the runes and kamas you get without focus and with that characteristic focused, using the community shattering formula (line weight = 3 × jet × characteristic weight × level / 200 + 1, focus adds half the weight of the other positive lines) and your rune prices. Adjust jets, add exotic lines with **+ Exo**, and read the best option, the profit and the break-even coefficient. Coefficients are remembered per item. **Noter ce brisage** copies the item, price and coefficient into the log below.
 
-The tab also keeps a log of broken items. Search for the equipment, enter how many you broke, their unit cost (prefilled from the saved HDV price) and the optional coefficient, then list the runes you got. Each entry shows the cost, the rune value at the current **Prix des runes** prices, and the profit. Runes without a price are flagged instead of counted as zero. The log is stored in the browser and included in **Gérer les prix** exports and imports.
+The tab also keeps a log of broken items. Search for the equipment, enter how many you broke, their unit cost (prefilled from the saved HDV price) and the optional coefficient, then list the runes you got. Each entry shows the cost, the rune value at the current **Prix des runes** prices, and the profit. Runes without a price are flagged instead of counted as zero. The log is included in **Gérer les prix** exports and imports.
 
-The **Crafts & ventes** tab tracks what you spend crafting and what you earn selling. Record a craft (item, quantity, total cost) or a sale (quantity, total price, HDV tax). For a craft, the recipe cost at your saved prices can fill the cost in one click. For a sale, your saved HDV price can fill the price, and a link fills the 2 % HDV tax. Each item then shows how many you crafted, sold and still hold, the average cost and net sale price per unit, the margin on sold units and the cash balance. Unsold stock is valued at the saved HDV price. The log is stored in the browser and included in **Gérer les prix** exports and imports.
+The **Crafts & ventes** tab tracks what you spend crafting and what you earn selling. Record a craft (item, quantity, total cost) or a sale (quantity, total price, HDV tax). For a craft, the recipe cost at your saved prices can fill the cost in one click. For a sale, your saved HDV price can fill the price, and a link fills the 2 % HDV tax. Each item then shows how many you crafted, sold and still hold, the average cost and net sale price per unit, the margin on sold units and the cash balance. Unsold stock is valued at the saved HDV price. The log is included in **Gérer les prix** exports and imports.
 
 ## Run with OCR
 
@@ -55,7 +55,11 @@ On **Élevage › Étable**, under **Noms à coller**, click **Démarrer** and k
 - With no plan row for those parents, the father is the parent card marked ♂, or the left one if the icon can't be read.
 - It never clicks or types in the game.
 
-Prices, the shattering log and coefficients are stored in the browser under the same keys as earlier versions, so existing data carries over.
+## Data shared with the Windows app
+
+Prices, shatters, coefficients and trades are shared with the [Windows app](../windows/README.md) as soon as it has run once. On the first visit, the site makes a backup and adds what this browser has and the app lacks; where both have a price, the app's is kept. Reload any tab opened before that. If the server stops, changes wait in the browser and are sent when it is back. [ADR 13](../docs/adr/0013-shared-data.md) has the details.
+
+Without the Windows app, everything stays in the browser under the same keys as earlier versions.
 
 ## Develop
 

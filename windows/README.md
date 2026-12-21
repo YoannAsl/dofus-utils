@@ -53,4 +53,6 @@ French OCR reads item names best. If Windows does not have it, add French in Set
 
 To restore a backup, quit the app from the tray and copy the backup over `atelier.db`.
 
-To bring data from the web app, export it there, then use « Gérer les prix » on the Prix page. The export holds prices, shatters, coefficients and trades. It leaves out the craft list, open smithmagic sessions and everything from Élevage.
+The web app reads and writes the same database through its local server ([ADR 13](../docs/adr/0013-shared-data.md)), so prices, shatters, coefficients and trades are the same on both sides. A new schema version must also be added to `SUPPORTED_SCHEMA_VERSIONS` in `server/src/dofus_ocr/shared_data.py`.
+
+To bring data from another machine's web app, export it there, then use « Gérer les prix » on the Prix page. The export holds prices, shatters, coefficients and trades. It leaves out the craft list, open smithmagic sessions and everything from Élevage.
