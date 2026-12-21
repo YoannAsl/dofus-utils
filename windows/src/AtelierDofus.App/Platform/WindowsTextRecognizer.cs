@@ -18,7 +18,7 @@ public sealed class WindowsTextRecognizer : ITextRecognizer
 
     public async Task<OcrDocument> RecognizeAsync(PixelImage image, CancellationToken cancellation = default)
     {
-        using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(image.Bgra.AsBuffer(), BitmapPixelFormat.Bgra8, image.Width, image.Height, BitmapAlphaMode.Ignore);
+        using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(image.Bgra.AsBuffer(0, image.ByteCount), BitmapPixelFormat.Bgra8, image.Width, image.Height, BitmapAlphaMode.Ignore);
         await OneRecognitionAtATime.WaitAsync(cancellation).ConfigureAwait(false);
         try
         {

@@ -26,7 +26,7 @@ public sealed class ScreenGrabber : IDisposable
         {
             NativeMethods.ReleaseDC(0, screen);
         }
-        Marshal.Copy(pixels, frame!.Bgra, 0, frame.Bgra.Length);
+        Marshal.Copy(pixels, frame!.Bgra, 0, frame.ByteCount);
         return frame;
     }
 

@@ -1,24 +1,33 @@
 namespace AtelierDofus.Core.Imaging;
 
-public static class LanczosUpscaler
+public sealed class LanczosUpscaler
 {
     private const int Lobes = 3;
     private const int FixedPointBits = 22;
     private const int Half = 1 << (FixedPointBits - 1);
 
+    private readonly ReusableImage widenedPixels = new();
+    private readonly ReusableImage resultPixels = new();
+
     private readonly record struct Kernel(int FirstSample, int[] Weights);
 
-    public static PixelImage Upscale(PixelImage source, int factor)
+    public PixelImage Upscale(PixelImage source, int factor)
     {
         if (factor <= 1) return source;
-        var widened = new PixelImage(source.Width * factor, source.Height);
+        var widened = widenedPixels.Resize(source.Width * factor, source.Height);
         var columns = Kernels(source.Width, factor);
         Parallel.For(0, source.Height, y => WidenRow(source, widened, columns, y));
 
-        var result = new PixelImage(widened.Width, source.Height * factor);
+        var result = resultPixels.Resize(widened.Width, source.Height * factor);
         var rows = Kernels(source.Height, factor);
         Parallel.For(0, result.Height, y => BlendRows(widened, result, rows[y], y));
         return result;
+    }
+
+    public void Release()
+    {
+        widenedPixels.Release();
+        resultPixels.Release();
     }
 
     private static void WidenRow(PixelImage source, PixelImage target, Kernel[] columns, int y)
