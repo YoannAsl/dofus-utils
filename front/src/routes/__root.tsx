@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { handlePastedImage, startCapturePolling } from "@/stores/ocr";
+import { startSharedSync, useSharedStore, type SharedProblem } from "@/stores/shared-sync";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: RootLayout,
@@ -21,6 +22,27 @@ const TOOLS = [
   { to: "/brisage", label: "Calcul de brisage" },
   { to: "/ventes", label: "Suivi des objets" },
 ] as const;
+
+const PROBLEMS: Record<SharedProblem, string> = {
+  missing: "l’application Windows n’a pas encore créé la base de données",
+  version: "la version de la base de données n’est pas prise en charge, mets à jour le site",
+  unreadable: "la base de données est illisible",
+  busy: "la base de données est occupée",
+  server: "le serveur ne répond pas",
+};
+
+function StorageNote() {
+  const { linked, problem } = useSharedStore();
+  if (linked && problem) {
+    return (
+      <p role="status" className="font-medium text-foreground">
+        Données partagées indisponibles : {PROBLEMS[problem]}. Tes changements restent dans ce navigateur et partiront dès leur retour.
+      </p>
+    );
+  }
+  if (linked) return <p role="status">Les prix et le suivi sont partagés avec l’application Windows.</p>;
+  return <p role="status">Les prix sont enregistrés dans ce navigateur{problem ? ` : ${PROBLEMS[problem]}` : ""}.</p>;
+}
 
 function RootLayout() {
   useEffect(() => {
@@ -55,7 +77,12 @@ function RootLayout() {
 
   useEffect(() => {
     if (!["127.0.0.1", "localhost"].includes(window.location.hostname)) return;
-    return startCapturePolling();
+    const stopCaptures = startCapturePolling();
+    const stopSharing = startSharedSync();
+    return () => {
+      stopCaptures();
+      stopSharing();
+    };
   }, []);
 
   return (
@@ -89,9 +116,8 @@ function RootLayout() {
         </section>
 
         <footer className="mt-4 flex flex-col gap-1 border-t pt-4 text-xs text-muted-foreground">
-          <p>
-            Les prix sont enregistrés dans ce navigateur. Les calculs excluent les taxes HDV.
-          </p>
+          <StorageNote />
+          <p>Les calculs excluent les taxes HDV.</p>
           <p>Données issues de DofusDB. Utilisation soumise à la LPNC-IA 1.0.</p>
         </footer>
       </main>

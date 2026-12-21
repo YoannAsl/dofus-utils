@@ -8,6 +8,7 @@ public sealed class UnsupportedDatabaseException(string message) : Exception(mes
 public sealed class AtelierDatabase : IDisposable
 {
     private const int BackupsKept = 30;
+    private const int BusyMilliseconds = 5000;
     private const string BackupStamp = "yyyy-MM-dd_HHmmss_fff";
 
     private readonly TimeProvider clock;
@@ -62,6 +63,8 @@ public sealed class AtelierDatabase : IDisposable
         transaction.Commit();
     }
 
+    public long ExternalChanges() => Query("PRAGMA data_version", row => row.GetInt64(0)).Single();
+
     public void Execute(string sql, params (string Name, object? Value)[] parameters)
     {
         using var command = Command(sql, parameters);
@@ -83,6 +86,9 @@ public sealed class AtelierDatabase : IDisposable
     {
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString());
         connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"PRAGMA busy_timeout = {BusyMilliseconds}";
+        command.ExecuteNonQuery();
         return connection;
     }
 

@@ -40,6 +40,8 @@ For scripts or automation:
 
 Open the printed local URL and paste a screenshot into Atelier Dofus. The app saves the detected unit price automatically when it identifies a single item and reads a usable price. To send screenshots directly from ShareX, follow the [ShareX setup](../front/README.md#import-sharex-captures-automatically).
 
+`/api/data` reads and writes the Windows app's `atelier.db` for the site ([ADR 13](../docs/adr/0013-shared-data.md)). It looks in `%LOCALAPPDATA%\AtelierDofus`; `--data-dir` picks another folder.
+
 ## Output values
 
 - `lots`: each visible auction row with `quantity`, `total_price`, and `unit_price`.

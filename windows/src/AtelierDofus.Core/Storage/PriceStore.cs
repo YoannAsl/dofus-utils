@@ -8,6 +8,7 @@ public sealed class PriceStore
     private readonly TimeProvider clock;
     private Dictionary<long, long> prices = [];
     private Dictionary<long, DateTimeOffset> dates = [];
+    private long externalChanges;
 
     public PriceStore(AtelierDatabase database, TimeProvider? clock = null)
     {
@@ -26,18 +27,28 @@ public sealed class PriceStore
 
     public void Set(long itemId, long? price)
     {
-        if (Get(itemId) == price) return;
-        if (price is { } value) Write(itemId, value, clock.GetUtcNow());
-        else Remove(itemId);
-        Changed?.Invoke();
+        ChangeFromLatest(() =>
+        {
+            if (Get(itemId) == price) return false;
+            if (price is { } value) Write(itemId, value, clock.GetUtcNow());
+            else Remove(itemId);
+            return true;
+        });
     }
 
     public bool SetAsSeen(long itemId, long price, DateTimeOffset seenAt)
     {
-        if (DateOf(itemId) > seenAt) return false;
-        Write(itemId, price, seenAt);
-        Changed?.Invoke();
-        return true;
+        return ChangeFromLatest(() =>
+        {
+            if (DateOf(itemId) > seenAt) return false;
+            Write(itemId, price, seenAt);
+            return true;
+        });
+    }
+
+    public void PickUpExternalChanges()
+    {
+        if (ReloadIfChangedElsewhere()) Changed?.Invoke();
     }
 
     public void Restore(long itemId, (long Price, DateTimeOffset Date)? previous)
@@ -68,6 +79,38 @@ public sealed class PriceStore
         Changed?.Invoke();
     }
 
+    private bool ChangeFromLatest(Func<bool> change)
+    {
+        var isReloaded = false;
+        var isChanged = false;
+        try
+        {
+            database.InTransaction(() =>
+            {
+                isReloaded = ReloadIfChangedElsewhere();
+                isChanged = change();
+            });
+        }
+        catch
+        {
+            Reload();
+            throw;
+        }
+        if (isReloaded || isChanged) Changed?.Invoke();
+        return isChanged;
+    }
+
+    private bool ReloadIfChangedElsewhere()
+    {
+        if (database.ExternalChanges() == externalChanges) return false;
+        var (oldPrices, oldDates) = (prices, dates);
+        Reload();
+        return !(SameEntries(oldPrices, prices) && SameEntries(oldDates, dates));
+    }
+
+    private static bool SameEntries<T>(Dictionary<long, T> left, Dictionary<long, T> right) where T : IEquatable<T> =>
+        left.Count == right.Count && left.All(entry => right.TryGetValue(entry.Key, out var value) && value.Equals(entry.Value));
+
     private void Write(long itemId, long price, DateTimeOffset date)
     {
         Upsert(itemId, price, date);
@@ -84,6 +127,7 @@ public sealed class PriceStore
 
     private void Reload()
     {
+        externalChanges = database.ExternalChanges();
         var rows = database.Query("SELECT item_id, price, updated_at FROM prices", row => (Id: row.GetInt64(0), Price: row.GetInt64(1), Date: DateTimeOffset.Parse(row.GetString(2), CultureInfo.InvariantCulture)));
         prices = rows.ToDictionary(row => row.Id, row => row.Price);
         dates = rows.ToDictionary(row => row.Id, row => row.Date);

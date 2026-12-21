@@ -15,6 +15,7 @@ $runDir = Join-Path $repoRoot ".verify\run"
 $pidFile = Join-Path $runDir "server.pid"
 $portFile = Join-Path $runDir "server.port"
 $launcherFile = Join-Path $runDir "launcher.pid"
+$dataDir = Join-Path $runDir "data"
 $logFile = Join-Path $runDir "server.log"
 $errFile = Join-Path $runDir "server.err.log"
 
@@ -118,7 +119,7 @@ function Invoke-Launch {
     New-Item -ItemType Directory -Force $runDir | Out-Null
     $python = Get-Python
     $pythonCommand = (@("`"$($python[0])`"") + @($python | Select-Object -Skip 1)) -join " "
-    $commandLine = "cmd.exe /d /c `"set `"PYTHONPATH=$serverSrc`" && $pythonCommand -m dofus_ocr.server --static-dir `"$distDir`" --port $Port > `"$logFile`" 2> `"$errFile`"`""
+    $commandLine = "cmd.exe /d /c `"set `"PYTHONPATH=$serverSrc`" && $pythonCommand -m dofus_ocr.server --static-dir `"$distDir`" --port $Port --data-dir `"$dataDir`" > `"$logFile`" 2> `"$errFile`"`""
     $startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
     $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $commandLine; CurrentDirectory = $repoRoot; ProcessStartupInformation = $startup }
     if ($created.ReturnValue -ne 0) { throw "Could not start the server (Win32_Process.Create returned $($created.ReturnValue))." }

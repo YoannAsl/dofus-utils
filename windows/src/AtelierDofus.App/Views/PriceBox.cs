@@ -11,7 +11,7 @@ public sealed class PriceBox : TextBox
 {
     public static readonly DependencyProperty PriceProperty = DependencyProperty.Register(
         nameof(Price), typeof(long?), typeof(PriceBox),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (box, _) => ((PriceBox)box).ShowSavedPrice()));
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (box, _) => ((PriceBox)box).OnSavedPriceChanged()));
 
     private static readonly DependencyPropertyKey IsInvalidKey = DependencyProperty.RegisterReadOnly(nameof(IsInvalid), typeof(bool), typeof(PriceBox), new(false));
     public static readonly DependencyProperty IsInvalidProperty = IsInvalidKey.DependencyProperty;
@@ -83,6 +83,12 @@ public sealed class PriceBox : TextBox
         SetCurrentValue(PriceProperty, typed);
         BindingOperations.GetBindingExpression(this, PriceProperty)?.UpdateSource();
         ShowSavedPrice();
+    }
+
+    private void OnSavedPriceChanged()
+    {
+        var isTyping = isEdited && IsKeyboardFocusWithin;
+        if (!isTyping) ShowSavedPrice();
     }
 
     private void ShowSavedPrice()

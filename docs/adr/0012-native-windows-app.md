@@ -13,7 +13,7 @@ The tools run as a web app beside a local Python server. A browser cannot see th
 - The app is C#, .NET 10 and WPF with its Fluent theme. Windows OCR is a Windows API that C# calls directly, and WPF gives control over window styles, which the overlay needs. There is no web view, and neither Python nor Node is needed at run time.
 - It lives in `windows/`: `AtelierDofus.Core` holds the rules, storage and watcher with no UI, `AtelierDofus.App` is the WPF shell, and `tests/` covers both.
 - The web app and the server stay as they are and keep working. Sections move over one at a time, and the app shows only sections that work.
-- The two apps do not share live data. The web app's JSON export is the bridge, in both directions.
+- The two apps share prices, shatters, coefficients and trades through the app's database ([ADR 13](0013-shared-data.md)). The web app's JSON export still works in both directions.
 - The rune and fuel lists are generated from `front/src/data`, and the auction parser is a port of `parser.py`. Tests compare the lists with the front's and run the parser on the server's cases.
 
 ### Limits with the game
