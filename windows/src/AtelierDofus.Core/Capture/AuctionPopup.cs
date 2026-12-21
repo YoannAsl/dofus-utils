@@ -17,11 +17,12 @@ public static class AuctionPopup
     private const double AboveLot = 185;
     private const double BelowLot = 185;
     private const double BuyButtonWidth = 69;
-    private const double LeftOfButtons = 300;
+    private const double LeftOfButtons = 345;
     private const double RightOfButtons = 100;
     private const double AboveFirstButton = 250;
     private const double BelowLastButton = 150;
     private const double SameColumn = 15;
+    private const int MostCandidates = 3;
 
     public static PixelRect RegionOf(AuctionTable table, PixelRect bounds)
     {
@@ -54,19 +55,36 @@ public static class AuctionPopup
     public static async Task<PopupReading?> FindInAsync(IScreenTextReader reader, PixelImage image, CancellationToken cancellation = default)
     {
         var rough = await reader.ReadAsync(image, image.Bounds, 1, cancellation).ConfigureAwait(false);
-        if (Locate(rough, image.Bounds) is { } region && await ReadInAsync(reader, image, region, cancellation).ConfigureAwait(false) is { Reading.IsClear: true } clear) return clear;
+        foreach (var region in FindCandidates(rough, image.Bounds))
+        {
+            if (await ReadInAsync(reader, image, region, cancellation).ConfigureAwait(false) is { Reading.IsClear: true } clear) return clear;
+        }
 
         if (await ReadInAsync(reader, image, image.Bounds, cancellation).ConfigureAwait(false) is not { } whole) return null;
         return await ReadInAsync(reader, image, whole.Region, cancellation).ConfigureAwait(false) ?? whole;
     }
 
-    public static PixelRect? Locate(OcrDocument document, PixelRect bounds)
+    public static IReadOnlyList<PixelRect> FindCandidates(OcrDocument document, PixelRect bounds)
     {
-        if (AuctionParser.Parse(document).Table is { BuyButtons: > 0 } table) return RegionOf(table, bounds);
+        var candidates = new List<PixelRect>();
+        if (AuctionParser.Parse(document).Table is { } table) candidates.Add(RegionOf(table, bounds));
 
-        var buttons = document.Lines.SelectMany(line => line.Words).Where(AuctionParser.IsBuyWord).Select(word => word.Box).ToList();
-        if (buttons.Count == 0) return null;
-        var column = buttons.Select(button => buttons.Where(other => Math.Abs(other.X - button.X) < SameColumn).ToList()).MaxBy(aligned => aligned.Count)!;
+        var remaining = document.Lines.SelectMany(line => line.Words).Where(AuctionParser.IsBuyWord).ToList();
+        var columns = new List<List<OcrWord>>();
+        while (remaining.Count > 0)
+        {
+            var column = remaining.Select(button => remaining.Where(other => Math.Abs(other.Box.X - button.Box.X) < SameColumn).ToList()).MaxBy(aligned => aligned.Count)!;
+            columns.Add(column);
+            remaining.RemoveAll(column.Contains);
+        }
+        candidates.AddRange(columns.OrderByDescending(column => column.Count(IsInCapitals)).Select(column => RegionAround([.. column.Select(button => button.Box)], bounds)));
+        return [.. candidates.Where(candidate => !candidate.IsEmpty).Take(MostCandidates)];
+    }
+
+    private static bool IsInCapitals(OcrWord word) => !word.Text.Any(char.IsLower);
+
+    private static PixelRect RegionAround(List<OcrBox> column, PixelRect bounds)
+    {
         var area = OcrBox.Union(column);
         var scale = column.Max(button => button.Width) / BuyButtonWidth;
         return PixelRect.FromEdges(
@@ -78,6 +96,9 @@ public static class AuctionPopup
 
     private static string TextInside(OcrDocument document, PixelRect popup) =>
         string.Join('\n', document.Lines.Where(line => popup.Contains(line.Box.CenterX, line.Box.CenterY)).Select(line => line.Text));
+
+    public static bool LikelyShowsPopup(OcrDocument document) =>
+        AuctionParser.Parse(document).Table is not null || document.Lines.SelectMany(line => line.Words).Any(word => AuctionParser.IsBuyWord(word) && IsInCapitals(word));
 
     public static bool MightShowPopup(OcrDocument document) =>
         document.Lines.SelectMany(line => line.Words).Any(word => AuctionParser.IsBuyWord(word) || GameText.NormalizeOcr(word.Text) is "lot" or "prix");

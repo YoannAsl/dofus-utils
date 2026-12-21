@@ -15,6 +15,8 @@ internal sealed class GameScene : IScreenTextReader
 
     private readonly Dictionary<PixelImage, OcrDocument> documents = [];
 
+    public bool HidesSmallHeaders { get; set; }
+
     public List<(PixelRect Region, int Upscale)> Reads { get; } = [];
 
     public PixelImage Frame(params PlacedText[] texts)
@@ -35,7 +37,7 @@ internal sealed class GameScene : IScreenTextReader
     public Task<OcrDocument> ReadAsync(PixelImage frame, PixelRect region, int upscale, CancellationToken cancellation = default)
     {
         Reads.Add((region, upscale));
-        var visible = documents[frame].Lines.Where(line => line.Box.X >= region.X && line.Box.Y >= region.Y && line.Box.Right <= region.Right && line.Box.Bottom <= region.Bottom);
+        var visible = documents[frame].Lines.Where(line => line.Box.X >= region.X && line.Box.Y >= region.Y && line.Box.Right <= region.Right && line.Box.Bottom <= region.Bottom && !(HidesSmallHeaders && upscale == 1 && line.Text is "Lot" or "Prix"));
         return Task.FromResult(new OcrDocument([.. visible]));
     }
 

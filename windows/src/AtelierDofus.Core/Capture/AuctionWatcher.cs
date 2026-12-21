@@ -17,50 +17,145 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
     private const int MissesBeforeClosed = 2;
     private const int SearchPauseFactor = 4;
     private const long LargestAreaReadUpscaled = 1_200_000;
+    private const int LargestPartWidth = 1280;
+    private const int LargestPartHeight = 960;
+    private const int PartOverlap = 480;
     private static readonly TimeSpan ShortestSearchPause = TimeSpan.FromMilliseconds(600);
+    private static readonly TimeSpan LongestSearchPause = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan LongestTimeUnread = TimeSpan.FromSeconds(10);
 
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly FrameMotion motion = new();
     private OpenPopup? popup;
     private DateTimeOffset nextSearch;
+    private DateTimeOffset unreadSince = DateTimeOffset.MaxValue;
+    private IReadOnlyList<PixelRect> suspects = [];
+    private readonly List<AuctionReading> reported = [];
 
     public PixelRect? PopupRegion => popup?.Region;
 
     public async Task<WatchEvent?> ObserveAsync(PixelImage frame, PixelRect? overlay = null, CancellationToken cancellation = default)
     {
         motion.Observe(frame, overlay);
-        if (popup is not null && popup.Region.Intersect(frame.Bounds) != popup.Region)
+        if (popup is not null && popup.Region.Intersect(frame.Bounds) != popup.Region) return Close();
+        if (popup is not null && await FollowAsync(popup, frame, cancellation).ConfigureAwait(false) is { } seen) return seen;
+
+        var isReadingWell = popup is { IsClear: true };
+        if (await SearchAsync(frame, onlyIfOverdue: isReadingWell, cancellation).ConfigureAwait(false) is { } found && (popup is null || found.Reading.IsClear))
         {
-            popup = null;
-            return new WatchEvent.PopupClosed();
+            popup = new(found.Region);
+            popup.Accept(found, frame);
         }
-        return popup is null ? await SearchAsync(frame, cancellation).ConfigureAwait(false) : await FollowAsync(popup, frame, cancellation).ConfigureAwait(false);
-    }
-
-    private async Task<WatchEvent?> SearchAsync(PixelImage frame, CancellationToken cancellation)
-    {
-        var started = clock.GetUtcNow();
-        if (started < nextSearch || motion.FindSettledChange() is not { } change) return null;
-
-        var region = change.Expand(300, 260, 300, 160).Intersect(frame.Bounds);
-        var found = await FindPopupAsync(frame, region, cancellation).ConfigureAwait(false);
-        motion.MarkSettledChangeAsRead();
-        var ended = clock.GetUtcNow();
-        nextSearch = ended + TimeSpan.FromTicks(Math.Max(ShortestSearchPause.Ticks, (ended - started).Ticks * SearchPauseFactor));
-        if (found is null) return null;
-
-        popup = new(found.Region);
-        popup.Accept(found, frame);
         return null;
     }
 
-    private async Task<PopupReading?> FindPopupAsync(PixelImage frame, PixelRect region, CancellationToken cancellation)
+    private WatchEvent Close()
     {
-        var rough = await reader.ReadAsync(frame, region, 1, cancellation).ConfigureAwait(false);
-        if (AuctionPopup.Locate(rough, frame.Bounds) is { } located && await ReadBuyablePopupAsync(frame, located, cancellation).ConfigureAwait(false) is { } found) return found;
-        var deservesACloserLook = region.Area <= LargestAreaReadUpscaled && AuctionPopup.MightShowPopup(rough);
-        return deservesACloserLook ? await ReadBuyablePopupAsync(frame, region, cancellation).ConfigureAwait(false) : null;
+        popup = null;
+        reported.Clear();
+        return new WatchEvent.PopupClosed();
     }
+
+    private async Task<PopupReading?> SearchAsync(PixelImage frame, bool onlyIfOverdue, CancellationToken cancellation)
+    {
+        var started = clock.GetUtcNow();
+        var unread = motion.FindUnreadChange();
+        if (unread is null || unreadSince > started) unreadSince = started;
+        if (unread is null || started < nextSearch) return null;
+
+        PopupReading? found;
+        if (started - unreadSince >= LongestTimeUnread)
+        {
+            found = await FindPopupAsync(frame, unread.Value, cancellation).ConfigureAwait(false);
+            motion.MarkAsRead(frame.Bounds);
+            unreadSince = started;
+        }
+        else if (onlyIfOverdue)
+        {
+            return null;
+        }
+        else if (motion.FindSettledChange() is { } change)
+        {
+            found = await FindPopupAsync(frame, change, cancellation).ConfigureAwait(false);
+            motion.MarkSettledChangeAsRead();
+        }
+        else if (suspects.Where(motion.HasUnreadChangeIn).ToList() is { Count: > 0 } changed)
+        {
+            found = await ReadBestPopupAsync(frame, changed, cancellation).ConfigureAwait(false);
+            foreach (var suspect in changed) motion.MarkAsRead(suspect);
+        }
+        else
+        {
+            return null;
+        }
+        var ended = clock.GetUtcNow();
+        nextSearch = ended + TimeSpan.FromTicks(Math.Clamp((ended - started).Ticks * SearchPauseFactor, ShortestSearchPause.Ticks, LongestSearchPause.Ticks));
+        return found;
+    }
+
+    private async Task<PopupReading?> FindPopupAsync(PixelImage frame, PixelRect change, CancellationToken cancellation)
+    {
+        var region = change.Expand(300, 260, 300, 160).Intersect(frame.Bounds);
+        var tried = new List<PixelRect>();
+        PopupReading? best = null;
+
+        async Task<OcrDocument> LookInAsync(PixelRect area)
+        {
+            var rough = WithoutKnownPopup(await reader.ReadAsync(frame, area, 1, cancellation).ConfigureAwait(false));
+            var candidates = AuctionPopup.FindCandidates(rough, frame.Bounds).Where(candidate => !tried.Exists(candidate.IsNearly)).ToList();
+            tried.AddRange(candidates);
+            var found = await ReadBestPopupAsync(frame, candidates, cancellation).ConfigureAwait(false);
+            if (best is null || found is { Reading.IsClear: true }) best = found;
+            return rough;
+        }
+
+        var seen = await LookInAsync(region).ConfigureAwait(false);
+        if (region.Area <= LargestAreaReadUpscaled)
+        {
+            if (best is null && AuctionPopup.MightShowPopup(seen)) best = await ReadBestPopupAsync(frame, [region], cancellation).ConfigureAwait(false);
+        }
+        else if (best is not { Reading.IsClear: true } && (seen.Lines.Count == 0 || AuctionPopup.LikelyShowsPopup(seen)))
+        {
+            foreach (var part in PartsOf(region))
+            {
+                await LookInAsync(part).ConfigureAwait(false);
+                if (best is { Reading.IsClear: true }) break;
+            }
+        }
+        suspects = tried;
+        return best;
+    }
+
+    private OcrDocument WithoutKnownPopup(OcrDocument document) =>
+        popup is null ? document : new([.. document.Lines.Where(line => !popup.Region.Contains(line.Box.CenterX, line.Box.CenterY))]);
+
+    private static IEnumerable<PixelRect> PartsOf(PixelRect region) =>
+        from row in Split(region.Y, region.Height, LargestPartHeight)
+        from column in Split(region.X, region.Width, LargestPartWidth)
+        select new PixelRect(column.Start, row.Start, column.Length, row.Length);
+
+    private static IEnumerable<(int Start, int Length)> Split(int start, int length, int longest)
+    {
+        if (length <= longest) return [(start, length)];
+        var count = (length - PartOverlap + longest - PartOverlap - 1) / (longest - PartOverlap);
+        var step = (length - PartOverlap) / count;
+        return Enumerable.Range(0, count).Select(part => (start + part * step, part == count - 1 ? length - part * step : step + PartOverlap));
+    }
+
+    private async Task<PopupReading?> ReadBestPopupAsync(PixelImage frame, IReadOnlyList<PixelRect> regions, CancellationToken cancellation)
+    {
+        PopupReading? best = null;
+        foreach (var region in regions)
+        {
+            if (await ReadBuyablePopupAsync(frame, region, cancellation).ConfigureAwait(false) is not { } found || IsAlreadyKnown(found)) continue;
+            if (found.Reading.IsClear) return found;
+            best ??= found;
+        }
+        return best;
+    }
+
+    private bool IsAlreadyKnown(PopupReading found) =>
+        (popup is not null && popup.Region.Contains(found.Region.X + found.Region.Width / 2, found.Region.Y + found.Region.Height / 2)) || reported.Exists(found.Reading.SameTextAs);
 
     private async Task<PopupReading?> ReadBuyablePopupAsync(PixelImage frame, PixelRect region, CancellationToken cancellation) =>
         await AuctionPopup.ReadInAsync(reader, frame, region, cancellation).ConfigureAwait(false) is { Reading.ShowsBuyButtons: true } found ? found : null;
@@ -77,10 +172,11 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
         }
         else if (open.CountMiss() >= MissesBeforeClosed)
         {
-            popup = null;
-            return new WatchEvent.PopupClosed();
+            return Close();
         }
-        return open.TakeStableReading();
+        var stable = open.TakeStableReading();
+        if (stable is not null) reported.Add(stable.Reading);
+        return stable;
     }
 
     private sealed class OpenPopup(PixelRect region)
@@ -92,6 +188,8 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
         private bool reported;
 
         public PixelRect Region { get; private set; } = region;
+
+        public bool IsClear => reading is { IsClear: true };
 
         public bool LooksUnchangedIn(PixelImage frame) => lastReadPixels is not null && !PixelDifference.ShowsNewContent(lastReadPixels, frame, Region);
 
@@ -119,7 +217,7 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
             return ++misses;
         }
 
-        public WatchEvent? TakeStableReading()
+        public WatchEvent.PopupRead? TakeStableReading()
         {
             if (reading is null || lastReadPixels is null || reported) return null;
             var needed = reading.IsClear ? MatchingReadsWhenClear : MatchingReadsWhenUnclear;

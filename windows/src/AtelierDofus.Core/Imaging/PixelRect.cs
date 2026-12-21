@@ -21,5 +21,7 @@ public readonly record struct PixelRect(int X, int Y, int Width, int Height)
 
     public PixelRect Expand(int left, int top, int right, int bottom) => FromEdges(X - left, Y - top, Right + right, Bottom + bottom);
 
+    public bool IsNearly(PixelRect other) => Math.Abs(X - other.X) < 24 && Math.Abs(Y - other.Y) < 24 && Math.Abs(Right - other.Right) < 24 && Math.Abs(Bottom - other.Bottom) < 24;
+
     public bool Contains(double x, double y) => x >= X && x < Right && y >= Y && y < Bottom;
 }

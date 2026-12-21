@@ -202,6 +202,102 @@ public sealed class AuctionWatcherTests : IDisposable
         Assert.Equal(place, place.Intersect(game));
     }
 
+    [Fact]
+    public async Task Finds_a_popup_opening_with_a_new_screen_despite_buying_offers_in_the_chat()
+    {
+        scene.HidesSmallHeaders = true;
+        await WatchAsync(scene.Frame(new PlacedText(RuneFo, 60, 40)), ticks: 5);
+        await WatchAsync(NewScreen(), ticks: 5);
+        var outcomes = await WatchAsync(NewScreen(Popup(Wheat), BuyingOffers), ticks: 5);
+
+        Assert.Equal("Blé", Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes)).Price.Item.Name);
+    }
+
+    [Fact]
+    public async Task Finds_a_popup_already_open_when_switching_to_another_game_window()
+    {
+        scene.HidesSmallHeaders = true;
+
+        Assert.IsType<CaptureOutcome.Saved>(Assert.Single(await WatchAsync(scene.Frame(Popup(Wheat), BuyingOffers), ticks: 5)));
+    }
+
+    [Fact]
+    public async Task Finds_a_popup_while_everything_moves_around_it()
+    {
+        for (var tick = 0; tick < 10; tick++) await WatchAsync(WithMovement(scene.Frame(), tick), ticks: 1);
+        var outcomes = new List<CaptureOutcome>();
+        for (var tick = 0; tick < 8; tick++) outcomes.AddRange(await WatchAsync(WithMovement(scene.Frame(Popup(Wheat)), tick, spared: PopupArea), ticks: 1));
+
+        Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes));
+    }
+
+    [Fact]
+    public async Task Finds_a_popup_that_never_stops_moving_within_twelve_seconds()
+    {
+        for (var tick = 0; tick < 10; tick++) await WatchAsync(WithMovement(scene.Frame(), tick), ticks: 1);
+        var outcomes = new List<CaptureOutcome>();
+        for (var tick = 0; tick < 30; tick++) outcomes.AddRange(await WatchAsync(WithMovement(scene.Frame(Popup(Wheat)), tick), ticks: 1));
+
+        Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes));
+    }
+
+    [Fact]
+    public async Task Continuous_movement_without_a_popup_is_read_only_now_and_then()
+    {
+        for (var tick = 0; tick < 100; tick++) await WatchAsync(WithMovement(scene.Frame(), tick), ticks: 1);
+
+        const int checksInFortySeconds = 4, partsOfTheScreen = 4;
+        Assert.InRange(scene.Reads.Count, 1, (checksInFortySeconds + 1) * partsOfTheScreen);
+    }
+
+    [Fact]
+    public async Task Finds_a_popup_whose_buttons_arrive_late()
+    {
+        var withoutButtons = new OcrDocument([.. Wheat.Lines.Where(line => line.Text != "ACHETER")]);
+        await WatchAsync(scene.Frame(), ticks: 3);
+        await WatchAsync(scene.Frame(Popup(withoutButtons)), ticks: 6);
+        Assert.Empty(prices.All);
+
+        var outcomes = await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 6);
+        Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes));
+    }
+
+    [Fact]
+    public async Task Finds_a_second_popup_opened_beside_the_first()
+    {
+        await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5);
+        var both = scene.Frame(Popup(Wheat), new PlacedText(RuneFo, 60, 40));
+        var outcomes = await WatchAsync(both, ticks: 32);
+
+        Assert.Equal("Rune Fo", Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes)).Price.Item.Name);
+        Assert.Empty(await WatchAsync(both, ticks: 60));
+    }
+
+    private static readonly PixelRect PopupArea = new(660, 260, 460, 460);
+
+    private static PlacedText BuyingOffers => new(new([.. Enumerable.Range(0, 6).Select(line =>
+        new OcrLine("Achète rune pa", [new("Achète", new(0, line * 24, 46, 12)), new("rune", new(52, line * 24, 30, 12)), new("pa", new(88, line * 24, 16, 12))]))]), 30, 780);
+
+    private PixelImage NewScreen(params PlacedText[] texts)
+    {
+        var frame = scene.Frame(texts);
+        for (var y = 0; y < frame.Height; y += 32) GameScene.Fill(frame, new(texts.Length * 8, y, frame.Width, 4), texts.Length == 0 ? 0xFF204060 : 0xFF604020);
+        return frame;
+    }
+
+    private static PixelImage WithMovement(PixelImage frame, int tick, PixelRect? spared = null)
+    {
+        for (var y = 4; y < frame.Height; y += 32)
+        {
+            for (var x = 4; x < frame.Width; x += 32)
+            {
+                var sprite = new PixelRect(x, y, 16, 16);
+                if (spared?.Intersects(sprite) != true) GameScene.Fill(frame, sprite, tick % 2 == 0 ? 0xFFC08040 : 0xFF4080C0);
+            }
+        }
+        return frame;
+    }
+
     private static PlacedText Popup(OcrDocument document) => new(document, 700, 300);
 
     private static OcrDocument With(OcrDocument document, string word, string replacement) =>

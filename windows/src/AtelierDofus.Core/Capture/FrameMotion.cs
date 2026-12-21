@@ -29,11 +29,23 @@ public sealed class FrameMotion
         for (var tile = 0; tile < changedNow.Length; tile++) waitingToBeRead[tile] |= changedNow[tile];
     }
 
-    public PixelRect? FindSettledChange() => SettledTiles() is { Count: > 0 } tiles ? BoundsOf(tiles) : null;
+    public PixelRect? FindSettledChange() => BoundsOf(SettledTiles());
+
+    public PixelRect? FindUnreadChange() => BoundsOf([.. Enumerable.Range(0, waitingToBeRead.Length).Where(tile => waitingToBeRead[tile])]);
+
+    public bool HasUnreadChangeIn(PixelRect area) => Enumerable.Range(0, waitingToBeRead.Length).Any(tile => waitingToBeRead[tile] && TileBounds(tile).Intersects(area));
 
     public void MarkSettledChangeAsRead()
     {
         foreach (var tile in SettledTiles()) waitingToBeRead[tile] = false;
+    }
+
+    public void MarkAsRead(PixelRect area)
+    {
+        for (var tile = 0; tile < waitingToBeRead.Length; tile++)
+        {
+            if (TileBounds(tile).Intersects(area)) waitingToBeRead[tile] = false;
+        }
     }
 
     private void StartOver(PixelImage frame)
@@ -116,5 +128,5 @@ public sealed class FrameMotion
 
     private PixelRect TileBounds(int tile) => new(tile % columns * TileSize, tile / columns * TileSize, TileSize, TileSize);
 
-    private PixelRect BoundsOf(List<int> tiles) => tiles.Select(TileBounds).Aggregate((all, tile) => all.Union(tile));
+    private PixelRect? BoundsOf(List<int> tiles) => tiles.Count == 0 ? null : tiles.Select(TileBounds).Aggregate((all, tile) => all.Union(tile));
 }

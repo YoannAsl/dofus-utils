@@ -33,6 +33,9 @@ The tools run as a web app beside a local Python server. A browser cannot see th
 - The app looks only while Dofus is the foreground window, every 400 ms. Dofus is found by process name (ADR 5).
 - Frames are compared in 64 px tiles. OCR runs only on an area that changed and then settled, so moving characters and effects rarely cause a read.
 - The popup is found by its « ACHETER » buttons at 1×, then only its area is read at 2×. Reading a whole 2560×1440 screen at 2× costs about eight times the CPU of reading the popup.
+- « Achète » in the chat looks like a buy button. Every place that could be a popup is therefore read, clear readings first. Trying only the longest column of buttons lost 4 of 31 real popups when the whole screen was read at once.
+- When a large area hints at a popup but none is found, it is read again in overlapping parts.
+- A change too small or too restless to settle is still read after 10 seconds, so a popup is not lost because something keeps moving. This also runs while a popup is open, to notice a second one beside it.
 - A price is saved after two matching looks, and only when the item and price are unambiguous. A popup left open counts once; a new price or another item counts again. An unclear popup saves nothing and waits in the app for review.
 - The overlay never takes focus, stays clear of the popup, and is left out of the change check so it does not trigger a read. Undo restores the previous price.
 
