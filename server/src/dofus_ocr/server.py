@@ -17,6 +17,7 @@ from . import births as births_module
 from .births import BirthWatcher, event_to_dict
 from .smithmagic import SmithmagicWatcher, reading_to_dict
 from .parser import parse_auction_ocr, result_to_dict
+from .shared_data import SharedData, SharedDataUnavailable, default_data_dir
 from .windows_ocr import recognize_file, recognize_file_upscaled
 from . import windows_ocr
 
@@ -30,6 +31,9 @@ BIRTHS_WAIT_SECONDS = 20.0
 SMITHMAGIC_PATH = "/api/smithmagic"
 SMITHMAGIC_WAIT_SECONDS = 20.0
 CLIPBOARD_PATH = "/api/clipboard"
+DATA_PATH = "/api/data"
+DATA_MERGE_PATH = "/api/data/merge"
+MAX_DATA_BYTES = 25 * 1024 * 1024
 MOUNT_NAME = re.compile(r"^[MF][A-Z]{12}$")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -50,12 +54,13 @@ class RunesOcrHandler(SimpleHTTPRequestHandler):
     capture_session: str
     birth_watcher: BirthWatcher
     smithmagic_watcher: SmithmagicWatcher
+    shared_data: SharedData
 
     def log_message(self, format: str, *args) -> None:
         return
 
     def end_headers(self) -> None:
-        if self.path.split("?", 1)[0] in (CAPTURES_PATH, BIRTHS_PATH, SMITHMAGIC_PATH):
+        if self.path.split("?", 1)[0] in (CAPTURES_PATH, BIRTHS_PATH, SMITHMAGIC_PATH, DATA_PATH, DATA_MERGE_PATH):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
@@ -74,6 +79,10 @@ class RunesOcrHandler(SimpleHTTPRequestHandler):
             if self._allow_capture_request():
                 self._send_smithmagic(query)
             return
+        if path == DATA_PATH:
+            if self._allow_app_request():
+                self._send_shared_data(query)
+            return
         if path == "/api/health":
             self._send_json(build_health_payload())
             return
@@ -89,6 +98,10 @@ class RunesOcrHandler(SimpleHTTPRequestHandler):
         if path == CLIPBOARD_PATH:
             if self._allow_app_request():
                 self._write_clipboard()
+            return
+        if path in (DATA_PATH, DATA_MERGE_PATH):
+            if self._allow_app_request():
+                self._write_shared_data(path)
             return
         if path not in (OCR_PATH, OCR_TEXT_PATH, CAPTURES_PATH):
             self.send_error(404, "Not found")
@@ -151,6 +164,31 @@ class RunesOcrHandler(SimpleHTTPRequestHandler):
             return
         self.send_response(204)
         self.end_headers()
+
+    def _send_shared_data(self, query: str) -> None:
+        try:
+            self._send_json(self.shared_data.read(parse_qs(query).get("after", [""])[0]))
+        except SharedDataUnavailable as unavailable:
+            self._send_json({"available": False, "reason": unavailable.reason})
+
+    def _write_shared_data(self, path: str) -> None:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if not 0 < length <= MAX_DATA_BYTES:
+                raise ValueError("invalid body length")
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError("the body must be an object")
+            if path == DATA_MERGE_PATH:
+                self._send_json(self.shared_data.merge(payload.get("browser"), payload.get("data"), payload.get("confirmed") is True))
+                return
+            if not isinstance(payload.get("changes"), list):
+                raise ValueError("changes must be a list")
+            self._send_json(self.shared_data.apply(payload["changes"]))
+        except SharedDataUnavailable as unavailable:
+            self._send_json({"available": False, "reason": unavailable.reason}, status=503)
+        except (ValueError, AttributeError, TypeError) as error:
+            self._send_json({"error": str(error)}, status=400)
 
     def _send_births(self, query: str) -> None:
         cursor = parse_qs(query).get("after", [""])[0]
@@ -284,6 +322,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=default_static_dir(),
         help="Directory containing the built runes web app. Defaults to front/dist.",
     )
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=default_data_dir(),
+        help="Folder holding the Windows app's atelier.db. Defaults to %%LOCALAPPDATA%%\\AtelierDofus.",
+    )
     return parser
 
 
@@ -292,13 +336,14 @@ def default_static_dir() -> Path:
     return workspace_root / "front" / "dist"
 
 
-def make_handler(static_dir: Path):
+def make_handler(static_dir: Path, data_dir: Path | None = None):
     class Handler(RunesOcrHandler):
         captures = deque(maxlen=10)
         captures_lock = Lock()
         capture_session = uuid4().hex
         birth_watcher = BirthWatcher()
         smithmagic_watcher = SmithmagicWatcher()
+        shared_data = SharedData(data_dir)
 
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(static_dir), **kwargs)
@@ -335,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
     if not (static_dir / "index.html").exists():
         parser.error(f"static directory does not contain index.html: {static_dir} (run npm run build in front)")
 
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(static_dir))
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(static_dir, args.data_dir.expanduser().resolve() if args.data_dir else None))
     url = f"http://{args.host}:{server.server_port}/"
     safe_print(f"Serving Atelier Runes with OCR at {url}")
     safe_print(f"OCR module: {Path(windows_ocr.__file__).resolve()}")
