@@ -8,6 +8,7 @@
         <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
         <views:VisibleWhenPresentConverter x:Key="VisibleWhenPresent" />
         <views:FrenchNumberConverter x:Key="FrenchNumber" />
+        <views:ItemIconConverter x:Key="ItemIcon" />
 
         <DataTemplate DataType="{x:Type viewModels:PricesViewModel}">
             <views:PricesPage />

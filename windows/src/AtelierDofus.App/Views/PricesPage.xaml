@@ -51,7 +51,7 @@
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top">
                     <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DataContext.CloseDetailCommand, ElementName=Page}" Content="Fermer" />
-                    <Image Width="40" Height="40" Margin="0,0,12,0" Source="{Binding Item.IconUrl, TargetNullValue={x:Null}}" />
+                    <Image Width="40" Height="40" Margin="0,0,12,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
                     <StackPanel>
                         <Button Command="{Binding DataContext.CopyNameCommand, ElementName=Page}" CommandParameter="{Binding Item}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
                             <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Item.Name}" />
@@ -76,7 +76,7 @@
                                         <ColumnDefinition Width="140" />
                                         <ColumnDefinition Width="150" />
                                     </Grid.ColumnDefinitions>
-                                    <Image Width="26" Height="26" HorizontalAlignment="Left" Source="{Binding Item.IconUrl, TargetNullValue={x:Null}}" />
+                                    <Image Width="26" Height="26" HorizontalAlignment="Left" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
                                     <Button Grid.Column="1" HorizontalAlignment="Left" Command="{Binding DataContext.CopyNameCommand, ElementName=Page}" CommandParameter="{Binding Item}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
                                         <TextBlock Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" />
                                     </Button>
@@ -100,7 +100,7 @@
                             <DataTemplate>
                                 <Button Margin="8,0" HorizontalAlignment="Left" Command="{Binding DataContext.OpenCommand, ElementName=Page}" CommandParameter="{Binding}" Style="{StaticResource LinkButton}">
                                     <StackPanel Orientation="Horizontal">
-                                        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, TargetNullValue={x:Null}}" />
+                                        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
                                         <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
                                     </StackPanel>
                                 </Button>
