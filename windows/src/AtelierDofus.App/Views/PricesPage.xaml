@@ -65,7 +65,7 @@
                     <TextBlock Margin="16,0,0,0" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="{Binding RecipeStatus}" />
                 </StackPanel>
                 <ScrollViewer Margin="0,12,0,0" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl AutomationProperties.Name="Ingrédients de la recette" ItemsSource="{Binding Ingredients}">
+                    <ItemsControl Margin="0,0,20,0" AutomationProperties.Name="Ingrédients de la recette" ItemsSource="{Binding Ingredients}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid Margin="0,2">
@@ -95,10 +95,10 @@
             <DataGrid AutoGenerateColumns="False" AutomationProperties.Name="Prix des objets" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False"
                       CanUserSortColumns="{Binding CanSort}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" ItemsSource="{Binding Rows}" RowHeight="44" SelectionMode="Single" SelectionUnit="FullRow">
                 <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="*" MinWidth="220" Header="Objet" SortMemberPath="Name">
+                    <DataGridTemplateColumn Width="*" MinWidth="170" Header="Objet" SortMemberPath="Name">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Button HorizontalAlignment="Left" Command="{Binding DataContext.OpenCommand, ElementName=Page}" CommandParameter="{Binding}" Style="{StaticResource LinkButton}">
+                                <Button Margin="8,0" HorizontalAlignment="Left" Command="{Binding DataContext.OpenCommand, ElementName=Page}" CommandParameter="{Binding}" Style="{StaticResource LinkButton}">
                                     <StackPanel Orientation="Horizontal">
                                         <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, TargetNullValue={x:Null}}" />
                                         <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
@@ -107,31 +107,31 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="180" Header="Type" SortMemberPath="TypeName">
+                    <DataGridTemplateColumn Width="150" MinWidth="90" Header="Type" SortMemberPath="TypeName">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBlock VerticalAlignment="Center" Text="{Binding TypeName}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Margin="4,0" VerticalAlignment="Center" Text="{Binding TypeName}" TextTrimming="CharacterEllipsis" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="90" Header="Niveau" SortMemberPath="Level">
+                    <DataGridTemplateColumn Width="80" MinWidth="70" Header="Niveau" SortMemberPath="Level">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBlock VerticalAlignment="Center" Text="{Binding Level, Converter={StaticResource FrenchNumber}}" />
+                                <TextBlock Margin="4,0" VerticalAlignment="Center" Text="{Binding Level, Converter={StaticResource FrenchNumber}}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="150" Header="Prix HDV (k/u)" SortMemberPath="Price">
+                    <DataGridTemplateColumn Width="150" MinWidth="130" Header="Prix HDV (k/u)" SortMemberPath="Price">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <views:PriceBox VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat=Prix HDV · {0}}" Price="{Binding Price}" />
+                                <views:PriceBox Margin="4,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat=Prix HDV · {0}}" Price="{Binding Price}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="150" Header="Coût de craft (k)" SortMemberPath="CraftCostValue">
+                    <DataGridTemplateColumn Width="150" MinWidth="130" Header="Coût de craft (k)" SortMemberPath="CraftCostValue">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding CraftCostText}" ToolTip="{Binding CraftCostHint}" />
+                                <TextBlock Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding CraftCostText}" ToolTip="{Binding CraftCostHint}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>

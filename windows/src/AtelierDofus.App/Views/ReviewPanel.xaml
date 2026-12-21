@@ -30,7 +30,7 @@
                     <DataTemplate>
                         <StackPanel>
                             <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Level, StringFormat=Niv. {0}}" />
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Level, StringFormat=Niv. {0}}" Visibility="{Binding Level, Converter={StaticResource VisibleWhenPresent}}" />
                         </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
