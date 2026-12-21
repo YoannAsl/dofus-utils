@@ -72,7 +72,8 @@ public partial class App : Application
         var prices = new PriceStore(database);
         var log = new TradeLog(database, prices);
         var sessions = new SmithmagicSessionStore(database, log);
-        Own(new SharedDataWatch(prices, log, sessions));
+        var crafts = new CraftListStore(database);
+        Own(new SharedDataWatch(prices, log, sessions, crafts));
         var knownItems = new KnownItemStore(database);
         var catalog = new DofusDbClient(Own(DofusDbClient.CreateHttpClient()));
         var notifications = new Notifications();
@@ -96,7 +97,7 @@ public partial class App : Application
         ShellViewModel? shell = null;
         Section? pricesSection = null;
         Section? trackingSection = null;
-        var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), notifications);
+        var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), crafts, notifications);
         void OpenPrices(GameItem item)
         {
             pricesPage.ShowDetail(item);
@@ -112,10 +113,12 @@ public partial class App : Application
             shell!.Current = trackingSection!;
         });
 
+        var craftPage = new CraftListViewModel(crafts, prices, book, catalog, items, notifications);
+
         pricesSection = new("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
         shell = new ShellViewModel(
-            [pricesSection, new("Calcul de brisage", "\uE8EF", shatterPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
+            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Calcul de brisage", "\uE8EF", shatterPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
             new ReviewsViewModel(capture, matcher, notifications),
             notifications,
             settings,

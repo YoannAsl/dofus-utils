@@ -22,17 +22,19 @@ public sealed partial class PricesViewModel : ObservableObject
     private readonly PriceStore prices;
     private readonly KnownItemStore knownItems;
     private readonly BackupTransfer transfer;
+    private readonly CraftListStore crafts;
     private readonly Notifications notifications;
     private readonly PriceBook book;
     private IReadOnlyList<ItemType> itemTypes = [];
     private CancellationTokenSource? loading;
 
-    public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, Notifications notifications)
+    public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, CraftListStore crafts, Notifications notifications)
     {
         this.catalog = catalog;
         this.prices = prices;
         this.knownItems = knownItems;
         this.transfer = transfer;
+        this.crafts = crafts;
         this.notifications = notifications;
         book = new(prices, knownItems);
         Category = Categories[0];
@@ -135,6 +137,13 @@ public sealed partial class PricesViewModel : ObservableObject
 
     [RelayCommand]
     private void CloseDetail() => Detail = null;
+
+    [RelayCommand]
+    private void AddToCraftList(GameItem item)
+    {
+        crafts.Add(item);
+        notifications.Show($"Ajouté à la liste de craft · {item.Name}");
+    }
 
     public void ShowDetail(GameItem item, string typeName = "")
     {

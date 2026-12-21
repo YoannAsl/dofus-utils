@@ -16,6 +16,12 @@ public static class Table
 
     public static readonly DependencyProperty HighlightProperty = DependencyProperty.RegisterAttached("Highlight", typeof(string), typeof(Table), new(null, (target, _) => ExtendOnceLoaded((DataGrid)target)));
 
+    public static readonly DependencyProperty AlignsNumbersProperty = DependencyProperty.RegisterAttached("AlignsNumbers", typeof(bool), typeof(Table), new(false, (target, _) => ExtendOnceLoaded((DataGrid)target)));
+
+    public static bool GetAlignsNumbers(DataGrid grid) => (bool)grid.GetValue(AlignsNumbersProperty);
+
+    public static void SetAlignsNumbers(DataGrid grid, bool value) => grid.SetValue(AlignsNumbersProperty, value);
+
     public static bool GetHoldsNumbers(DataGridColumn column) => (bool)column.GetValue(HoldsNumbersProperty);
 
     public static void SetHoldsNumbers(DataGridColumn column, bool value) => column.SetValue(HoldsNumbersProperty, value);

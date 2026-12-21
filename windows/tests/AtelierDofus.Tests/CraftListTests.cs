@@ -1,0 +1,109 @@
+using AtelierDofus.App.ViewModels;
+using AtelierDofus.Core.Items;
+using AtelierDofus.Core.Storage;
+
+namespace AtelierDofus.Tests;
+
+public sealed class CraftListTests : IDisposable
+{
+    private static readonly GameItem Ring = new(7, "Anneau Brûlé", 60, HasRecipe: true);
+    private static readonly GameItem Hat = new(8, "Chapeau Brisé", 50, HasRecipe: true);
+
+    private readonly TemporaryData data = new();
+    private readonly AtelierDatabase database;
+    private readonly PriceStore prices;
+    private readonly CraftListStore store;
+    private readonly Notifications notifications = new();
+    private readonly FakeDofusDb dofusDb = new();
+    private readonly CraftListViewModel page;
+
+    public CraftListTests()
+    {
+        dofusDb.Recipes[7] = [(300, 2), (301, 1)];
+        dofusDb.Recipes[8] = [(301, 4)];
+        database = data.Open();
+        prices = new(database);
+        store = new(database);
+        var client = dofusDb.Client();
+        page = new(store, prices, new PriceBook(prices, new KnownItemStore(database)), client, new(client, new ItemCatalogue(client, data.Directory.CatalogueFile)), notifications);
+    }
+
+    public void Dispose()
+    {
+        database.Dispose();
+        data.Dispose();
+    }
+
+    [Fact]
+    public void Adds_up_ingredients_shared_by_several_items()
+    {
+        Add(Ring, Ring, Hat);
+        Assert.Equal(["2", "1"], page.Lines.Select(line => line.QuantityText));
+        Assert.Equal([(300, "4"), (301, "6")], page.Shopping.Select(line => (line.Item.Id, line.QuantityText)));
+        Assert.Equal(("–", "Incomplet · 2 prix manquants"), (page.TotalText, page.TotalNote));
+
+        page.Shopping[0].Price = 10;
+        Assert.Equal(("≥ 40 k", "≥ 20 k", "1 prix manquant"), (page.TotalText, page.Lines[0].UnitCostText, page.Lines[0].MissingText));
+        page.Shopping[1].Price = 5;
+        Assert.Equal(("70 k", "50 k", "Prix manquant"), (page.TotalText, page.Lines[0].SubtotalText, new ShoppingLineViewModel(new(Ring, 1, null), null!).SubtotalText));
+    }
+
+    [Fact]
+    public void Shows_only_the_chosen_groups_and_adds_into_the_only_one()
+    {
+        Add(Ring, Hat);
+        page.Lines[0].Group = "  Mode  du jour ";
+        Assert.Equal(["Tous", "Mode du jour", "Sans groupe"], page.Filters.Select(filter => filter.Label));
+
+        page.Filters[1].IsSelected = true;
+        Add(Hat);
+        Assert.Equal(["Anneau Brûlé", "Chapeau Brisé"], page.Lines.Select(line => line.Name));
+        Assert.All(page.Lines, line => Assert.Equal("Mode du jour", line.Group));
+        Assert.Equal("Vider ce groupe", page.ClearText);
+
+        page.ClearCommand.Execute(null);
+        Assert.Equal(CraftEntry.NoGroup, Assert.Single(store.Entries).Group);
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal(3, store.Entries.Count);
+    }
+
+    [Fact]
+    public void Keeps_the_quantity_when_the_typed_one_is_not_valid()
+    {
+        Add(Ring);
+        page.Lines[0].QuantityText = "12";
+        page.Lines[0].QuantityText = "";
+        Assert.Equal(12, store.Entries[0].Quantity);
+        page.Lines[0].RestoreQuantityCommand.Execute(null);
+        Assert.Equal("12", page.Lines[0].QuantityText);
+
+        page.Lines[0].SplitOneCommand.Execute(null);
+        Assert.Equal(["11", "1"], page.Lines.Select(line => line.QuantityText));
+    }
+
+    [Fact]
+    public void Offers_to_retry_a_recipe_that_could_not_be_read()
+    {
+        dofusDb.IsOffline = true;
+        Add(Ring);
+        Assert.Equal((true, "Recettes indisponibles", "Recette indisponible"), (page.HasFailed, page.TotalNote, page.Lines[0].UnitCostText));
+
+        dofusDb.IsOffline = false;
+        page.RetryCommand.Execute(null);
+        Assert.Equal((false, 2), (page.HasFailed, page.Shopping.Count));
+    }
+
+    [Fact]
+    public void Follows_what_the_site_writes()
+    {
+        Add(Ring);
+        using (var site = AtelierDatabase.Open(data.Directory)) new CraftListStore(site).SetQuantity(store.Entries[0].Key, 9);
+        store.PickUpExternalChanges();
+        Assert.Equal("9", page.Lines[0].QuantityText);
+    }
+
+    private void Add(params GameItem[] items)
+    {
+        foreach (var item in items) page.Picker.PickCommand.Execute(item);
+    }
+}

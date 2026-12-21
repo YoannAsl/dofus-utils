@@ -79,16 +79,37 @@ Everything the site does, read from its code, and where it stands in the Windows
 - [x] Search by name or id, by category and type, 50 per page; retry when DofusDB is down.
 - [x] Price, craft cost, « ≥ » with missing prices, item detail with its recipe and editable ingredient prices.
 - [x] Saved prices alone in one list. Only in the app.
-- [ ] Add an item to the craft list from its detail.
+- [x] Add an item to the craft list from its detail.
+- [x] Copy a name from its row or its detail.
+
+### How it was checked
+
+- `CraftListParityTests` compares the cost of random recipes with the site, missing prices included.
+- Screens looked at in the real app with real items, in both themes.
+
+### Differences
+
+- The two pages of the site are one page, with a category.
 
 ## 4. Liste de craft (`/crafts`)
 
-- [ ] Add an item; the same item in the same group adds to its quantity.
-- [ ] Quantity, group (typed or picked), split one unit onto its own line, remove.
-- [ ] Filter by one or several groups or « Sans groupe »; adding while one group is shown puts the item in it.
-- [ ] Clear the list or the groups shown.
-- [ ] Total cost, items, different resources; « ≥ » and missing prices; retry failed recipes.
-- [ ] Shopping list with editable prices and subtotals.
+- [x] Add an item; the same item in the same group adds to its quantity.
+- [x] Quantity, group (typed or picked), split one unit onto its own line, remove.
+- [x] Filter by one or several groups or « Sans groupe »; adding while one group is shown puts the item in it.
+- [x] Clear the list or the groups shown.
+- [x] Total cost, items, different resources; « ≥ » and missing prices; retry failed recipes.
+- [x] Shopping list with editable prices and subtotals.
+
+### How it was checked
+
+- `CraftListParityTests` plays the same random edits (add, quantity, group, split, remove) on the site's store and on the app's, and compares the list after each one, then the groups, the filter, the costs and the shopping list.
+- `CraftListTests` covers the page: groups, undo, wrong quantities, failed recipes and changes written by the site.
+- Screens looked at in the real app with real items, in both themes.
+
+### Differences
+
+- The two tables share one place, switched by « Objets à crafter » and « Ressources à acheter ».
+- Removing a line and clearing the list can be undone.
 
 ## 5. Items FM (`/items-fm`)
 

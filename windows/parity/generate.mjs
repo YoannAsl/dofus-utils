@@ -1,10 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { close, seeded } from "./site.mjs";
+import { crafts } from "./crafts.mjs";
 import { shatter } from "./shatter.mjs";
 import { tracking } from "./tracking.mjs";
 
-const AREAS = { tracking, shatter };
+const AREAS = { tracking, shatter, crafts };
 
 const [scale = "1", folder = path.resolve(import.meta.dirname, "../tests/AtelierDofus.Tests/Fixtures/parity"), seed = "1"] = process.argv.slice(2);
 mkdirSync(folder, { recursive: true });
