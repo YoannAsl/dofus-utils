@@ -10,6 +10,8 @@ public enum AuctionWarning
     TableNotFound,
     QuantitiesAssumed,
     QuantitiesMismatched,
+    PriceDigitsMissing,
+    PriceMissing,
 }
 
 public sealed record AuctionTable(OcrBox LotHeader, OcrBox PriceHeader, int BuyButtons);
@@ -21,6 +23,8 @@ public sealed record AuctionReading(
     IReadOnlyList<AuctionWarning> Warnings,
     AuctionTable? Table)
 {
+    public bool HasUnreadPrices => Warnings.Contains(AuctionWarning.PriceDigitsMissing) || Warnings.Contains(AuctionWarning.PriceMissing);
+
     public int? Level { get; init; }
 
     public string RawText { get; init; } = "";

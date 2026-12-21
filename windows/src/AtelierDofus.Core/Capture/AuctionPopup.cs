@@ -9,6 +9,7 @@ public sealed record PopupReading(AuctionReading Reading, PixelRect Region);
 public static class AuctionPopup
 {
     public const int SmallTextUpscale = 2;
+    private const int SecondLookUpscale = 3;
 
     private const double LotToPriceDistance = 212;
     private const double LeftOfLot = 25;
@@ -35,7 +36,15 @@ public static class AuctionPopup
 
     public static async Task<PopupReading?> ReadInAsync(IScreenTextReader reader, PixelImage frame, PixelRect region, CancellationToken cancellation = default)
     {
-        var document = await reader.ReadAsync(frame, region, SmallTextUpscale, cancellation).ConfigureAwait(false);
+        var first = await ReadOnceAsync(reader, frame, region, SmallTextUpscale, cancellation).ConfigureAwait(false);
+        if (first is not { Reading.HasUnreadPrices: true }) return first;
+        var second = await ReadOnceAsync(reader, frame, first.Region, SecondLookUpscale, cancellation).ConfigureAwait(false);
+        return second is { Reading.IsClear: true } ? second : first;
+    }
+
+    private static async Task<PopupReading?> ReadOnceAsync(IScreenTextReader reader, PixelImage frame, PixelRect region, int upscale, CancellationToken cancellation)
+    {
+        var document = await reader.ReadAsync(frame, region, upscale, cancellation).ConfigureAwait(false);
         var reading = AuctionParser.Parse(document);
         if (reading.Table is not { } table) return null;
         var popup = RegionOf(table, frame.Bounds);

@@ -33,10 +33,12 @@ internal static class PopupPainter
         canvas.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x4A, 0x5A, 0x3A)), null, new Rect(0, 0, width, height));
         if (popup is null) return;
 
-        void Write(string text, double left, double top, double size, FontWeight weight)
+        void Write(string text, double left, double top, double size, FontWeight weight) => WriteAligned(text, left, top, size, weight, TextAlignment.Left);
+
+        void WriteAligned(string text, double left, double top, double size, FontWeight weight, TextAlignment alignment)
         {
             var typeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, weight, FontStretches.Normal);
-            canvas.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, size, Brushes.White, 1), new Point(x + left, y + top));
+            canvas.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, size, Brushes.White, 1) { TextAlignment = alignment }, new Point(x + left, y + top));
         }
 
         canvas.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x2B, 0x2D, 0x45)), null, new Rect(x, y, 430, 395));
@@ -51,7 +53,7 @@ internal static class PopupPainter
             var top = 240 + row * 41;
             canvas.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x35, 0x38, 0x56)), null, new Rect(x + 60, y + top - 8, 350, 36));
             Write(popup.Lots[row].Quantity, 84, top, 13, FontWeights.SemiBold);
-            Write(popup.Lots[row].Price, 235, top, 13, FontWeights.SemiBold);
+            WriteAligned(popup.Lots[row].Price, 305, top, 13, FontWeights.SemiBold, TextAlignment.Right);
             Write("ACHETER", 328, top, 13, FontWeights.SemiBold);
         }
     }

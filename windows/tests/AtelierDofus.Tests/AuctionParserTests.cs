@@ -76,6 +76,83 @@ public class AuctionParserTests
         Assert.False(result.IsClear);
     }
 
+    [Theory]
+    [InlineData("3@66-73 288@102-123", 3288)]
+    [InlineData("9@66-73 920@76-97", 9920)]
+    [InlineData("34@80-94 28@99-113", 3428)]
+    [InlineData("3@66-73 44Z@76-97 288@102-123", 344288)]
+    public void A_price_with_a_lost_group_is_never_clear(string price, long read)
+    {
+        var result = Popup("27 948", "809 723", price, "65 956 132");
+
+        Assert.Equal(read, result.Lots[2].TotalPrice);
+        Assert.Contains(AuctionWarning.PriceDigitsMissing, result.Warnings);
+        Assert.False(result.IsClear);
+    }
+
+    [Fact]
+    public void A_price_on_the_same_line_as_its_button_is_read()
+    {
+        var result = Popup("27 948", "809 723", "3 442 288", "65 956 132 ACHETER");
+
+        Assert.Equal([27948, 809723, 3442288, 65956132], result.Lots.Select(lot => lot.TotalPrice));
+        Assert.True(result.IsClear);
+    }
+
+    [Fact]
+    public void A_price_split_over_two_lines_is_put_back_together()
+    {
+        var result = Popup("27 948", "809 723", "3 442|288", "65 956 132");
+
+        Assert.Equal(3442288, result.Lots[2].TotalPrice);
+        Assert.True(result.IsClear);
+    }
+
+    [Fact]
+    public void A_lot_whose_price_is_not_read_is_never_clear()
+    {
+        var result = Popup("27 948", "", "3 442 288", "65 956 132");
+
+        Assert.Contains(AuctionWarning.PriceMissing, result.Warnings);
+        Assert.False(result.IsClear);
+    }
+
+    private static AuctionReading Popup(params string[] prices)
+    {
+        var lines = new List<OcrLine> { Line(0, "Bois@24-60"), Line(24, "Niv.@24-50 1@55-60"), Line(150, "Lot@0-20"), Line(150, "Prix@212-236") };
+        foreach (var (row, price) in prices.Index())
+        {
+            var y = 190 + row * 41;
+            lines.Add(Line(y, $"{new[] { 1, 10, 100, 1000 }[row]}@14-40"));
+            if (!price.EndsWith("ACHETER", StringComparison.Ordinal)) lines.Add(Line(y, "ACHETER@259-315"));
+            lines.AddRange(price.Split('|', StringSplitOptions.RemoveEmptyEntries).Select((part, index) => Line(y, Placed(part, index == 0 && price.Contains('|') ? 26 : 0))));
+        }
+        return AuctionParser.Parse(new(lines));
+    }
+
+    private static string Placed(string text, int shift)
+    {
+        if (text.Contains('@')) return string.Join(' ', text.Split(' ').Select(word => $"{word.Split('@')[0]}@{int.Parse(word.Split('@')[1].Split('-')[0]) + 113}-{int.Parse(word.Split('-')[1]) + 113}"));
+        var right = 236 - shift;
+        var placed = new List<string>();
+        foreach (var word in text.Split(' ').Where(word => word != "ACHETER").Reverse())
+        {
+            placed.Insert(0, $"{word}@{right - word.Length * 7}-{right}");
+            right -= word.Length * 7 + 5;
+        }
+        return string.Join(' ', text.EndsWith("ACHETER", StringComparison.Ordinal) ? placed.Append("ACHETER@259-315") : placed);
+    }
+
+    private static OcrLine Line(double y, string words)
+    {
+        var placed = words.Split(' ').Select(word =>
+        {
+            var edges = word.Split('@')[1].Split('-').Select(double.Parse).ToArray();
+            return new OcrWord(word.Split('@')[0], new(edges[0], y, edges[1] - edges[0], 10));
+        }).ToList();
+        return new(string.Join(' ', placed.Select(word => word.Text)), placed);
+    }
+
     private static void AssertPopup(string fixture, string nameEnd, params LotOffer[] lots)
     {
         var result = AuctionParser.Parse(Repository.OcrFixture(fixture));

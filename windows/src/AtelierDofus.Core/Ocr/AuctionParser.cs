@@ -8,7 +8,12 @@ public static partial class AuctionParser
     private static readonly int[] DofusLots = [1, 10, 100, 1000];
     private static readonly string[] NotItemNames = ["lot", "prix", "quantite", "acheter"];
 
+    private const double SameRow = 8;
+    private const double WidestGapInHeights = 1.5;
+
     private readonly record struct Row<T>(double Y, T Value);
+
+    private sealed record ReadNumber(long Value, bool HasMissingDigits, OcrBox Box);
 
     public static AuctionReading Parse(OcrDocument document)
     {
@@ -20,10 +25,15 @@ public static partial class AuctionParser
 
         var warnings = new List<AuctionWarning>();
         var auctionLines = LinesAroundTable(lines, lotHeader, priceHeader);
-        var priceRows = ExtractPriceRows(auctionLines, priceHeader);
-        var quantities = ResolveQuantities(ExtractQuantityRows(auctionLines, lotHeader), priceRows, warnings);
+        var buttons = ExtractActionRows(auctionLines, priceHeader);
+        var prices = ExtractPrices(auctionLines, priceHeader, buttons);
+        var priceRows = prices.ConvertAll(price => new Row<long>(price.Y, price.Value.Value));
+        var quantityRows = ExtractQuantityRows(auctionLines, lotHeader);
+        if (prices.Any(price => price.Value.HasMissingDigits) || !EndOnTheSameColumn(prices)) warnings.Add(AuctionWarning.PriceDigitsMissing);
+        if (buttons.Count > prices.Count || quantityRows.Count > prices.Count) warnings.Add(AuctionWarning.PriceMissing);
+        var quantities = ResolveQuantities(quantityRows, priceRows, warnings);
         var lots = quantities.Zip(priceRows, (quantity, price) => new LotOffer(quantity, price.Value)).ToList();
-        var table = new AuctionTable(lotHeader, priceHeader, ExtractActionRows(auctionLines, priceHeader).Count);
+        var table = new AuctionTable(lotHeader, priceHeader, buttons.Count);
         return new(ExtractItemName(auctionLines), ExtractDisplayedAverage(auctionLines), lots, warnings, table) { Level = ExtractLevel(auctionLines) };
     }
 
@@ -54,8 +64,8 @@ public static partial class AuctionParser
     private static List<OcrLine> LinesAroundTable(IReadOnlyList<OcrLine> lines, OcrBox lotHeader, OcrBox priceHeader)
     {
         var actionRows = ExtractActionRows(lines, priceHeader);
-        var bottom = actionRows.Count > 0 ? actionRows.Max(row => row.Value.Box.Bottom) + 24 : lotHeader.Y + 240;
-        var right = actionRows.Count > 0 ? actionRows.Max(row => row.Value.Box.Right) + 24 : priceHeader.X + 180;
+        var bottom = actionRows.Count > 0 ? actionRows.Max(row => row.Value.Bottom) + 24 : lotHeader.Y + 240;
+        var right = actionRows.Count > 0 ? actionRows.Max(row => row.Value.Right) + 24 : priceHeader.X + 180;
         var left = lotHeader.X - 260;
         var top = lotHeader.Y - 180;
         return [.. lines.Where(line => line.Box.Bottom >= top && line.Box.Y <= bottom && line.Box.Right >= left && line.Box.X <= right)];
@@ -98,60 +108,65 @@ public static partial class AuctionParser
         return null;
     }
 
-    private static List<Row<long>> ExtractPriceRows(IReadOnlyList<OcrLine> lines, OcrBox priceHeader)
+    private static List<Row<ReadNumber>> ExtractPrices(IReadOnlyList<OcrLine> lines, OcrBox priceHeader, List<Row<OcrBox>> buttons)
     {
-        var actionYs = ExtractActionRows(lines, priceHeader).ConvertAll(row => row.Y);
-        var tolerance = RowTolerance(actionYs, 16);
-        var rows = new List<Row<long>>();
-        foreach (var line in lines)
-        {
-            if (line.Box.Y <= priceHeader.Y + 15) continue;
-            if (line.Box.CenterX < priceHeader.X - 80 || line.Box.CenterX > priceHeader.X + 60) continue;
-            if (actionYs.Count > 0 && !actionYs.Any(y => Math.Abs(line.Box.CenterY - y) <= tolerance)) continue;
-            if (line.Words.Any(IsBuyWord)) continue;
-            if (ParseNumber(line.Text) is { } value) rows.Add(new(line.Box.CenterY, value));
-        }
-        return MergeSplitRows(rows);
+        var tolerance = RowTolerance(buttons.ConvertAll(button => button.Y), 16);
+        return NumbersInColumn(lines, priceHeader, priceHeader.X - 80, priceHeader.X + 60)
+            .Where(number => buttons.Count == 0 || buttons.Any(button => Math.Abs(number.Y - button.Y) <= tolerance))
+            .ToList();
     }
 
-    private static List<Row<OcrLine>> ExtractActionRows(IReadOnlyList<OcrLine> lines, OcrBox priceHeader)
+    private static bool EndOnTheSameColumn(List<Row<ReadNumber>> prices) =>
+        prices.Count == 0 || prices.Max(price => price.Value.Box.Right) - prices.Min(price => price.Value.Box.Right) < prices.Max(price => price.Value.Box.Height) * WidestGapInHeights;
+
+    private static List<Row<OcrBox>> ExtractActionRows(IReadOnlyList<OcrLine> lines, OcrBox priceHeader)
     {
-        var rows = new List<Row<OcrLine>>();
-        foreach (var line in lines.OrderBy(line => line.Box.CenterY))
+        var rows = new List<Row<OcrBox>>();
+        foreach (var box in lines.SelectMany(line => line.Words).Where(IsBuyWord).Select(word => word.Box).OrderBy(box => box.CenterY))
         {
-            if (line.Box.Y <= priceHeader.Y + 15) continue;
-            if (line.Box.CenterX < priceHeader.CenterX + 20 || line.Box.CenterX > priceHeader.CenterX + 240) continue;
-            if (!line.Words.Any(IsBuyWord)) continue;
-            if (rows.Count > 0 && Math.Abs(rows[^1].Y - line.Box.CenterY) < 8) continue;
-            rows.Add(new(line.Box.CenterY, line));
+            if (box.Y <= priceHeader.Y + 15) continue;
+            if (box.CenterX < priceHeader.CenterX + 20 || box.CenterX > priceHeader.CenterX + 240) continue;
+            if (rows.Count > 0 && Math.Abs(rows[^1].Y - box.CenterY) < SameRow) continue;
+            rows.Add(new(box.CenterY, box));
         }
         return rows;
     }
 
     internal static bool IsBuyWord(OcrWord word) => GameText.NormalizeOcr(word.Text).StartsWith("achete", StringComparison.Ordinal);
 
-    private static List<Row<int>> ExtractQuantityRows(IReadOnlyList<OcrLine> lines, OcrBox lotHeader)
+    private static List<Row<int>> ExtractQuantityRows(IReadOnlyList<OcrLine> lines, OcrBox lotHeader) =>
+        NumbersInColumn(lines, lotHeader, lotHeader.X - 30, lotHeader.X + 80)
+            .Where(number => DofusLots.Any(lot => lot == number.Value.Value))
+            .Select(number => new Row<int>(number.Y, (int)number.Value.Value))
+            .ToList();
+
+    private static List<Row<ReadNumber>> NumbersInColumn(IReadOnlyList<OcrLine> lines, OcrBox header, double left, double right)
     {
-        var rows = new List<Row<long>>();
-        foreach (var line in lines)
+        var words = lines
+            .SelectMany(line => line.Words)
+            .Where(word => word.Box.Y > header.Y + 15 && word.Box.CenterX >= left && word.Box.CenterX <= right && !IsBuyWord(word))
+            .OrderBy(word => word.Box.CenterY);
+        var rows = new List<List<OcrWord>>();
+        foreach (var word in words)
         {
-            if (line.Box.Y <= lotHeader.Y + 15) continue;
-            if (line.Box.CenterX < lotHeader.X - 30 || line.Box.CenterX > lotHeader.X + 80) continue;
-            if (ParseNumber(line.Text) is { } value && DofusLots.Any(lot => lot == value)) rows.Add(new(line.Box.CenterY, value));
+            if (rows.Count > 0 && word.Box.CenterY - rows[^1][0].Box.CenterY < SameRow) rows[^1].Add(word);
+            else rows.Add([word]);
         }
-        return MergeSplitRows(rows).ConvertAll(row => new Row<int>(row.Y, (int)row.Value));
+        return rows.Select(ReadNumberFrom).OfType<ReadNumber>().Select(number => new Row<ReadNumber>(number.Box.CenterY, number)).ToList();
     }
 
-    private static List<Row<long>> MergeSplitRows(IEnumerable<Row<long>> rows)
+    private static ReadNumber? ReadNumberFrom(List<OcrWord> row)
     {
-        var merged = new List<Row<long>>();
-        foreach (var row in rows.OrderBy(row => row.Y))
-        {
-            if (merged.Count == 0 || Math.Abs(merged[^1].Y - row.Y) >= 8) merged.Add(row);
-            else if (row.Value.ToString().Length > merged[^1].Value.ToString().Length) merged[^1] = merged[^1] with { Value = row.Value };
-        }
-        return merged;
+        var groups = row.Where(word => word.Text.All(character => char.IsDigit(character) || character is 'o' or 'O') || word.Text.Any(char.IsDigit)).OrderBy(word => word.Box.X).ToList();
+        if (ParseNumber(string.Concat(groups.Select(group => group.Text))) is not { } value) return null;
+
+        var widestGap = groups.Max(group => group.Box.Height) * WidestGapInHeights;
+        var isBroken = groups.Zip(groups.Skip(1)).Any(pair => pair.Second.Box.X - pair.First.Box.Right > widestGap || DigitsIn(pair.Second.Text) % 3 != 0);
+        var isGarbled = groups.Any(group => group.Text.Any(character => char.IsLetter(character) && character is not ('o' or 'O')));
+        return new(value, isBroken || isGarbled, OcrBox.Union(groups.Select(group => group.Box)));
     }
+
+    private static int DigitsIn(string text) => text.Count(character => char.IsDigit(character) || character is 'o' or 'O');
 
     private static IReadOnlyList<int> ResolveQuantities(List<Row<int>> quantityRows, List<Row<long>> priceRows, List<AuctionWarning> warnings)
     {
