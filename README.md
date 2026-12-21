@@ -4,6 +4,7 @@ Tools for Dofus: market prices and crafting costs, shattering, and breeding (Él
 
 - [`front/`](front/README.md): the web app (Vite, React, TypeScript).
 - [`server/`](server/README.md): the local Python server. It serves the built front, reads screenshots with Windows OCR, receives ShareX captures, and watches the game while breeding.
+- [`windows/`](windows/README.md): the native Windows app. It watches the auction house and keeps its own prices; the other sections are still only in the web app.
 
 ## Run
 

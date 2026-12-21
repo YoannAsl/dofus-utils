@@ -1,0 +1,41 @@
+# Atelier Dofus for Windows
+
+The native Windows app (C#, .NET 10, WPF). It watches the auction house while you play, saves the prices it reads, and lets you search and edit them. It runs beside the web app and does not replace it yet. See [ADR 12](../docs/adr/0012-native-windows-app.md).
+
+Building needs the .NET 10 SDK. Run the commands from the repository root.
+
+## Run
+
+```powershell
+dotnet run --project windows/src/AtelierDofus.App
+```
+
+To keep your real data out of a test run, use another folder:
+
+```powershell
+dotnet run --project windows/src/AtelierDofus.App -- --data-dir C:\Temp\atelier-test
+```
+
+Closing the window leaves the app in the tray. Quit from the tray icon's menu.
+
+## Test
+
+```powershell
+dotnet test windows
+```
+
+The OCR tests use Windows OCR, so they need Windows with OCR installed for one of your profile's languages.
+
+## Publish
+
+```powershell
+dotnet publish windows/src/AtelierDofus.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=embedded -o windows/publish
+```
+
+This writes `windows/publish/AtelierDofus.exe`, a single file that needs no .NET install. It is not signed, so SmartScreen may warn on another machine.
+
+## Data
+
+Everything is in `%LOCALAPPDATA%\AtelierDofus`: the database `atelier.db`, and daily backups in `sauvegardes`. To restore one, quit the app from the tray and copy the backup over `atelier.db`.
+
+To bring data from the web app, export it there, then use « Gérer les prix » on the Prix page. The export holds prices, shatters, coefficients and trades. It leaves out the craft list, open smithmagic sessions and everything from Élevage.
