@@ -36,10 +36,10 @@ dotnet test windows -c Release --logger "console;verbosity=detailed" --filter wh
 ## Publish
 
 ```powershell
-dotnet publish windows/src/AtelierDofus.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=embedded -o windows/publish
+dotnet publish windows/src/AtelierDofus.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=embedded -o windows/publish
 ```
 
-This writes `windows/publish/AtelierDofus.exe`, a single file that needs no .NET install. It is not signed, so SmartScreen may warn on another machine.
+This writes `windows/publish/AtelierDofus.exe`, a single file of about 185 MB that needs no .NET install. Do not compress it: that makes a 78 MB file, but the app then uses about 150 MB more memory, because Windows can no longer read the libraries straight from the file. It is not signed, so SmartScreen may warn on another machine.
 
 ## Data
 

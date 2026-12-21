@@ -36,6 +36,13 @@ The tools run as a web app beside a local Python server. A browser cannot see th
 - A price is saved after two matching looks, and only when the item and price are unambiguous. A popup left open counts once; a new price or another item counts again. An unclear popup saves nothing and waits in the app for review.
 - The overlay never takes focus, stays clear of the popup, and is left out of the change check so it does not trigger a read. Undo restores the previous price.
 
+### Memory
+
+- The app stays open all day, so memory must stay flat. A picture of a 2560×1440 window is 14.7 MB. The reader keeps one set of picture buffers and reuses them: with new ones for each read, .NET let up to several GB pile up before collecting them.
+- The buffers are released when Dofus has not been in front for 10 seconds, or when watching stops.
+- Item icons are decoded once, small, and shared by all rows. A URL bound directly to an `Image` is decoded again at each price change, and that native memory was not given back.
+- In an accelerated run of the window and the watcher (5,500 looks, about 37 minutes of play), private memory stayed near 290 MB. The window alone uses about 160 MB. Garbage collector settings changed little, so none is set.
+
 ### Reading and recognising item names
 
 - OCR uses the French engine when Windows has it, whatever the profile's language. The English engine does not know « ï », « ç » or « œ »: on 848 real names with such letters it got 177 wrong, the French one 14, with the same results on prices. This is why « Sphénoïde du Kimbo » came out as « SphénoTde ».
