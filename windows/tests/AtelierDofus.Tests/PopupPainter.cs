@@ -1,0 +1,58 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using AtelierDofus.App.Platform;
+using AtelierDofus.Core.Imaging;
+
+namespace AtelierDofus.Tests;
+
+internal sealed record PaintedPopup(string Name, string Level, string Average, params (string Quantity, string Price)[] Lots);
+
+internal static class PopupPainter
+{
+    public static PixelImage Paint(int width, int height, PaintedPopup? popup, double x = 0, double y = 0)
+    {
+        PixelImage? painted = null;
+        var painter = new Thread(() =>
+        {
+            var visual = new DrawingVisual();
+            using (var canvas = visual.RenderOpen()) Draw(canvas, width, height, popup, x, y);
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            painted = ImageConversion.FromBitmap(bitmap);
+        });
+        painter.SetApartmentState(ApartmentState.STA);
+        painter.Start();
+        painter.Join();
+        return painted!;
+    }
+
+    public static void Draw(DrawingContext canvas, int width, int height, PaintedPopup? popup, double x, double y)
+    {
+        canvas.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x4A, 0x5A, 0x3A)), null, new Rect(0, 0, width, height));
+        if (popup is null) return;
+
+        void Write(string text, double left, double top, double size, FontWeight weight)
+        {
+            var typeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, weight, FontStretches.Normal);
+            canvas.DrawText(new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, size, Brushes.White, 1), new Point(x + left, y + top));
+        }
+
+        canvas.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x2B, 0x2D, 0x45)), null, new Rect(x, y, 430, 395));
+        Write(popup.Name, 93, 48, 15, FontWeights.SemiBold);
+        Write(popup.Level, 93, 72, 13, FontWeights.Normal);
+        Write($"Prix moyen : {popup.Average}", 93, 95, 13, FontWeights.Normal);
+        Write("Quantité en inventaire : 0", 93, 119, 13, FontWeights.Normal);
+        Write("Lot", 69, 205, 13, FontWeights.Normal);
+        Write("Prix", 281, 205, 13, FontWeights.Normal);
+        for (var row = 0; row < popup.Lots.Length; row++)
+        {
+            var top = 240 + row * 41;
+            canvas.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x35, 0x38, 0x56)), null, new Rect(x + 60, y + top - 8, 350, 36));
+            Write(popup.Lots[row].Quantity, 84, top, 13, FontWeights.SemiBold);
+            Write(popup.Lots[row].Price, 235, top, 13, FontWeights.SemiBold);
+            Write("ACHETER", 328, top, 13, FontWeights.SemiBold);
+        }
+    }
+}

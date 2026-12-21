@@ -1,0 +1,149 @@
+using System.IO;
+using System.Text.Json.Nodes;
+using AtelierDofus.Core.Items;
+using AtelierDofus.Core.Storage;
+using Microsoft.Data.Sqlite;
+
+namespace AtelierDofus.Tests;
+
+public sealed class StorageTests : IDisposable
+{
+    private readonly TemporaryData data = new();
+
+    public void Dispose() => data.Dispose();
+
+    [Fact]
+    public void Keeps_prices_items_and_settings_between_runs()
+    {
+        var wheat = new GameItem(289, "Blé", 1, 34, "Céréale", false, "https://api.dofusdb.fr/img/items/34009.png");
+        using (var database = data.Open())
+        {
+            new PriceStore(database).Set(289, 1234);
+            new KnownItemStore(database).Remember([wheat]);
+            new SettingsStore(database).Write("theme", "Dark");
+        }
+
+        using var reopened = data.Open();
+        Assert.Equal(1234, new PriceStore(reopened).Get(289));
+        Assert.Equal(wheat, new KnownItemStore(reopened).Find(289));
+        Assert.Equal("Dark", new SettingsStore(reopened).Read("theme"));
+    }
+
+    [Fact]
+    public void Clearing_a_price_removes_it()
+    {
+        using var database = data.Open();
+        var prices = new PriceStore(database);
+        prices.Set(289, 1234);
+        prices.Set(289, null);
+
+        Assert.Null(new PriceStore(database).Get(289));
+    }
+
+    [Fact]
+    public void Backs_up_once_a_day_and_keeps_the_last_thirty()
+    {
+        var clock = new ManualClock(new(2026, 12, 1, 8, 0, 0, TimeSpan.Zero));
+        data.Open(clock).Dispose();
+        Assert.Empty(data.Backups);
+
+        for (var day = 0; day < 33; day++)
+        {
+            data.Open(clock).Dispose();
+            data.Open(clock).Dispose();
+            clock.Advance(TimeSpan.FromDays(1));
+        }
+
+        Assert.Equal(30, data.Backups.Length);
+        Assert.Contains("2027-01-02", data.Backups.Order().Last());
+    }
+
+    [Fact]
+    public void A_backup_holds_the_prices_erased_after_it()
+    {
+        using (var database = data.Open())
+        {
+            var prices = new PriceStore(database);
+            prices.Set(289, 1234);
+            prices.Clear();
+            Assert.Empty(prices.All);
+        }
+
+        File.Copy(Assert.Single(data.Backups), data.Directory.DatabaseFile, overwrite: true);
+        using var restored = data.Open();
+        Assert.Equal(1234, new PriceStore(restored).Get(289));
+    }
+
+    [Fact]
+    public void Refuses_a_database_from_a_newer_version_without_touching_it()
+    {
+        using (var database = data.Open()) database.Execute("PRAGMA user_version = 99");
+
+        Assert.Throws<UnsupportedDatabaseException>(() => data.Open());
+        using var connection = new SqliteConnection($"Data Source={data.Directory.DatabaseFile};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA user_version";
+        Assert.Equal(99L, command.ExecuteScalar());
+    }
+
+    [Fact]
+    public void Imports_everything_the_web_app_exports_and_exports_it_back_unchanged()
+    {
+        var webExport = WebExport();
+        using var database = data.Open();
+        var prices = new PriceStore(database);
+        var transfer = new BackupTransfer(database, prices);
+
+        transfer.Import(WebBackupReader.Read(webExport));
+
+        Assert.Equal((25, 1234, 98000), (prices.Get(1519), prices.Get(289), prices.Get(33401)));
+        Assert.Single(data.Backups);
+        var expected = JsonNode.Parse(webExport)!.AsObject();
+        var actual = JsonNode.Parse(transfer.ExportForWebApp())!.AsObject();
+        expected.Remove("exportedAt");
+        actual.Remove("exportedAt");
+        Assert.True(JsonNode.DeepEquals(expected, actual), actual.ToJsonString());
+    }
+
+    [Fact]
+    public void Importing_merges_over_existing_data_and_can_be_repeated()
+    {
+        using var database = data.Open();
+        var prices = new PriceStore(database);
+        prices.Set(289, 1);
+        prices.Set(44, 700);
+        var transfer = new BackupTransfer(database, prices);
+
+        transfer.Import(WebBackupReader.Read(WebExport()));
+        transfer.Import(WebBackupReader.Read(WebExport()));
+
+        Assert.Equal((1234, 700), (prices.Get(289), prices.Get(44)));
+        var snapshot = transfer.Snapshot();
+        Assert.Equal((2, 3), (snapshot.Shatters.Count, snapshot.Trades.Count));
+    }
+
+    [Theory]
+    [InlineData("pas du json", "Le fichier n’est pas un JSON valide.")]
+    [InlineData("[]", "Le fichier n’est pas une sauvegarde d’Atelier Dofus.")]
+    [InlineData("""{"name":"autre"}""", "Le fichier n’est pas une sauvegarde d’Atelier Dofus.")]
+    [InlineData("""{"prices":{"1519":10},"trades":{}}""", "La section trades est mal formée.")]
+    [InlineData("""{"prices":{"1519":-4}}""", "prices « 1519 » : prix invalide.")]
+    [InlineData("""{"prices":{"1519":10},"brisages":[{"id":"a","date":2026,"itemName":"X","quantity":1,"unitCost":0,"runes":[]}]}""", "brisages n°1 : date invalide.")]
+    [InlineData("""{"brisages":[{"id":"a","date":"2026-01-01","itemName":"X","quantity":1,"unitCost":0,"runes":[{"id":"5","quantity":1}]}]}""", "brisages n°1, rune n°1 : id invalide.")]
+    public void Rejects_a_malformed_file_as_a_whole(string json, string problem)
+    {
+        var error = Assert.Throws<InvalidBackupException>(() => WebBackupReader.Read(json));
+        Assert.Contains(problem, error.Problems);
+    }
+
+    [Fact]
+    public void Reads_the_bare_price_map_of_the_first_version()
+    {
+        var backup = WebBackupReader.Read("""{"1519":"12 500","1521":7,"1522":""}""");
+
+        Assert.Equal(new Dictionary<long, long> { [1519] = 12500, [1521] = 7 }, backup.Prices);
+    }
+
+    private static string WebExport() => Repository.ReadText("windows", "tests", "AtelierDofus.Tests", "Fixtures", "web-export.json");
+}

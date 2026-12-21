@@ -1,0 +1,229 @@
+using AtelierDofus.Core.Capture;
+using AtelierDofus.Core.Imaging;
+using AtelierDofus.Core.Items;
+using AtelierDofus.Core.Ocr;
+using AtelierDofus.Core.Storage;
+
+namespace AtelierDofus.Tests;
+
+public sealed class AuctionWatcherTests : IDisposable
+{
+    private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(400);
+    private static readonly OcrDocument Wheat = Repository.OcrFixture("sample");
+    private static readonly OcrDocument RuneFo = Repository.OcrFixture("rune_fo");
+    private static readonly PlacedText Chat = new(Repository.OcrFixture("birth"), 20, 500);
+
+    private readonly TemporaryData data = new();
+    private readonly AtelierDatabase database;
+    private readonly PriceStore prices;
+    private readonly PriceCapture capture;
+    private readonly FakeDofusDb dofusDb = new((289, "ble", "Blé"));
+    private readonly GameScene scene = new();
+    private readonly ManualClock clock = new(new(2026, 12, 21, 20, 0, 0, TimeSpan.Zero));
+    private readonly AuctionWatcher watcher;
+
+    public AuctionWatcherTests()
+    {
+        database = data.Open();
+        prices = new(database);
+        capture = new(prices, new(database), new(dofusDb.Client()));
+        watcher = new(scene, clock);
+    }
+
+    public void Dispose()
+    {
+        database.Dispose();
+        data.Dispose();
+    }
+
+    [Fact]
+    public async Task Saves_the_price_shortly_after_a_popup_opens()
+    {
+        await WatchAsync(scene.Frame(), ticks: 5);
+        var outcomes = await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 3);
+
+        var saved = Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes)).Price;
+        Assert.Equal(("Blé", 6L, null), (saved.Item.Name, saved.Price, saved.Previous));
+        Assert.Equal(6, prices.Get(289));
+    }
+
+    [Fact]
+    public async Task Finds_a_popup_already_open_when_watching_starts()
+    {
+        Assert.IsType<CaptureOutcome.Saved>(Assert.Single(await WatchAsync(scene.Frame(Popup(Wheat), Chat), ticks: 4)));
+    }
+
+    [Fact]
+    public async Task An_unchanged_popup_counts_once_and_is_not_read_again()
+    {
+        await WatchAsync(scene.Frame(), ticks: 3);
+        var popup = scene.Frame(Popup(Wheat));
+        await WatchAsync(popup, ticks: 5);
+        var reads = scene.Reads.Count;
+
+        Assert.Empty(await WatchAsync(popup, ticks: 50));
+        Assert.Equal(reads, scene.Reads.Count);
+    }
+
+    [Fact]
+    public async Task Nothing_is_read_while_the_screen_stays_still()
+    {
+        var frame = scene.Frame(Chat);
+        await WatchAsync(frame, ticks: 5);
+        var reads = scene.Reads.Count;
+        await WatchAsync(frame, ticks: 50);
+
+        Assert.Equal(reads, scene.Reads.Count);
+    }
+
+    [Fact]
+    public async Task Saves_again_when_the_prices_change()
+    {
+        await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5);
+        var outcomes = await WatchAsync(scene.Frame(Popup(With(Wheat, "190", "990"))), ticks: 5);
+
+        var saved = Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes)).Price;
+        Assert.Equal((7, 6L), (saved.Price, saved.Previous));
+    }
+
+    [Fact]
+    public async Task Saves_the_next_item_opened_in_the_same_popup()
+    {
+        await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5);
+        var outcomes = await WatchAsync(scene.Frame(Popup(RuneFo)), ticks: 5);
+
+        Assert.Equal("Rune Fo", Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes)).Price.Item.Name);
+        Assert.Equal(27, prices.Get(1519));
+    }
+
+    [Fact]
+    public async Task Notices_the_popup_closing_then_opening_elsewhere()
+    {
+        await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5);
+        await WatchAsync(scene.Frame(), ticks: 4);
+        Assert.Null(watcher.PopupRegion);
+
+        var outcomes = await WatchAsync(scene.Frame(new PlacedText(RuneFo, 60, 40)), ticks: 5);
+        Assert.Equal("Rune Fo", Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes)).Price.Item.Name);
+    }
+
+    [Fact]
+    public async Task Never_saves_a_popup_that_is_still_loading()
+    {
+        var firstLotOnly = new OcrDocument([.. Wheat.Lines.Where(line => line.Box.Y < 280 || line.Box.X < 60)]);
+        await WatchAsync(scene.Frame(), ticks: 3);
+        var outcomes = await WatchAsync(scene.Frame(Popup(firstLotOnly)), ticks: 2);
+        outcomes.AddRange(await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5));
+
+        Assert.Equal(6, Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes)).Price.Price);
+    }
+
+    [Fact]
+    public async Task Ignores_a_reading_seen_only_once()
+    {
+        await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5);
+        var outcomes = await WatchAsync(scene.Frame(Popup(With(Wheat, "190", "110"))), ticks: 1);
+        outcomes.AddRange(await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5));
+
+        Assert.Empty(outcomes);
+        Assert.Equal(6, prices.Get(289));
+    }
+
+    [Fact]
+    public async Task Keeps_an_unclear_popup_for_review_without_saving()
+    {
+        var withoutQuantities = new OcrDocument([.. Wheat.Lines.Where(line => line.Box.X > 110 || line.Box.Y < 280)]);
+        var outcomes = await WatchAsync(scene.Frame(Popup(withoutQuantities)), ticks: 12);
+
+        var review = Assert.IsType<CaptureOutcome.ToReview>(Assert.Single(outcomes)).Review;
+        Assert.Equal(CaptureProblem.LotsToCheck, review.Problem);
+        Assert.Equal([review], capture.Reviews);
+        Assert.Empty(prices.All);
+    }
+
+    [Fact]
+    public async Task Keeps_an_unknown_item_for_review()
+    {
+        var outcomes = await WatchAsync(scene.Frame(Popup(With(Wheat, "Blé", "Xyzzy"))), ticks: 12);
+
+        Assert.Equal(CaptureProblem.ItemUnknown, Assert.IsType<CaptureOutcome.ToReview>(Assert.Single(outcomes)).Review.Problem);
+        Assert.Empty(prices.All);
+    }
+
+    [Fact]
+    public async Task Keeps_the_reading_for_review_when_the_catalogue_is_offline()
+    {
+        dofusDb.IsOffline = true;
+        var outcomes = await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 12);
+
+        Assert.Equal(CaptureProblem.CatalogUnavailable, Assert.IsType<CaptureOutcome.ToReview>(Assert.Single(outcomes)).Review.Problem);
+    }
+
+    [Fact]
+    public async Task Undoing_restores_the_previous_price_and_is_not_overridden()
+    {
+        prices.Set(289, 5);
+        var popup = scene.Frame(Popup(Wheat));
+        var saved = Assert.IsType<CaptureOutcome.Saved>(Assert.Single(await WatchAsync(popup, ticks: 5))).Price;
+        capture.Undo(saved);
+        await WatchAsync(scene.Frame(), ticks: 4);
+
+        Assert.DoesNotContain(await WatchAsync(popup, ticks: 6), outcome => outcome is CaptureOutcome.Saved);
+        Assert.Equal(5, prices.Get(289));
+    }
+
+    [Fact]
+    public async Task The_overlay_appearing_does_not_start_a_reading()
+    {
+        var overlay = new PixelRect(600, 24, 360, 70);
+        var quiet = scene.Frame();
+        await WatchAsync(quiet, ticks: 5);
+        var reads = scene.Reads.Count;
+        var covered = scene.Frame();
+        GameScene.Fill(covered, overlay, 0xFFFFFFFF);
+        await WatchAsync(covered, ticks: 10, overlay);
+        await WatchAsync(quiet, ticks: 10, overlay);
+
+        Assert.Equal(reads, scene.Reads.Count);
+    }
+
+    [Theory]
+    [InlineData(600, 100)]
+    [InlineData(20, 20)]
+    [InlineData(1200, 600)]
+    public void The_overlay_never_covers_the_popup(int x, int y)
+    {
+        var popup = new PixelRect(x, y, 380, 375);
+        var game = new PixelRect(0, 0, 1600, 1000);
+        var place = OverlayPlacement.Choose(game, 360, 80, popup);
+
+        Assert.False(place.Intersects(popup));
+        Assert.Equal(place, place.Intersect(game));
+    }
+
+    private static PlacedText Popup(OcrDocument document) => new(document, 700, 300);
+
+    private static OcrDocument With(OcrDocument document, string word, string replacement) =>
+        new([.. document.Lines.Select(line => line.Words.Any(entry => entry.Text == word)
+            ? new OcrLine(line.Text.Replace(word, replacement), [.. line.Words.Select(entry => entry.Text == word ? entry with { Text = replacement } : entry)])
+            : line)]);
+
+    private async Task<List<CaptureOutcome>> WatchAsync(PixelImage frame, int ticks, PixelRect? overlay = null)
+    {
+        var outcomes = new List<CaptureOutcome>();
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            clock.Advance(Tick);
+            switch (await watcher.ObserveAsync(frame, overlay))
+            {
+                case WatchEvent.PopupRead read:
+                    if (await capture.HandleAsync(read.Reading, read.Preview, CaptureTrigger.Automatic) is var outcome and not CaptureOutcome.AlreadyHandled) outcomes.Add(outcome);
+                    break;
+                case WatchEvent.PopupClosed:
+                    capture.ForgetOpenPopup();
+                    break;
+            }
+        }
+        return outcomes;
+    }
+}
