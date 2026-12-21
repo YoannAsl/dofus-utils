@@ -113,12 +113,26 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 ## 5. Items FM (`/items-fm`)
 
-- [ ] Rune chosen among those with a density, searched by name or effect.
-- [ ] Rune cost: bought, or made from 3 of the tier below or 9 simple ones, whichever is cheaper.
-- [ ] Items by trade, then type, level range, text; sorted by potential, cost per density, level or name; 40 shown.
-- [ ] Jet, number of runes, density, item price, cost per 1 000 density, explanation.
+- [x] Rune chosen among those with a density, searched by name or effect.
+- [x] Rune cost: bought, or made from 3 of the tier below or 9 simple ones, whichever is cheaper.
+- [x] Items by trade, then type, level range, text; sorted by potential, cost per density, level or name; 40 shown.
+- [x] Jet, number of runes, density, item price, cost per 1 000 density, explanation.
+
+### How it was checked
+
+- `SmithmagicSearchParityTests` compares the runes and trades offered, the rune costs, and the items kept, their values and their order with the site, on random inputs.
+- `SmithmagicSearchTests` covers the page, the saved lists, and DofusDB being down.
+- Screens looked at in the real app with real items, in both themes.
+
+### Differences
+
+- The site downloads the items again in each session. The app keeps them by type in `equipements`, and downloads a type again only when DofusDB's game version or item count changes. Without a connection it uses the saved ones.
+- Changing the rune shows its items at once when the trade is already loaded.
+- The site keeps the filters in the page's address. The app forgets them when it closes.
 
 ## 6. Élevage (`/elevage`)
+
+Not started. The tables exist and the site already uses them ([ADR 14](adr/0014-shared-work-in-progress.md)), but the app has no store for them yet. `CraftListStore` is a short example of one, and `parity/crafts.mjs` of a comparison that replays edits. The name queue follows [ADR 7](adr/0007-breeding-name-queue.md), the births [ADR 5](adr/0005-local-ocr-server-and-birth-watcher.md). The site's planner runs in a worker, and the app needs the same: planning must not block the window.
 
 ### Étable
 
@@ -150,8 +164,15 @@ Everything the site does, read from its code, and where it stands in the Windows
 - [x] HDV capture read, matched, reviewed, corrected and undone.
 - [x] Paste or pick a capture.
 - [x] Drop a capture on the window. It goes to the calculator on « Calcul de brisage », and to the price reader elsewhere.
+- [x] Capture to check: reduce the panel, enlarge the capture, message while an image is being read.
 - [x] Export, import and clear prices.
 - [x] Light, dark or system theme.
 - [x] Prices, log and coefficients shared with the site.
 - [x] Craft list, smithmagic sessions and stables stored in the shared database and followed by the site (ADR 14).
 - ShareX import is not needed: the app reads the screen itself.
+
+### Differences
+
+- The site shows one capture at a time. The app keeps every capture to check, the latest first, even after a restart.
+- An import that is not valid changes nothing in the app and says why.
+- As on the site, the export leaves out the craft list, smithmagic sessions and stables. The daily backups hold everything.

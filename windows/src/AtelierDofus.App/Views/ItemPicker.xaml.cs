@@ -27,5 +27,12 @@ public partial class ItemPicker : UserControl
         e.Handled = true;
     }
 
-    private void OnFocusLost(object sender, KeyboardFocusChangedEventArgs e) => (DataContext as ItemPickerViewModel)?.CloseCommand.Execute(null);
+    private void OnFocusLost(object sender, KeyboardFocusChangedEventArgs e) => (DataContext as ItemPickerViewModel)?.Leave();
+
+    private void OnFocused(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (DataContext is not ItemPickerViewModel picker) return;
+        picker.Browse();
+        if (picker.IsOpen) SearchBox.SelectAll();
+    }
 }

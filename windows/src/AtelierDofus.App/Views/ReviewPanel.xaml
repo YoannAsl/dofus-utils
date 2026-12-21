@@ -5,6 +5,7 @@
         <DockPanel>
             <DockPanel DockPanel.Dock="Top">
                 <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DismissCommand}" Content="Ignorer" ToolTip="Ignorer la capture" />
+                <Button DockPanel.Dock="Right" Margin="0,0,4,0" VerticalAlignment="Top" AutomationProperties.Name="Réduire" Command="{Binding ReduceCommand}" Content="&#xE70D;" Style="{StaticResource IconButton}" ToolTip="Réduire" />
                 <StackPanel>
                     <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Remaining}" />
                     <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
@@ -13,7 +14,9 @@
             <TextBlock DockPanel.Dock="Top" Margin="0,6,0,2" Text="{Binding Explanation}" TextWrapping="Wrap" Visibility="{Binding Explanation, Converter={StaticResource VisibleWhenPresent}}" />
             <TextBlock DockPanel.Dock="Top" Margin="0,4,0,0" Style="{StaticResource Secondary}" Text="{Binding ReadName}" TextWrapping="Wrap" />
             <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Seen}" />
-            <Image DockPanel.Dock="Top" MaxHeight="260" HorizontalAlignment="Left" AutomationProperties.Name="Capture HDV" Source="{Binding Preview}" StretchDirection="DownOnly" />
+            <Button DockPanel.Dock="Top" HorizontalAlignment="Left" AutomationProperties.Name="Agrandir la capture" Click="OnEnlarge" Style="{StaticResource LinkButton}" ToolTip="Agrandir la capture">
+                <Image MaxHeight="260" Source="{Binding Preview}" StretchDirection="DownOnly" />
+            </Button>
 
             <StackPanel DockPanel.Dock="Bottom">
                 <TextBlock Margin="0,8,0,8" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Lots}" />

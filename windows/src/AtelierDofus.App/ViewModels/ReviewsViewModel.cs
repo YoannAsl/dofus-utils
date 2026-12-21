@@ -30,8 +30,12 @@ public sealed partial class ReviewsViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasReview), nameof(Title), nameof(ReadName), nameof(Lots), nameof(Remaining), nameof(Seen), nameof(Explanation))]
+    [NotifyPropertyChangedFor(nameof(IsShown), nameof(IsWaiting), nameof(Title), nameof(ReadName), nameof(Lots), nameof(Remaining), nameof(Seen), nameof(Explanation))]
     public partial CaptureReview? Review { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsShown), nameof(IsWaiting))]
+    public partial bool IsReduced { get; private set; }
 
     [ObservableProperty]
     public partial BitmapSource? Preview { get; private set; }
@@ -53,7 +57,8 @@ public sealed partial class ReviewsViewModel : ObservableObject
     [ObservableProperty]
     public partial string? SearchStatus { get; private set; }
 
-    public bool HasReview => Review is not null;
+    public bool IsShown => Review is not null && !IsReduced;
+    public bool IsWaiting => Review is not null && IsReduced;
     public string? Title => Review?.Problem.Title();
     public string? Explanation => Review?.Explanation();
     public string? ReadName => Review is { } review ? review.Reading.ItemName ?? "Nom illisible sur la capture." : null;
@@ -87,6 +92,12 @@ public sealed partial class ReviewsViewModel : ObservableObject
         }
         notifications.Show(saved.Summary(), () => capture.Undo(saved));
     }
+
+    [RelayCommand]
+    private void Reduce() => IsReduced = true;
+
+    [RelayCommand]
+    private void Expand() => IsReduced = false;
 
     [RelayCommand]
     private void Dismiss()

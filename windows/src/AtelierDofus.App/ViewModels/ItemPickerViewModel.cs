@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AtelierDofus.App.ViewModels;
 
-public sealed partial class ItemPickerViewModel(Func<string, CancellationToken, Task<IReadOnlyList<GameItem>>> search, string label, string emptyLabel, Func<string, GameItem?>? recognize = null) : ObservableObject
+public sealed partial class ItemPickerViewModel(Func<string, CancellationToken, Task<IReadOnlyList<GameItem>>> search, string label, string emptyLabel, Func<string, GameItem?>? recognize = null, IReadOnlyList<GameItem>? offered = null) : ObservableObject
 {
     private const int MostSuggestions = 8;
     private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(250);
@@ -16,6 +16,7 @@ public sealed partial class ItemPickerViewModel(Func<string, CancellationToken, 
 
     public event Action<GameItem>? Picked;
     public event Action? Edited;
+    public event Action? Left;
 
     public string Label { get; } = label;
 
@@ -41,6 +42,27 @@ public sealed partial class ItemPickerViewModel(Func<string, CancellationToken, 
     public static ItemPickerViewModel ForRunes(IReadOnlyList<Rune> runes, Func<string, Rune?> find, string label) => new(
         (text, _) => Task.FromResult(SearchRunes(runes, text)), label, "Aucune rune trouvée.", text => find(text)?.ToItem());
 
+    public static ItemPickerViewModel ForDenseRunes(string label)
+    {
+        IReadOnlyList<GameItem> offered = [.. GameData.DenseRunes.Select(rune => rune.ToItem() with { Level = null, TypeName = $"{rune.Effect!.Label} · {French.Decimal(rune.Density)} dens." })];
+        return new((text, _) => Task.FromResult<IReadOnlyList<GameItem>>([.. offered.Where(rune => GameText.Normalize($"{rune.Name} {rune.TypeName}").Contains(GameText.Normalize(text.Trim()), StringComparison.Ordinal))]),
+            label, "Aucune rune trouvée.", text => GameData.FindRune(text)?.ToItem(), offered);
+    }
+
+    public void Browse()
+    {
+        if (offered is null) return;
+        Suggestions = offered;
+        Status = null;
+        IsOpen = true;
+    }
+
+    public void Leave()
+    {
+        Close();
+        Left?.Invoke();
+    }
+
     public void Fill(GameItem? item, string? text = null)
     {
         searching?.Cancel();
@@ -61,7 +83,8 @@ public sealed partial class ItemPickerViewModel(Func<string, CancellationToken, 
     [RelayCommand]
     private void PickFirst()
     {
-        if (IsOpen && Suggestions.Count > 0) Pick(Suggestions[0]);
+        if (Suggestions == offered) Close();
+        else if (IsOpen && Suggestions.Count > 0) Pick(Suggestions[0]);
     }
 
     [RelayCommand]
@@ -80,6 +103,7 @@ public sealed partial class ItemPickerViewModel(Func<string, CancellationToken, 
         if (string.IsNullOrWhiteSpace(value))
         {
             IsOpen = false;
+            Browse();
             return;
         }
         Suggestions = [];

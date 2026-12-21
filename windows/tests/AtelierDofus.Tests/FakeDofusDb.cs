@@ -16,6 +16,8 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
     public Dictionary<int, ItemEffect[]> Effects { get; } = [];
     public Dictionary<int, (int Id, int Quantity)[]> Recipes { get; } = [];
 
+    public Dictionary<int, int> Types { get; } = [];
+
     public DofusDbClient Client() => new(new HttpClient(this));
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -36,8 +38,8 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
             return Reply(new { data = wanted.Select(id => new { resultId = id, ingredientIds = Recipes[id].Select(line => line.Id), quantities = Recipes[id].Select(line => line.Quantity) }), total = wanted.Count });
         }
         var after = int.Parse(query["id[$gt]"] ?? "0");
-        var found = items.Where(item => item.Id > after && Regex.IsMatch(item.Slug, query["slug.fr[$regex]"] ?? "")).OrderBy(item => item.Id).ToList();
-        var page = found.Take(int.Parse(query["$limit"] ?? "10")).Select(item => new { id = item.Id, name = new { fr = item.Name }, exchangeable = true });
+        var found = items.Where(item => item.Id > after && (query["typeId"] is not { } type || $"{Types.GetValueOrDefault(item.Id)}" == type) && Regex.IsMatch(item.Slug, query["slug.fr[$regex]"] ?? "")).OrderBy(item => item.Id).ToList();
+        var page = found.Take(int.Parse(query["$limit"] ?? "10")).Select(item => new { id = item.Id, name = new { fr = item.Name }, exchangeable = true, level = 60, typeId = Types.GetValueOrDefault(item.Id), effects = Effects.GetValueOrDefault(item.Id) ?? [] });
         return Reply(new { data = page, total = found.Count });
     }
 

@@ -115,11 +115,20 @@ public partial class App : Application
 
         var craftPage = new CraftListViewModel(crafts, prices, book, catalog, items, notifications);
 
+        var smithmagicPage = new SmithmagicSearchViewModel(new EquipmentCatalogue(catalog, database.Directory.EquipmentFolder), prices, book);
+
         pricesSection = new("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
+        var reviews = new ReviewsViewModel(capture, matcher, notifications);
+        coordinator.ImageReadingStarted += () => notifications.Show("Lecture de la capture…");
+        coordinator.ImageNeedsReview += () =>
+        {
+            notifications.DismissCommand.Execute(null);
+            reviews.ExpandCommand.Execute(null);
+        };
         shell = new ShellViewModel(
-            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Calcul de brisage", "\uE8EF", shatterPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
-            new ReviewsViewModel(capture, matcher, notifications),
+            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), new("Calcul de brisage", "\uE8EF", shatterPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
+            reviews,
             notifications,
             settings,
             coordinator.Watch);

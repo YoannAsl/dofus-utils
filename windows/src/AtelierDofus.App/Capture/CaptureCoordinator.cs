@@ -29,6 +29,8 @@ public sealed class CaptureCoordinator : IDisposable
 
     public event Action<SavedPrice>? Saved;
     public event Action<string>? Failed;
+    public event Action? ImageReadingStarted;
+    public event Action? ImageNeedsReview;
 
     public AuctionWatchService Watch { get; }
 
@@ -66,6 +68,7 @@ public sealed class CaptureCoordinator : IDisposable
 
     public async Task ReadImageAsync(PixelImage image)
     {
+        ImageReadingStarted?.Invoke();
         try
         {
             var found = await AuctionPopup.FindInAsync(reader, image);
@@ -76,6 +79,7 @@ public sealed class CaptureCoordinator : IDisposable
             }
             var outcome = await capture.HandleAsync(found.Reading, image.Crop(found.Region), CaptureTrigger.Requested);
             if (outcome is CaptureOutcome.Saved { Price: var saved }) Saved?.Invoke(saved);
+            else ImageNeedsReview?.Invoke();
         }
         catch (Exception error)
         {

@@ -46,6 +46,10 @@ public static partial class GameData
 
     public static Rune? BaseRune(int characteristic) => BaseRuneByCharacteristic.GetValueOrDefault(characteristic);
 
+    public static IReadOnlyList<Rune> DenseRunes { get; } = [.. Runes.Where(rune => rune.Density > 0).OrderBy(rune => rune.Name, French.Alphabetical)];
+
+    public static Rune? RuneOfTier(Rune rune, int tier) => Runes.LastOrDefault(other => other.BaseName == rune.BaseName && other.Tier == tier);
+
     public static bool GivesRunes(int effectId) => RuneEffectIds.Contains(effectId);
 
     public static bool IsRune(long id) => id <= int.MaxValue && RuneIds.Contains((int)id);

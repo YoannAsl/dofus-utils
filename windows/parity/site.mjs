@@ -5,7 +5,10 @@ import { pathToFileURL } from "node:url";
 const front = path.resolve(import.meta.dirname, "../../front");
 const { createServer } = await import(pathToFileURL(createRequire(path.join(front, "package.json")).resolve("vite")).href);
 
-const INTERNALS = { "shatter-calculator.tsx": ["buildLines", "clampJet", "applyCapture", "parseCoefficient"] };
+const INTERNALS = {
+  "shatter-calculator.tsx": ["buildLines", "clampJet", "applyCapture", "parseCoefficient"],
+  "items-fm.tsx": ["buildCandidate", "SORTERS"],
+};
 const exposeInternals = {
   name: "expose-internals",
   enforce: "pre",

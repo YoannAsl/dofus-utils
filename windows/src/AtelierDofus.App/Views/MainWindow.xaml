@@ -14,6 +14,7 @@
         <DockPanel Margin="12,16,8,16">
             <TextBlock DockPanel.Dock="Top" Margin="8,0,0,16" FontSize="18" FontWeight="SemiBold" Text="Atelier Dofus" />
             <StackPanel DockPanel.Dock="Bottom" Margin="8,0">
+                <Button Margin="0,0,0,16" HorizontalAlignment="Stretch" Command="{Binding Reviews.ExpandCommand}" Content="{Binding Reviews.Remaining}" Style="{DynamicResource AccentButtonStyle}" ToolTip="Rouvrir la capture à vérifier" Visibility="{Binding Reviews.IsWaiting, Converter={StaticResource VisibleWhenTrue}}" />
                 <CheckBox Content="Surveiller l’hôtel de vente" IsChecked="{Binding IsWatching}" />
                 <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding WatchStatusText}" />
             </StackPanel>
@@ -45,6 +46,6 @@
             </StackPanel>
         </Border>
 
-        <views:ReviewPanel Grid.Column="2" Width="340" Margin="0,16,16,16" DataContext="{Binding Reviews}" Visibility="{Binding HasReview, Converter={StaticResource VisibleWhenTrue}}" />
+        <views:ReviewPanel Grid.Column="2" Width="340" Margin="0,16,16,16" DataContext="{Binding Reviews}" Visibility="{Binding IsShown, Converter={StaticResource VisibleWhenTrue}}" />
     </Grid>
 </Window>

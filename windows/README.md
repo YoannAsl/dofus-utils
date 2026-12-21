@@ -54,6 +54,7 @@ Everything is in `%LOCALAPPDATA%\AtelierDofus`:
 - `atelier.db`: the database, with daily backups in `sauvegardes`.
 - `a-verifier`: images of the popups waiting for review, 50 at most.
 - `catalogue-objets.json`: the item names from DofusDB. The app downloads it on first start, which takes a minute or two, and again after a game update. It can be deleted.
+- `equipements`: the equipment listed by Items FM, one file per type, downloaded on the first search. It can be deleted.
 
 French OCR reads item names best. If Windows does not have it, add French in Settings > Time & language > Language & region.
 

@@ -19,6 +19,7 @@ public sealed class DofusDbClient(HttpClient http)
     private static readonly TimeSpan PauseBetweenPages = TimeSpan.FromMilliseconds(100);
 
     private static readonly string[] IndexFields = ["id", "name.fr", "level", "iconId", "hasRecipe", "exchangeable", "typeId"];
+    private static readonly string[] EquipmentFields = ["id", "name.fr", "level", "typeId", "iconId", "effects.effectId", "effects.from", "effects.to", "effects.characteristic"];
     private static readonly string[] ItemFields = ["id", "name.fr", "level", "typeId", "hasRecipe", "img", "iconId"];
 
     private readonly ConcurrentDictionary<string, object> pagesForThisSession = new();
@@ -115,6 +116,20 @@ public sealed class DofusDbClient(HttpClient http)
             var url = Url("items", [.. Select(IndexFields), ("$limit", $"{PageSize}"), ("$sort[id]", "1"), ("id[$gt]", $"{after}")]);
             var page = await FetchAsync<Page<ItemDto>>(url, cancellation).ConfigureAwait(false);
             items.AddRange(page.Data.Select(item => item.ToIndexedItem()));
+            if (page.Data.Count == 0 || page.Data.Count >= page.Total) return items;
+            await Task.Delay(PauseBetweenPages, cancellation).ConfigureAwait(false);
+        }
+    }
+
+    public async Task<IReadOnlyList<ItemWithEffects>> DownloadTypeAsync(int typeId, CancellationToken cancellation = default)
+    {
+        var items = new List<ItemWithEffects>();
+        while (true)
+        {
+            var after = items.Count == 0 ? 0 : items[^1].Item.Id;
+            var url = Url("items", [.. Select(EquipmentFields), ("$limit", $"{PageSize}"), ("$sort[id]", "1"), ("typeId", $"{typeId}"), ("id[$gt]", $"{after}")]);
+            var page = await FetchAsync<Page<ItemDto>>(url, cancellation).ConfigureAwait(false);
+            items.AddRange(page.Data.Select(item => item.ToItemWithEffects()));
             if (page.Data.Count == 0 || page.Data.Count >= page.Total) return items;
             await Task.Delay(PauseBetweenPages, cancellation).ConfigureAwait(false);
         }

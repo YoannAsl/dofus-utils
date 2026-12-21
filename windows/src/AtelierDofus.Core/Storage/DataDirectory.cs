@@ -7,6 +7,7 @@ public sealed record DataDirectory(string Path)
 
     public string DatabaseFile => System.IO.Path.Combine(Path, "atelier.db");
     public string CatalogueFile => System.IO.Path.Combine(Path, "catalogue-objets.json");
+    public string EquipmentFolder => System.IO.Path.Combine(Path, "equipements");
     public string ReviewsFolder => System.IO.Path.Combine(Path, "a-verifier");
     public string BackupsFolder => System.IO.Path.Combine(Path, "sauvegardes");
 }
