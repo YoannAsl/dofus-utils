@@ -33,11 +33,42 @@ The tools run as a web app beside a local Python server. A browser cannot see th
 - The app looks only while Dofus is the foreground window, every 400 ms. Dofus is found by process name (ADR 5).
 - Frames are compared in 64 px tiles. OCR runs only on an area that changed and then settled, so moving characters and effects rarely cause a read.
 - The popup is found by its « ACHETER » buttons at 1×, then only its area is read at 2×. Reading a whole 2560×1440 screen at 2× costs about eight times the CPU of reading the popup.
-- A price is saved after two matching looks, and only when the item and price are unambiguous. A popup left open counts once; a new price or another item counts again. An unclear popup saves nothing and waits in the app for review, for this session only.
+- A price is saved after two matching looks, and only when the item and price are unambiguous. A popup left open counts once; a new price or another item counts again. An unclear popup saves nothing and waits in the app for review.
 - The overlay never takes focus, stays clear of the popup, and is left out of the change check so it does not trigger a read. Undo restores the previous price.
+
+### Reading and recognising item names
+
+- OCR uses the French engine when Windows has it, whatever the profile's language. The English engine does not know « ï », « ç » or « œ »: on 848 real names with such letters it got 177 wrong, the French one 14, with the same results on prices. This is why « Sphénoïde du Kimbo » came out as « SphénoTde ».
+- Names are compared with a local list of every item, `catalogue-objets.json`, because a DofusDB search needs the letters the OCR just misread. The list is downloaded page by page (50 items at most per page, about 440 requests with a pause between them) and again only when DofusDB's game version or item count changes, checked every 6 hours. Until the first download ends, the older DofusDB search is used.
+- Names are reduced to letters and digits, then compared by edit distance. Usual misreadings (`i l t f j`, `c e o`, `c g s`, `rn m`, `oe c`) cost half an error, and « œ » counts as one letter: this raised recognition from 74 % to 80 % with two of them in a name.
+- An exact name wins. Otherwise a name is accepted only within a tolerance that grows with its length (none under 5 characters, half an error under 8, one under 14, two beyond) and one full error ahead of the next name. Digits must match exactly.
+- Cut names (« … ») match as a prefix with the same rules. A long name with no match is tried as a cut name whose « … » was lost.
+- The level shown in the popup is a second check: a misread name with another level goes to review, and it settles between items that share a cut name.
+- Several tradable items with one name, and items that cannot be traded, always go to review.
+- The thresholds come from simulated misreadings of all 17,502 tradable names, without the level:
+
+| Reading | Recognised | To review | Wrong item |
+| --- | --- | --- | --- |
+| Exact, or accents lost | 97.2 % | 2.8 % | 0 |
+| One accented letter misread | 92.7 % | 7.3 % | 0 |
+| One usual misreading | 91.1 % | 8.9 % | 0 |
+| One random character | 90.8 % | 9.2 % | 0.006 % |
+| Two usual misreadings | 80.4 % | 19.6 % | 0 |
+| Two random characters | 71.8 % | 28.2 % | 0.06 % |
+| Cut name | 57.5 % | 42.5 % | 0 |
+| Cut name and one random character | 56.5 % | 43.5 % | 0 |
+| Cut name whose « … » is lost | 45.0 % | 53.7 % | 1.3 % |
+
+  The last row's errors are names cut exactly where a shorter real name ends. The committed tests run the same simulation on invented near-twin names. The run on real names stays local: DofusDB's list is not published in this repository.
+
+### Readings to review
+
+- A failed reading is kept with its cropped popup image, OCR text, lots, reason and date, so it survives a restart. Only the popup is kept, so chat and other players' names are not stored. Images are files in `a-verifier`, outside the database, so daily backups stay small.
+- Repeats of one name are merged. The last 50 are kept, within 20 MB of images.
+- The panel lists the closest names, and the user picks one. The price is saved with the date it was seen and never replaces a newer one. Nothing is learned from the choice.
 
 ## Consequences
 
 - A rule that exists on both sides must be changed twice until the web app is retired.
-- Items are identified through DofusDB, so a capture of anything but a rune or fuel needs a connection unless the item was already fetched this session.
+- Recognising items works offline once the item list is downloaded. Recipes, types and icons still need DofusDB.
 - The game must run windowed or borderless: exclusive fullscreen can give black frames.
