@@ -7,6 +7,7 @@ import { CopyName, EmptyRow, Gain, ItemIcon, Meta, Metric, MetricGrid, MissingBa
 import { ItemSearch } from "@/components/item-search";
 import { itemTypesQuery } from "@/components/market-catalog";
 import { SmithmagicRecorder } from "@/components/smithmagic-recorder";
+import { SortableHead } from "@/components/sortable-head";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +31,7 @@ import { calculateRecipeCost } from "@/lib/pricing";
 import { calculateBreakResult } from "@/lib/shatter";
 import { hdvTax, ledgerResult, summarizeTrades, type ItemLedger, type PricedRuneUse, type TradeEntry, type TradeKind } from "@/lib/trades";
 import { runeById, shortRuneName, smithmagicRuneById } from "@/lib/runes";
+import { sortRows, type SortState } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
 import { deleteEntry, fillDraft, useBrisageStore, type BrisageEntry } from "@/stores/brisage";
 import { usePrice, usePriceReader } from "@/stores/prices";
@@ -56,6 +58,55 @@ type HistoryRow = { kind: "trade"; entry: TradeEntry } | { kind: "shatter"; entr
 
 function historyKind(row: HistoryRow): HistoryKind {
   return row.kind === "trade" ? row.entry.kind : "shatter";
+}
+
+function historyNet(row: HistoryRow) {
+  if (row.kind === "shatter") return calculateBreakResult(row.entry).value;
+  return row.entry.kind === "sale" ? row.entry.amount - row.entry.fees : -row.entry.amount;
+}
+
+type LedgerColumn = "item" | "crafted" | "sold" | "shattered" | "stock" | "spent" | "income" | "margin" | "balance";
+type HistoryColumn = "date" | "kind" | "item" | "quantity" | "amount" | "unit";
+
+function ledgerValue({ ledger, result }: { ledger: ItemLedger; result: ReturnType<typeof ledgerResult> }, column: LedgerColumn) {
+  switch (column) {
+    case "item":
+      return ledger.itemName;
+    case "crafted":
+      return ledger.crafted;
+    case "sold":
+      return ledger.sold;
+    case "shattered":
+      return ledger.shattered;
+    case "stock":
+      return result.stock;
+    case "spent":
+      return ledger.spent;
+    case "income":
+      return ledger.sold || ledger.shattered ? result.income : null;
+    case "margin":
+      return result.margin;
+    case "balance":
+      return result.balance;
+  }
+}
+
+function historyValue(row: HistoryRow, column: HistoryColumn) {
+  const kind = historyKind(row);
+  switch (column) {
+    case "date":
+      return row.entry.date;
+    case "kind":
+      return KIND_BADGES[kind].label;
+    case "item":
+      return row.entry.itemName;
+    case "quantity":
+      return kind === "smithmagic" ? null : row.entry.quantity;
+    case "amount":
+      return historyNet(row);
+    case "unit":
+      return kind === "smithmagic" ? null : Math.abs(historyNet(row)) / row.entry.quantity;
+  }
 }
 
 export const Route = createFileRoute("/ventes")({
@@ -121,6 +172,8 @@ function VentesPage() {
     return item !== null || editingId !== null;
   });
   const [pendingDelete, setPendingDelete] = useState<HistoryRow | null>(null);
+  const [ledgerSort, setLedgerSort] = useState<SortState<LedgerColumn> | null>(null);
+  const [historySort, setHistorySort] = useState<SortState<HistoryColumn>>({ key: "date", direction: "desc" });
   const formCard = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -274,15 +327,33 @@ function VentesPage() {
         <Table aria-label="Bilan par objet" maxRows={5}>
           <TableHeader>
             <TableRow>
-              <TableHead>Objet</TableHead>
-              <TableHead className="text-right">Craftés</TableHead>
-              <TableHead className="text-right">Vendus</TableHead>
-              <TableHead className="text-right">Brisés</TableHead>
-              <TableHead className="text-right">Stock</TableHead>
-              <TableHead className="text-right">Dépensé</TableHead>
-              <TableHead className="text-right">Encaissé</TableHead>
-              <TableHead className="text-right">Marge</TableHead>
-              <TableHead className="text-right">Solde</TableHead>
+              <SortableHead column="item" sort={ledgerSort} onSort={setLedgerSort}>
+                Objet
+              </SortableHead>
+              <SortableHead column="crafted" sort={ledgerSort} onSort={setLedgerSort} align="right">
+                Craftés
+              </SortableHead>
+              <SortableHead column="sold" sort={ledgerSort} onSort={setLedgerSort} align="right">
+                Vendus
+              </SortableHead>
+              <SortableHead column="shattered" sort={ledgerSort} onSort={setLedgerSort} align="right">
+                Brisés
+              </SortableHead>
+              <SortableHead column="stock" sort={ledgerSort} onSort={setLedgerSort} align="right">
+                Stock
+              </SortableHead>
+              <SortableHead column="spent" sort={ledgerSort} onSort={setLedgerSort} align="right">
+                Dépensé
+              </SortableHead>
+              <SortableHead column="income" sort={ledgerSort} onSort={setLedgerSort} align="right">
+                Encaissé
+              </SortableHead>
+              <SortableHead column="margin" sort={ledgerSort} onSort={setLedgerSort} align="right">
+                Marge
+              </SortableHead>
+              <SortableHead column="balance" sort={ledgerSort} onSort={setLedgerSort} align="right">
+                Solde
+              </SortableHead>
               <TableHead>
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -290,7 +361,7 @@ function VentesPage() {
           </TableHeader>
           <TableBody>
             {ledgers.length ? (
-              ledgers.map(({ ledger, result }) => {
+              sortRows(ledgers, ledgerSort, ledgerValue).map(({ ledger, result }) => {
                 const known = ledger.itemId === null ? null : { ...ledger, itemId: ledger.itemId };
                 return (
                   <TableRow key={ledger.key}>
@@ -377,23 +448,35 @@ function VentesPage() {
             <Table aria-label="Historique des crafts, forgemagies, brisages et ventes" maxRows={5}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Objet</TableHead>
-                  <TableHead className="text-right">Quantité</TableHead>
-                  <TableHead className="text-right">Montant</TableHead>
-                  <TableHead className="text-right">Par unité</TableHead>
+                  <SortableHead column="date" sort={historySort} onSort={setHistorySort}>
+                    Date
+                  </SortableHead>
+                  <SortableHead column="kind" sort={historySort} onSort={setHistorySort}>
+                    Type
+                  </SortableHead>
+                  <SortableHead column="item" sort={historySort} onSort={setHistorySort}>
+                    Objet
+                  </SortableHead>
+                  <SortableHead column="quantity" sort={historySort} onSort={setHistorySort} align="right">
+                    Quantité
+                  </SortableHead>
+                  <SortableHead column="amount" sort={historySort} onSort={setHistorySort} align="right">
+                    Montant
+                  </SortableHead>
+                  <SortableHead column="unit" sort={historySort} onSort={setHistorySort} align="right">
+                    Par unité
+                  </SortableHead>
                   <TableHead>
                     <span className="sr-only">Actions</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {history.map((row) => {
+                {sortRows(history, historySort, historyValue).map((row) => {
                   const { entry } = row;
                   const kind = historyKind(row);
                   const shatter = row.kind === "shatter" ? calculateBreakResult(row.entry) : null;
-                  const net = row.kind === "shatter" ? shatter!.value : row.entry.kind === "sale" ? row.entry.amount - row.entry.fees : -row.entry.amount;
+                  const net = shatter ? shatter.value : historyNet(row);
                   const editing = row.kind === "shatter" ? entry.id === shatterEditingId : entry.id === draft.editing?.id;
                   return (
                     <TableRow key={`${row.kind}-${entry.id}`} className={cn(editing && "bg-info-muted/60 hover:bg-info-muted")}>

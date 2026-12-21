@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CopyIcon, ScanTextIcon, XIcon } from "lucide-react";
+import { CopyIcon, ListPlusIcon, ScanTextIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { copyText, CopyName, EmptyRow, ItemIcon, PageHeader } from "@/components/common";
 import { PriceInput } from "@/components/price-input";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { formatMarketPrice, formatQuantity, plural } from "@/lib/format";
 import { calculateRecipeCost } from "@/lib/pricing";
 import { localizedName } from "@/lib/text";
 import { associateOcrItem, useOcrStore } from "@/stores/ocr";
+import { addToCraftList } from "@/stores/craft-list";
 import { usePrice, usePriceReader } from "@/stores/prices";
 
 export interface CatalogSearch {
@@ -285,6 +287,18 @@ function MarketDetail({ item, typeName, onClose }: { item: DofusItem; typeName?:
             <Button variant="outline" onClick={() => associateOcrItem(item)}>
               <ScanTextIcon data-icon="inline-start" />
               Associer à la capture
+            </Button>
+          ) : null}
+          {item.hasRecipe ? (
+            <Button
+              variant="outline"
+              onClick={() => {
+                addToCraftList(item);
+                toast.success(`Ajouté à la liste de craft · ${itemName(item)}`);
+              }}
+            >
+              <ListPlusIcon data-icon="inline-start" />
+              Ajouter à la liste de craft
             </Button>
           ) : null}
         </div>

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BrisageRouteImport } from './routes/brisage'
+import { Route as CraftsRouteImport } from './routes/crafts'
 import { Route as ElevageRouteImport } from './routes/elevage'
 import { Route as EquipementsRouteImport } from './routes/equipements'
 import { Route as ItemsFmRouteImport } from './routes/items-fm'
@@ -25,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const BrisageRoute = BrisageRouteImport.update({
   id: '/brisage',
   path: '/brisage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CraftsRoute = CraftsRouteImport.update({
+  id: '/crafts',
+  path: '/crafts',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ElevageRoute = ElevageRouteImport.update({
@@ -56,6 +62,7 @@ const VentesRoute = VentesRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/brisage': typeof BrisageRoute
+  '/crafts': typeof CraftsRoute
   '/elevage': typeof ElevageRoute
   '/equipements': typeof EquipementsRoute
   '/items-fm': typeof ItemsFmRoute
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/brisage': typeof BrisageRoute
+  '/crafts': typeof CraftsRoute
   '/elevage': typeof ElevageRoute
   '/equipements': typeof EquipementsRoute
   '/items-fm': typeof ItemsFmRoute
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/brisage': typeof BrisageRoute
+  '/crafts': typeof CraftsRoute
   '/elevage': typeof ElevageRoute
   '/equipements': typeof EquipementsRoute
   '/items-fm': typeof ItemsFmRoute
@@ -86,6 +95,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/brisage'
+    | '/crafts'
     | '/elevage'
     | '/equipements'
     | '/items-fm'
@@ -95,6 +105,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/brisage'
+    | '/crafts'
     | '/elevage'
     | '/equipements'
     | '/items-fm'
@@ -104,6 +115,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/brisage'
+    | '/crafts'
     | '/elevage'
     | '/equipements'
     | '/items-fm'
@@ -114,6 +126,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BrisageRoute: typeof BrisageRoute
+  CraftsRoute: typeof CraftsRoute
   ElevageRoute: typeof ElevageRoute
   EquipementsRoute: typeof EquipementsRoute
   ItemsFmRoute: typeof ItemsFmRoute
@@ -135,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/brisage'
       fullPath: '/brisage'
       preLoaderRoute: typeof BrisageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/crafts': {
+      id: '/crafts'
+      path: '/crafts'
+      fullPath: '/crafts'
+      preLoaderRoute: typeof CraftsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/elevage': {
@@ -178,6 +198,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BrisageRoute: BrisageRoute,
+  CraftsRoute: CraftsRoute,
   ElevageRoute: ElevageRoute,
   EquipementsRoute: EquipementsRoute,
   ItemsFmRoute: ItemsFmRoute,
