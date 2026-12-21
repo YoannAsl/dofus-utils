@@ -93,6 +93,7 @@ public sealed class StorageTests : IDisposable
         using (var database = data.Open())
         {
             database.Execute("DROP TABLE capture_reviews");
+            database.Execute("DROP TABLE craft_list; DROP TABLE smithmagic_session_runes; DROP TABLE smithmagic_sessions; DROP TABLE stables");
             database.Execute("PRAGMA user_version = 1");
             new PriceStore(database).Set(289, 1234);
         }

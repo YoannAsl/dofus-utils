@@ -1,6 +1,6 @@
 import { create } from "zustand";
+import { parseSessions, type FmSession, type FmSessionItem } from "@/lib/fm-sessions";
 import { itemName, searchEquipment, searchEquipmentByRanges, type DofusItem } from "@/lib/dofusdb";
-import { smithmagicRuneById } from "@/lib/runes";
 import type { FmReading } from "@/lib/smithmagic";
 import {
   addRuneUses,
@@ -17,30 +17,14 @@ import {
   type RuneUse,
   type StockTracks,
 } from "@/lib/smithmagic-log";
-import { readStorage, writeStorage } from "@/lib/storage";
 import type { TradeEntry } from "@/lib/trades";
 import { getPrice } from "@/stores/prices";
+import { entryChanges } from "@/stores/shared-outbox";
+import { loadSessions, onSharedWork, persistWork, SESSION_STORAGE_KEY } from "@/stores/shared-work";
 import { watchForge, type ForgeStatus } from "@/stores/smithmagic";
 import { saveTrade, useTradeStore } from "@/stores/trades";
 
-const SESSION_STORAGE_KEY = "dofus-fm-sessions-v1";
 const LAST_READING_MS = 2000;
-
-export interface FmSessionItem {
-  id: number;
-  name: string;
-  iconId: number | null;
-  level: number | null;
-}
-
-export interface FmSession {
-  id: string;
-  startedAt: string;
-  readName: string;
-  item: FmSessionItem | null;
-  runes: RuneUse[];
-  frozenPrices: Record<string, number>;
-}
 
 interface RecordingTarget {
   item: FmSessionItem | null;
@@ -57,29 +41,6 @@ interface SmithmagicLogState {
   sessions: FmSession[];
 }
 
-function parseSessions(values: unknown): FmSession[] {
-  if (!Array.isArray(values)) return [];
-  return values.flatMap((value) => {
-    if (typeof value?.id !== "string" || typeof value?.readName !== "string" || Number.isNaN(Date.parse(value?.startedAt)) || !Array.isArray(value?.runes)) return [];
-    const item = Number.isInteger(value.item?.id) && typeof value.item?.name === "string" ? value.item : null;
-    return [
-      {
-        id: value.id,
-        startedAt: value.startedAt,
-        readName: value.readName,
-        item: item && {
-          id: item.id,
-          name: item.name,
-          iconId: Number.isInteger(item.iconId) ? item.iconId : null,
-          level: Number.isInteger(item.level) ? item.level : null,
-        },
-        runes: value.runes.filter((use: Partial<RuneUse> | null) => smithmagicRuneById.has(String(use?.runeId)) && Number.isInteger(use?.count) && use!.count! >= 0),
-        frozenPrices: value.frozenPrices && typeof value.frozenPrices === "object" ? value.frozenPrices : {},
-      },
-    ];
-  });
-}
-
 export const useSmithmagicLogStore = create<SmithmagicLogState>(() => ({
   recording: false,
   status: "connecting",
@@ -87,7 +48,7 @@ export const useSmithmagicLogStore = create<SmithmagicLogState>(() => ({
   target: null,
   itemInForge: "",
   stocksRead: false,
-  sessions: parseSessions(readStorage(SESSION_STORAGE_KEY)),
+  sessions: loadSessions(),
 }));
 
 const set = useSmithmagicLogStore.setState;
@@ -95,9 +56,15 @@ let stopWatching: (() => void) | null = null;
 let lastReadingTimer: ReturnType<typeof setTimeout> | undefined;
 let tracks: StockTracks = new Map();
 
+onSharedWork((work) => {
+  const sessions = parseSessions(work.sessions);
+  if (JSON.stringify(sessions) !== JSON.stringify(useSmithmagicLogStore.getState().sessions)) set({ sessions });
+});
+
 function saveSessions(sessions: FmSession[]) {
-  writeStorage(SESSION_STORAGE_KEY, sessions);
+  const before = useSmithmagicLogStore.getState().sessions;
   set({ sessions });
+  persistWork(SESSION_STORAGE_KEY, sessions, entryChanges(before, sessions, (entry) => ({ kind: "session", entry }), (id) => ({ kind: "session-deleted", id })));
 }
 
 function updateSession(id: string, change: (session: FmSession) => FmSession) {

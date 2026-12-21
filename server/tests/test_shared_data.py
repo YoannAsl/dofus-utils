@@ -44,6 +44,25 @@ def trade(entry_id: str, **changes) -> dict:
     }
 
 
+def craft(key: str, **changes) -> dict:
+    return {"key": key, "position": 1, "id": 44, "name": "Épée", "img": None, "iconId": 1, "level": 10, "quantity": 2, "group": "", **changes}
+
+
+def session(entry_id: str, **changes) -> dict:
+    return {
+        "id": entry_id, "startedAt": "2026-12-02T10:00:00.000Z", "readName": "EPEE", "item": {"id": 44, "name": "Épée", "iconId": None, "level": 10},
+        "runes": [{"runeId": 1519, "count": 4}, {"runeId": 1521, "count": 0}], "frozenPrices": {"1519": 25.5}, **changes,
+    }
+
+
+def stable(**changes) -> dict:
+    return {"draft": "MPOPOSAUVSAUV", "mode": "success", "avoidObtained": False, "obtained": ["1_2"], "plan": {"pairings": []}, "done": [0], **changes}
+
+
+def stable_changes(family: str, values: dict) -> list[dict]:
+    return [{"kind": "stable", "family": family, "field": field, "value": value} for field, value in values.items()]
+
+
 class SharedDataTests(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = TemporaryDirectory()
@@ -95,6 +114,9 @@ class SharedDataTests(unittest.TestCase):
         status, answer = self.request("/api/data", {"changes": list(changes)})
         self.assertEqual(status, 200)
         return answer
+
+    def merge_work(self, browser: str, confirmed: bool = False, **data) -> dict:
+        return self.request("/api/data/merge", {"browser": browser, "confirmed": confirmed, "part": "work", "data": data})[1]
 
     def merge(self, browser: str, confirmed: bool = False, **data) -> dict:
         return self.request("/api/data/merge", {"browser": browser, "confirmed": confirmed, "data": data})[1]
@@ -291,6 +313,68 @@ class SharedDataTests(unittest.TestCase):
         self.assertEqual(self.data()["prices"], {"1": 7})
         self.assertEqual(self.merge(third, confirmed=True, prices={"1": 9, "2": 8})["state"], "merged")
         self.assertEqual(self.data()["prices"], {"1": 7, "2": 8})
+
+    def test_work_in_progress_is_saved_and_read_back(self) -> None:
+        self.create_database()
+        rejected = self.change(
+            {"kind": "craft", "entry": craft("b", position=2, group="Forge")}, {"kind": "craft", "entry": craft("a")}, {"kind": "craft", "entry": craft("c")},
+            {"kind": "session", "entry": session("s1")}, {"kind": "session", "entry": session("s2", item=None, frozenPrices={})}, {"kind": "session", "entry": session("s1", runes=[])},
+            *stable_changes("muldo", stable()), {"kind": "craft-deleted", "id": "c"},
+        )
+        self.assertEqual(rejected, {"rejected": []})
+        self.assertEqual(
+            self.data()["work"],
+            {
+                "crafts": [craft("a"), craft("b", position=2, group="Forge")],
+                "sessions": [session("s2", item=None, frozenPrices={}), session("s1", runes=[], frozenPrices={})],
+                "stables": {"muldo": stable()},
+            },
+        )
+        self.change({"kind": "session-deleted", "id": "s1"}, {"kind": "stable", "family": "muldo", "field": "plan", "value": None})
+        work = self.data()["work"]
+        self.assertEqual((len(work["sessions"]), work["stables"]["muldo"]), (1, stable(plan=None)))
+
+    def test_malformed_work_is_refused_without_losing_the_rest(self) -> None:
+        self.create_database()
+        bad = [
+            {"kind": "craft", "entry": craft("a", quantity=0)}, {"kind": "session", "entry": session("a", runes=[{"runeId": 1519, "count": -1}])},
+            {"kind": "stable", "family": "chameau", "field": "draft", "value": ""}, {"kind": "stable", "family": "muldo", "field": "family", "value": "x"},
+            {"kind": "stable", "family": "muldo", "field": "plan", "value": {}}, {"kind": "stable", "family": "muldo", "field": "done", "value": ["0"]},
+        ]
+        self.assertEqual(self.change(*bad, {"kind": "craft", "entry": craft("b")}), {"rejected": [0, 1, 2, 3, 4, 5]})
+        self.assertEqual(self.data()["work"], {"crafts": [craft("b")], "sessions": [], "stables": {}})
+
+    def test_a_database_from_before_the_shared_work_keeps_the_rest_working(self) -> None:
+        self.create_database(2)
+        self.assertNotIn("work", self.data())
+        self.assertEqual(self.merge_work(FIRST_BROWSER, crafts=[craft("a")]), {"available": False, "reason": "version"})
+        self.assertEqual(self.request("/api/data", {"changes": [{"kind": "craft", "entry": craft("a")}]})[0], 503)
+
+    def test_work_is_merged_apart_from_the_log(self) -> None:
+        self.create_database()
+        self.merge(FIRST_BROWSER, prices={"1": 7})
+        self.change({"kind": "craft", "entry": craft("app", position=5)}, {"kind": "session", "entry": session("s1")})
+        answer = self.merge_work(FIRST_BROWSER, crafts=[craft("app", quantity=9), craft("site")], sessions=[session("s3"), session("s2"), session("s1", runes=[])], stables={"muldo": stable()})
+        self.assertEqual(answer, {"state": "merged", "added": {"crafts": 1, "sessions": 2, "stables": 1}, "skipped": 0, "kept": []})
+        work = self.data()["work"]
+        self.assertEqual(work["crafts"], [craft("app", position=5), craft("site", position=6)])
+        self.assertEqual([entry["id"] for entry in work["sessions"]], ["s3", "s2", "s1"])
+        self.assertEqual(work["sessions"][2], session("s1"))
+        self.assertEqual(self.merge_work(FIRST_BROWSER, crafts=[craft("late")]), {"state": "already"})
+
+    def test_a_stable_already_shared_is_not_replaced_but_obtained_births_add_up(self) -> None:
+        self.create_database()
+        self.change(*stable_changes("muldo", stable()), *stable_changes("volkorne", stable(draft="", plan=None, obtained=[])))
+        answer = self.merge_work(FIRST_BROWSER, stables={"muldo": stable(draft="FOROR", obtained=["1_2", "3_4"], done=[]), "volkorne": stable(mode="genetons"), "dragodinde": stable(plan=3)})
+        self.assertEqual((answer["added"]["stables"], answer["kept"], answer["skipped"]), (2, ["muldo"], 1))
+        self.assertEqual(self.data()["work"]["stables"], {"muldo": stable(obtained=["1_2", "3_4"]), "volkorne": stable(mode="genetons")})
+
+    def test_another_browser_is_asked_before_its_work_is_added(self) -> None:
+        self.create_database()
+        self.merge_work(FIRST_BROWSER, crafts=[craft("a")])
+        self.assertEqual(self.merge_work(SECOND_BROWSER, crafts=[craft("b")]), {"state": "confirm", "added": {"crafts": 1, "sessions": 0, "stables": 0}})
+        self.assertEqual(self.merge_work(SECOND_BROWSER, confirmed=True, crafts=[craft("b")])["state"], "merged")
+        self.assertEqual(len(self.data()["work"]["crafts"]), 2)
 
 
 if __name__ == "__main__":
