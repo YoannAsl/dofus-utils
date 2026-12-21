@@ -1,0 +1,314 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Net.Http;
+using AtelierDofus.Core.Items;
+using AtelierDofus.Core.Storage;
+using AtelierDofus.Core.Text;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace AtelierDofus.App.ViewModels;
+
+public sealed record CatalogCategory(string Label, IReadOnlyList<int> CategoryIds)
+{
+    public bool IsSavedPrices => CategoryIds.Count == 0;
+}
+
+public sealed partial class PricesViewModel : ObservableObject
+{
+    private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(250);
+
+    private readonly DofusDbClient catalog;
+    private readonly PriceStore prices;
+    private readonly KnownItemStore knownItems;
+    private readonly BackupTransfer transfer;
+    private readonly Notifications notifications;
+    private readonly PriceBook book;
+    private IReadOnlyList<ItemType> itemTypes = [];
+    private CancellationTokenSource? loading;
+
+    public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, Notifications notifications)
+    {
+        this.catalog = catalog;
+        this.prices = prices;
+        this.knownItems = knownItems;
+        this.transfer = transfer;
+        this.notifications = notifications;
+        book = new(prices, knownItems);
+        Category = Categories[0];
+        TypeChoices = [AllTypes];
+        SelectedType = AllTypes;
+        prices.Changed += OnPricesChanged;
+        Reload();
+    }
+
+    private static Choice<int?> AllTypes { get; } = new("Tous les types", null);
+
+    public IReadOnlyList<CatalogCategory> Categories { get; } =
+    [
+        new("Prix enregistrés", []),
+        new("Ressources et consommables", [1, 2]),
+        new("Ressources et runes", [2]),
+        new("Consommables", [1]),
+        new("Équipements", [0]),
+    ];
+
+    public ObservableCollection<PriceRowViewModel> Rows { get; } = [];
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSort), nameof(CanFilterByType))]
+    public partial CatalogCategory Category { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanFilterByType))]
+    public partial IReadOnlyList<Choice<int?>> TypeChoices { get; private set; }
+
+    [ObservableProperty]
+    public partial Choice<int?>? SelectedType { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string? EmptyMessage { get; private set; }
+
+    [ObservableProperty]
+    public partial bool HasFailed { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageText), nameof(HasPages))]
+    [NotifyCanExecuteChangedFor(nameof(PreviousPageCommand), nameof(NextPageCommand))]
+    public partial int Page { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageText), nameof(HasPages))]
+    [NotifyCanExecuteChangedFor(nameof(PreviousPageCommand), nameof(NextPageCommand))]
+    public partial int PageCount { get; private set; }
+
+    [ObservableProperty]
+    public partial ItemDetailViewModel? Detail { get; private set; }
+
+    public bool CanSort => Category.IsSavedPrices;
+    public bool CanFilterByType => !Category.IsSavedPrices && TypeChoices.Count > 1;
+    public bool HasPages => PageCount > 1;
+    public string PageText => $"Page {Page + 1} / {PageCount}";
+
+    private bool HasPreviousPage => Page > 0;
+    private bool HasNextPage => Page + 1 < PageCount;
+
+    partial void OnSearchTextChanged(string value) => ReloadFromFirstPage(TypingPause);
+
+    partial void OnCategoryChanged(CatalogCategory value)
+    {
+        TypeChoices = [AllTypes];
+        SelectedType = AllTypes;
+        ReloadFromFirstPage(TimeSpan.Zero);
+    }
+
+    partial void OnSelectedTypeChanged(Choice<int?>? value)
+    {
+        if (value is not null && !Category.IsSavedPrices) ReloadFromFirstPage(TimeSpan.Zero);
+    }
+
+    [RelayCommand]
+    private void Retry() => Reload();
+
+    [RelayCommand(CanExecute = nameof(HasPreviousPage))]
+    private void PreviousPage()
+    {
+        Page--;
+        Reload();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasNextPage))]
+    private void NextPage()
+    {
+        Page++;
+        Reload();
+    }
+
+    [RelayCommand]
+    private void Open(PriceRowViewModel row)
+    {
+        Detail = new(book, row.Item, row.TypeName);
+        _ = Detail.LoadRecipeAsync(catalog);
+    }
+
+    [RelayCommand]
+    private void CloseDetail() => Detail = null;
+
+    [RelayCommand]
+    private void CopyName(GameItem item)
+    {
+        try
+        {
+            System.Windows.Clipboard.SetText(item.Name);
+            notifications.Show($"Copié : {item.Name}");
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            notifications.Show("Le presse-papiers est occupé, réessaie.");
+        }
+    }
+
+    public void Import(string path)
+    {
+        try
+        {
+            var backup = WebBackupReader.Read(File.ReadAllText(path));
+            transfer.Import(backup);
+            notifications.Show($"Import terminé : {backup.Prices.Count} prix, {backup.Shatters.Count} {French.Plural(backup.Shatters.Count, "brisage")}, {backup.Trades.Count} {French.Plural(backup.Trades.Count, "opération")} de suivi.");
+        }
+        catch (InvalidBackupException error)
+        {
+            var more = error.Problems.Count > 1 ? $" Et {error.Problems.Count - 1} autres problèmes." : "";
+            notifications.Show($"Import impossible, rien n’a été modifié. {error.Problems[0]}{more}");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            notifications.Show("Import impossible : le fichier ne peut pas être lu.");
+        }
+    }
+
+    public void Export(string path)
+    {
+        try
+        {
+            File.WriteAllText(path, transfer.ExportForWebApp());
+            notifications.Show("Prix exportés.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            notifications.Show("Export impossible : le fichier ne peut pas être écrit.");
+        }
+    }
+
+    public void ClearPrices()
+    {
+        prices.Clear();
+        notifications.Show("Prix effacés.");
+    }
+
+    private void OnPricesChanged()
+    {
+        foreach (var row in Rows) row.Refresh();
+        Detail?.Refresh();
+        if (!Category.IsSavedPrices) return;
+        var shown = Rows.Select(row => (long)row.Item.Id).ToHashSet();
+        if (prices.All.Count == 0 || prices.All.Keys.Any(id => !shown.Contains(id))) Reload();
+    }
+
+    private void ReloadFromFirstPage(TimeSpan delay)
+    {
+        Page = 0;
+        Reload(delay);
+    }
+
+    private void Reload(TimeSpan delay = default)
+    {
+        loading?.Cancel();
+        loading = new();
+        _ = LoadAsync(delay, loading.Token);
+    }
+
+    private async Task LoadAsync(TimeSpan delay, CancellationToken cancellation)
+    {
+        try
+        {
+            if (delay > TimeSpan.Zero)
+            {
+                Status = "Recherche…";
+                await Task.Delay(delay, cancellation);
+            }
+            HasFailed = false;
+            if (Category.IsSavedPrices) await LoadSavedPricesAsync(cancellation);
+            else await LoadCatalogAsync(cancellation);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (HttpRequestException)
+        {
+            Status = "Catalogue DofusDB indisponible.";
+            HasFailed = true;
+        }
+    }
+
+    private async Task LoadSavedPricesAsync(CancellationToken cancellation)
+    {
+        PageCount = 0;
+        ShowSavedPrices();
+        var unnamed = prices.All.Keys.Where(id => id <= int.MaxValue && knownItems.Find(id)?.TypeId is null).Select(id => (int)id).ToList();
+        if (unnamed.Count > 0)
+        {
+            knownItems.Remember(await catalog.GetByIdsAsync(unnamed, cancellation));
+            cancellation.ThrowIfCancellationRequested();
+            ShowSavedPrices();
+        }
+        await LoadCraftCostsAsync(cancellation);
+    }
+
+    private void ShowSavedPrices()
+    {
+        var wanted = GameText.Normalize(SearchText.Trim());
+        var items = prices.All.Keys
+            .Where(id => id <= int.MaxValue)
+            .Select(id => knownItems.Find(id) ?? new GameItem((int)id, GameItem.FallbackName(id)))
+            .Where(item => GameText.Normalize(item.Name).Contains(wanted, StringComparison.Ordinal) || $"{item.Id}" == wanted)
+            .OrderBy(item => item.Name, StringComparer.Create(French.Culture, ignoreCase: true));
+        Show(items, item => item.TypeName ?? "–");
+        Status = $"{French.Number(Rows.Count)} prix {French.Plural(Rows.Count, "enregistré")}";
+        EmptyMessage = Rows.Count > 0 ? null
+            : prices.All.Count > 0 ? "Aucun prix enregistré pour cette recherche."
+            : "Aucun prix enregistré. Ouvre un objet dans l’hôtel de vente de Dofus, importe une sauvegarde, ou choisis une autre catégorie pour saisir un prix.";
+    }
+
+    private async Task LoadCatalogAsync(CancellationToken cancellation)
+    {
+        Status = itemTypes.Count == 0 ? "Chargement du catalogue…" : "Recherche…";
+        if (itemTypes.Count == 0) itemTypes = await catalog.GetItemTypesAsync(cancellation);
+        var categoryTypes = itemTypes.Where(type => Category.CategoryIds.Contains(type.CategoryId)).ToList();
+        if (TypeChoices.Count == 1)
+        {
+            TypeChoices = [AllTypes, .. categoryTypes.OrderBy(type => type.Name, StringComparer.Create(French.Culture, ignoreCase: true)).Select(type => new Choice<int?>(type.Name, type.Id))];
+        }
+
+        IReadOnlyList<int> typeIds = SelectedType?.Value is { } chosen ? [chosen] : [.. categoryTypes.Select(type => type.Id)];
+        var page = await catalog.SearchCatalogAsync(new(SearchText, typeIds, Page), cancellation);
+        cancellation.ThrowIfCancellationRequested();
+        var typeNames = itemTypes.ToDictionary(type => type.Id, type => type.Name);
+        Show(page.Items, item => (item.TypeId is { } typeId ? typeNames.GetValueOrDefault(typeId) : null) ?? item.TypeName ?? "–");
+        PageCount = (page.Total + DofusDbClient.PageSize - 1) / DofusDbClient.PageSize;
+        Status = page.Total == 0 ? "Aucun objet trouvé." : $"{French.Number(page.Total)} {French.Plural(page.Total, "objet")}";
+        EmptyMessage = page.Total == 0 ? "Aucun objet trouvé." : null;
+        await LoadCraftCostsAsync(cancellation);
+    }
+
+    private void Show(IEnumerable<GameItem> items, Func<GameItem, string> typeName)
+    {
+        Rows.Clear();
+        foreach (var item in items) Rows.Add(new(book, item, typeName(item)));
+    }
+
+    private async Task LoadCraftCostsAsync(CancellationToken cancellation)
+    {
+        var craftable = Rows.Where(row => row.Item.HasRecipe).ToList();
+        foreach (var batch in craftable.Chunk(DofusDbClient.PageSize))
+        {
+            IReadOnlyDictionary<int, IReadOnlyList<RecipeIngredient>> recipes;
+            try
+            {
+                recipes = await catalog.GetRecipesAsync([.. batch.Select(row => row.Item.Id)], cancellation);
+            }
+            catch (HttpRequestException)
+            {
+                recipes = new Dictionary<int, IReadOnlyList<RecipeIngredient>>();
+            }
+            cancellation.ThrowIfCancellationRequested();
+            foreach (var row in batch) row.ReceiveRecipe(recipes.GetValueOrDefault(row.Item.Id));
+        }
+    }
+}

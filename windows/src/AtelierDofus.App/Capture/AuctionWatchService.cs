@@ -1,0 +1,104 @@
+using System.Diagnostics;
+using AtelierDofus.App.Platform;
+using AtelierDofus.Core.Capture;
+using AtelierDofus.Core.Imaging;
+
+namespace AtelierDofus.App.Capture;
+
+public enum WatchStatus
+{
+    Off,
+    WaitingForDofus,
+    Watching,
+    Failing,
+}
+
+public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect?> overlayOnScreen, Func<WatchEvent, PixelRect, Task> onEvent) : IDisposable
+{
+    private static readonly TimeSpan LookInterval = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan IdleInterval = TimeSpan.FromMilliseconds(800);
+    private static readonly TimeSpan PauseAfterFailure = TimeSpan.FromSeconds(3);
+
+    private CancellationTokenSource? running;
+
+    public event Action<WatchStatus>? StatusChanged;
+
+    public WatchStatus Status { get; private set; }
+
+    public void Start()
+    {
+        if (running is not null) return;
+        running = new();
+        var cancellation = running.Token;
+        Report(WatchStatus.WaitingForDofus);
+        _ = Task.Run(() => WatchAsync(cancellation), cancellation);
+    }
+
+    public void Stop()
+    {
+        running?.Cancel();
+        running = null;
+        Report(WatchStatus.Off);
+    }
+
+    public void Dispose() => running?.Cancel();
+
+    private async Task WatchAsync(CancellationToken cancellation)
+    {
+        using var grabber = new ScreenGrabber();
+        var watcher = new AuctionWatcher(reader);
+        nint watchedWindow = 0;
+        try
+        {
+            while (!cancellation.IsCancellationRequested)
+            {
+                if (DofusWindow.InForeground() is not { } window)
+                {
+                    Report(WatchStatus.WaitingForDofus, cancellation);
+                    await Task.Delay(IdleInterval, cancellation);
+                    continue;
+                }
+
+                if (window.Handle != watchedWindow)
+                {
+                    watchedWindow = window.Handle;
+                    watcher = new(reader);
+                    await onEvent(new WatchEvent.PopupClosed(), window.ClientArea);
+                }
+
+                var started = Stopwatch.GetTimestamp();
+                try
+                {
+                    var frame = grabber.Grab(window.ClientArea);
+                    var overlay = overlayOnScreen()?.Offset(-window.ClientArea.X, -window.ClientArea.Y);
+                    if (await watcher.ObserveAsync(frame, overlay, cancellation) is { } seen) await onEvent(seen, window.ClientArea);
+                    Report(WatchStatus.Watching, cancellation);
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    Trace.TraceError($"Surveillance : {error}");
+                    Report(WatchStatus.Failing, cancellation);
+                    await Task.Delay(PauseAfterFailure, cancellation);
+                }
+
+                var rest = LookInterval - Stopwatch.GetElapsedTime(started);
+                if (rest > TimeSpan.Zero) await Task.Delay(rest, cancellation);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void Report(WatchStatus status, CancellationToken cancellation)
+    {
+        if (!cancellation.IsCancellationRequested) Report(status);
+    }
+
+    private void Report(WatchStatus status)
+    {
+        if (Status == status) return;
+        Status = status;
+        StatusChanged?.Invoke(status);
+    }
+}
