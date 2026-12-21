@@ -38,6 +38,10 @@ MOUNT_NAME = re.compile(r"^[MF][A-Z]{12}$")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
+class AtelierServer(ThreadingHTTPServer):
+    request_queue_size = 64
+
+
 class RunesOcrHandler(SimpleHTTPRequestHandler):
     server_version = "DofusRunesOcr/0.1"
     extensions_map = {
@@ -380,7 +384,7 @@ def main(argv: list[str] | None = None) -> int:
     if not (static_dir / "index.html").exists():
         parser.error(f"static directory does not contain index.html: {static_dir} (run npm run build in front)")
 
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(static_dir, args.data_dir.expanduser().resolve() if args.data_dir else None))
+    server = AtelierServer((args.host, args.port), make_handler(static_dir, args.data_dir.expanduser().resolve() if args.data_dir else None))
     url = f"http://{args.host}:{server.server_port}/"
     safe_print(f"Serving Atelier Runes with OCR at {url}")
     safe_print(f"OCR module: {Path(windows_ocr.__file__).resolve()}")
