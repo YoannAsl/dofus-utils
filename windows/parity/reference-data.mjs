@@ -17,4 +17,15 @@ save(
   "forge-effects.json",
   [...source.matchAll(/\{ characteristic: \d+, label: "([^"]+)", percent: (true|false) \}/g)].map(([, label, percent]) => matchEffect(label, percent === "true")),
 );
+
+const { MOUNT_FAMILY_IDS, getMountFamily, colourLabel } = await load("lib/mounts/family.ts");
+save(
+  "mount-colours.json",
+  MOUNT_FAMILY_IDS.map(getMountFamily).flatMap((family) =>
+    family.colours.map(({ id, name, generation, recipes }) => {
+      const solid = family.baseCodes.find((entry) => entry.name === name);
+      return { family: family.id, id, label: colourLabel(family, id), generation, ...(solid && { code: solid.code }), recipes };
+    }),
+  ),
+);
 await close();
