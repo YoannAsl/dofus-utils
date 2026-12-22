@@ -3,6 +3,7 @@ using AtelierDofus.App.ViewModels;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Smithmagic;
 using AtelierDofus.Core.Storage;
+using AtelierDofus.Core.Text;
 using Microsoft.Data.Sqlite;
 
 namespace AtelierDofus.Tests;
@@ -73,6 +74,18 @@ public sealed class TrackingTests : IDisposable
 
         prices.Set(StrengthRune, 20);
         Assert.Equal("Coût 100 k · Runes 90 k · Bénéfice -10 k", page.Shatter.ResultText);
+    }
+
+    [Fact]
+    public void A_sale_noted_from_elsewhere_is_ready_to_save()
+    {
+        page.NoteSale(Ring, 1, 12_000);
+        Assert.Equal((EntryKind.Sale, "1", French.Number(12_000)), (page.Kind, page.Trade.Quantity, page.Trade.Amount));
+        page.Trade.SubmitCommand.Execute(null);
+        Assert.Equal((TradeKind.Sale, 7L, 12_000L), Assert.Single(log.Trades) is var sale ? (sale.Kind, sale.ItemId, sale.Amount) : default);
+
+        page.NoteSale(Ring, 1);
+        Assert.Equal("", page.Trade.Amount);
     }
 
     [Fact]

@@ -106,6 +106,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 - The two pages of the site are one page, with a category.
 - Each price says when it was seen, in a sortable column. A price older than 7 days is greyed.
 - An item's detail compares selling it, shattering it and its craft cost, and says what pays most for an item already owned and for one to craft. The site only shows the recipe there.
+  - « Noter la vente » opens the sale form with the item, one unit and its saved price.
   - The brisage is the best result of « Calcul de brisage » with average jets and the saved coefficient. The 2 % tax is then taken off it as off the sale; « Calcul de brisage » does not count that tax.
   - Without a saved coefficient, no result is shown: the detail gives the coefficient above which the brisage beats the sale.
   - With a missing price, amounts carry « ≥ » or « ≤ », and a choice is marked only when it holds whatever the missing prices are.

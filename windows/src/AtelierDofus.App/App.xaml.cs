@@ -93,12 +93,18 @@ public partial class App : Application
         Section? trackingSection = null;
         ShatterCalculatorViewModel? shatterPage = null;
         Section? shatterSection = null;
+        TrackingViewModel? trackingPage = null;
+        void NoteSale(GameItem item, long? price)
+        {
+            trackingPage!.NoteSale(item, 1, price);
+            shell!.Current = trackingSection!;
+        }
         void OpenShatter(GameItem item)
         {
             shatterPage!.Open(item);
             shell!.Current = shatterSection!;
         }
-        var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), crafts, notifications, log, OpenShatter);
+        var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), crafts, notifications, log, OpenShatter, NoteSale);
         void OpenPrices(GameItem item)
         {
             pricesPage.ShowDetail(item);
@@ -106,7 +112,7 @@ public partial class App : Application
         }
         var recorder = Own(new RecorderViewModel(sessions, new SmithmagicRecorder(sessions, log, catalog), book, items, notifications,
             handle => new ForgeWatchService(reader, update => Dispatcher.InvokeAsync(() => handle(update)).Task.Unwrap())));
-        var trackingPage = new TrackingViewModel(log, prices, book, new TradeFormViewModel(log, book, costs, items, OpenPrices, notifications), new ShatterFormViewModel(log, book, costs, items, notifications), recorder);
+        trackingPage = new TrackingViewModel(log, prices, book, new TradeFormViewModel(log, book, costs, items, OpenPrices, notifications), new ShatterFormViewModel(log, book, costs, items, notifications), recorder);
 
         shatterPage = new ShatterCalculatorViewModel(log, prices, book, costs, catalog, items, reader, note =>
         {

@@ -145,6 +145,12 @@ public sealed partial class TrackingViewModel : ObservableObject
         Shatter.Start(item, quantity, unitCost, coefficient, runes);
     }
 
+    public void NoteSale(GameItem item, long quantity, long? amount = null)
+    {
+        Kind = EntryKind.Sale;
+        Trade.Start(TradeKind.Sale, item, quantity, amount);
+    }
+
     partial void OnKindChanged(EntryKind? oldValue, EntryKind? newValue)
     {
         if (newValue is EntryKind.Craft or EntryKind.Sale) Trade.Use(newValue == EntryKind.Sale ? TradeKind.Sale : TradeKind.Craft);
@@ -166,11 +172,7 @@ public sealed partial class TrackingViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void NoteSale(LedgerRow row)
-    {
-        Kind = EntryKind.Sale;
-        Trade.Start(TradeKind.Sale, row.Item, row.Stock > 0 ? (long)row.Stock : 1);
-    }
+    private void NoteSale(LedgerRow row) => NoteSale(row.Item, row.Stock > 0 ? (long)row.Stock : 1);
 
     [RelayCommand]
     private void NoteShatterOf(LedgerRow row) => NoteShatter(row.Item, row.Stock > 0 ? (long)row.Stock : 1, row.StockUnitCost, null, []);

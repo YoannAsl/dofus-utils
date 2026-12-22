@@ -102,11 +102,12 @@ public sealed partial class TradeFormViewModel : ObservableObject
         LoadRecipe();
     }
 
-    public void Start(TradeKind kind, GameItem item, long quantity)
+    public void Start(TradeKind kind, GameItem item, long quantity, long? amount = null)
     {
         Clear();
         Kind = kind;
         Quantity = $"{quantity}";
+        Amount = amount is { } known ? French.Number(known) : "";
         Picker.Fill(item);
         LoadRecipe();
         FocusRequested?.Invoke(FormField.Amount);

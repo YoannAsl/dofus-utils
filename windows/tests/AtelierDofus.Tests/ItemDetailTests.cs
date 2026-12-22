@@ -21,6 +21,7 @@ public sealed class ItemDetailTests : IDisposable
     private readonly FakeDofusDb dofusDb = new((7, "anneau brule", "Anneau Brûlé"), (289, "ble", "Blé"));
     private readonly PricesViewModel page;
     private readonly ShatterCalculatorViewModel calculator;
+    private (int Id, long? Price)? sold;
 
     public ItemDetailTests()
     {
@@ -38,7 +39,7 @@ public sealed class ItemDetailTests : IDisposable
         var book = new PriceBook(prices, knownItems);
         var client = dofusDb.Client();
         calculator = new(log, prices, book, new CraftCosts(client, book), client, new(client, new ItemCatalogue(client, data.Directory.CatalogueFile)), new WrittenText(), _ => { });
-        page = new(client, prices, knownItems, new(database, prices, log), new(database), new(), log, calculator.Open);
+        page = new(client, prices, knownItems, new(database, prices, log), new(database), new(), log, calculator.Open, (item, price) => sold = (item.Id, price));
     }
 
     public void Dispose()
@@ -78,6 +79,16 @@ public sealed class ItemDetailTests : IDisposable
         detail.CoefficientText = "42,5";
         detail.RememberCoefficientCommand.Execute(null);
         Assert.Equal((42.5, "42,5", calculator.BestText), (log.CoefficientOf(7), calculator.CoefficientText, detail.RunesText));
+    }
+
+    [Fact]
+    public void Notes_the_sale_of_the_item_at_its_saved_price()
+    {
+        page.NoteSaleCommand.Execute(Open().Item);
+        Assert.Equal((7, null), sold);
+        prices.Set(7, 200);
+        page.NoteSaleCommand.Execute(page.Detail!.Item);
+        Assert.Equal((7, 200L), sold);
     }
 
     [Fact]

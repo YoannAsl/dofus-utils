@@ -54,10 +54,11 @@
                         <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DataContext.CloseDetailCommand, ElementName=Page}" Content="Fermer" />
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.AddToCraftListCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Ajouter à la liste de craft" Visibility="{Binding Item.HasRecipe, Converter={StaticResource VisibleWhenTrue}}" />
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.OpenShatterCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Calculer le brisage" Visibility="{Binding CanShatter, Converter={StaticResource VisibleWhenTrue}}" />
-                        <Image Width="40" Height="40" Margin="0,0,12,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                        <StackPanel>
+                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.NoteSaleCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Noter la vente" />
+                        <Image Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Top" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
+                        <StackPanel Margin="0,0,12,0">
                             <Button Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Item.Name}" />
+                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Item.Name}" TextWrapping="Wrap" />
                             </Button>
                             <TextBlock Style="{StaticResource Secondary}" Text="{Binding Description}" />
                         </StackPanel>
