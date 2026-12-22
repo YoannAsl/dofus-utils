@@ -6,8 +6,7 @@
              x:Name="Page">
     <views:PageScroller>
         <views:PagePanel>
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="Suivi des objets" />
-            <TextBlock DockPanel.Dock="Top" Margin="0,2,0,12" Style="{StaticResource Secondary}" Text="Note ce que tu dépenses pour crafter et forgemager, puis ce que l’objet te rapporte, vendu ou brisé. Le bilan se fait par objet." />
+            <TextBlock DockPanel.Dock="Top" Margin="0,0,0,12" Style="{StaticResource PageTitle}" Text="Suivi des objets" />
 
             <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
                 <DockPanel>
@@ -56,7 +55,6 @@
                     <StackPanel>
                         <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Solde" />
                         <views:GainText FontSize="16" FontWeight="SemiBold" Value="{Binding Balance}" />
-                        <TextBlock FontSize="12" MaxHeight="32" Style="{StaticResource Secondary}" Text="{Binding BalanceNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding BalanceNote}" />
                     </StackPanel>
                 </Border>
                 <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">

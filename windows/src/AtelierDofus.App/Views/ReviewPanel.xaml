@@ -17,7 +17,7 @@
         </Border.Style>
         <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DismissCommand}" Content="Ignorer" ToolTip="Ignorer la capture" />
+                <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DismissCommand}" Content="Ignorer" />
                 <Button DockPanel.Dock="Right" Margin="0,0,4,0" VerticalAlignment="Top" AutomationProperties.Name="Réduire" Command="{Binding ReduceCommand}" Content="&#xE70D;" Style="{StaticResource IconButton}" ToolTip="Réduire" />
                 <StackPanel>
                     <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Remaining}" />

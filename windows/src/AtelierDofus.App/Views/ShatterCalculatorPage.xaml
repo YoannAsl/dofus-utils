@@ -6,8 +6,7 @@
              x:Name="Page">
     <views:PageScroller>
         <views:PagePanel LeastFill="420">
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="Calcul de brisage" />
-            <TextBlock DockPanel.Dock="Top" Margin="0,2,0,12" Style="{StaticResource Secondary}" Text="Ce que rapportent les runes d’un objet brisé, face à son prix ou à son coût de craft." />
+            <TextBlock DockPanel.Dock="Top" Margin="0,0,0,12" Style="{StaticResource PageTitle}" Text="Calcul de brisage" />
 
             <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
                 <StackPanel>

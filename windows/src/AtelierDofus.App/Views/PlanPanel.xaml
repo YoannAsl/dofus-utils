@@ -151,7 +151,7 @@
             <Border Margin="0,16,0,0" Style="{StaticResource Panel}">
                 <StackPanel>
                     <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
-                    <TextBlock Margin="0,2,0,8" Style="{StaticResource Secondary}" Text="Ces G1 ont des parents d’autres couleurs : leurs petits visent moins souvent la bonne couleur. Le plan ne s’en sert pas ce tour-ci ; tu peux les briser ou les vendre, et les remplacer par des G1 capturées." />
+                    <TextBlock Margin="0,2,0,8" Style="{StaticResource Secondary}" Text="Ces G1 ont des parents d’autres couleurs : leurs petits visent moins souvent la bonne couleur. Le plan ne s’en sert pas ce tour-ci." />
                     <ItemsControl AutomationProperties.Name="{Binding Title}" Focusable="False" ItemsSource="{Binding Names}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>

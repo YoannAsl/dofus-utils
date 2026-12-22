@@ -5,8 +5,7 @@
              x:Name="Page">
     <views:PageScroller>
         <views:PagePanel>
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="Liste de craft" />
-            <TextBlock DockPanel.Dock="Top" Margin="0,2,0,12" Style="{StaticResource Secondary}" Text="Ajoute les objets à crafter et leurs quantités pour connaître le coût total et les ressources à acheter." />
+            <TextBlock DockPanel.Dock="Top" Margin="0,0,0,12" Style="{StaticResource PageTitle}" Text="Liste de craft" />
 
             <DockPanel DockPanel.Dock="Top">
                 <Button DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Bottom" Command="{Binding ClearCommand}" Content="{Binding ClearText}" />

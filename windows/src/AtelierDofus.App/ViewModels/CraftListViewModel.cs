@@ -168,7 +168,7 @@ public sealed partial class CraftListViewModel : ObservableObject
     {
         { PendingRecipes: > 0 } => HasFailed ? "Recettes indisponibles" : "Chargement des recettes…",
         { MissingPrices: > 0 } => $"Incomplet · {French.MissingPrices(Cost.MissingPrices)}",
-        _ => "Somme des ingrédients au prix HDV.",
+        _ => "",
     };
     public string ItemsText => French.Number(Cost.Lines.Sum(line => line.Entry.Quantity));
     public string RecipesNote => Cost.Lines.DistinctBy(line => line.Entry.ItemId).Count() is var count ? $"{count} {French.Plural(count, "recette")}" : "";

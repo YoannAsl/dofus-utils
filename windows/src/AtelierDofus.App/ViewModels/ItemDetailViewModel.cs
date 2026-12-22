@@ -92,7 +92,7 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
     public string? ShatterAge => forecast is null ? null : AgeOf(RuneIds, OldestPrice, UndatedPrices);
 
     public string CraftText => verdict.Craft is { } cost ? Text(cost, French.Money) : "–";
-    public string? CraftNote => craft is null ? RecipeStatus : craft.IsComplete ? "Au prix HDV des ingrédients." : $"{French.MissingPrices(craft.Missing)} dans la recette.";
+    public string? CraftNote => craft is null ? RecipeStatus : craft.IsComplete ? null : $"{French.MissingPrices(craft.Missing)} dans la recette.";
     public string? CraftAge => AgeOf(IngredientIds, OldestPrice, UndatedPrices);
 
     public string? OwnedAnswer
