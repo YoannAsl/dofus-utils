@@ -97,6 +97,18 @@ public sealed class ItemDetailTests : IDisposable
     }
 
     [Fact]
+    public void A_missing_rune_leads_to_its_price_once()
+    {
+        prices.Set(StrengthRune, null);
+        page.OpenShatterCommand.Execute(Open().Item);
+        Assert.Null(calculator.TakeMissingPrice());
+
+        page.OpenMissingRuneCommand.Execute(page.Detail!.Item);
+        Assert.Equal(StrengthRune, calculator.TakeMissingPrice()?.Rune?.Id);
+        Assert.Null(calculator.TakeMissingPrice());
+    }
+
+    [Fact]
     public void Notes_the_sale_of_the_item_at_its_saved_price()
     {
         page.NoteSaleCommand.Execute(Open().Item);

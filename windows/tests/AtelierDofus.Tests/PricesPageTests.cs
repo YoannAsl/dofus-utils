@@ -23,7 +23,7 @@ public sealed class PricesPageTests : IDisposable
         knownItems = new(database);
         knownItems.Remember([Wheat]);
         var log = new TradeLog(database, prices);
-        page = new(dofusDb.Client(), prices, knownItems, new(database, prices, log), new(database), new(), log, _ => { }, (_, _) => { });
+        page = new(dofusDb.Client(), prices, knownItems, new(database, prices, log), new(database), new(), log, (_, _) => { }, (_, _) => { });
     }
 
     public void Dispose()

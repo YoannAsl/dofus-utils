@@ -99,9 +99,9 @@ public partial class App : Application
             trackingPage!.NoteSale(item, 1, price);
             shell!.Current = trackingSection!;
         }
-        void OpenShatter(GameItem item)
+        void OpenShatter(GameItem item, bool goesToMissingPrice)
         {
-            shatterPage!.Open(item);
+            shatterPage!.Open(item, goesToMissingPrice);
             shell!.Current = shatterSection!;
         }
         var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), crafts, notifications, log, OpenShatter, NoteSale);

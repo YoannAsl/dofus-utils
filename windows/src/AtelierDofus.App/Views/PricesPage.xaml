@@ -116,7 +116,9 @@
                                     <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding ShatterText}" />
                                 </DockPanel>
                                 <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ShatterNote}" Visibility="{Binding ShatterNote, Converter={StaticResource VisibleWhenPresent}}" />
-                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding MissingRunes}" Visibility="{Binding MissingRunes, Converter={StaticResource VisibleWhenPresent}}" />
+                                <Button HorizontalAlignment="Left" AutomationProperties.Name="{Binding MissingRunes}" Command="{Binding DataContext.OpenMissingRuneCommand, ElementName=Page}" CommandParameter="{Binding Item}" Style="{StaticResource LinkButton}" ToolTip="Saisir le premier prix manquant" Visibility="{Binding MissingRunes, Converter={StaticResource VisibleWhenPresent}}">
+                                    <TextBlock FontSize="12" Text="{Binding MissingRunes}" TextDecorations="Underline" TextWrapping="Wrap" />
+                                </Button>
                                 <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ShatterAge}" Visibility="{Binding ShatterAge, Converter={StaticResource VisibleWhenPresent}}" />
                             </StackPanel>
                         </Border>

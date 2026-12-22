@@ -11,8 +11,17 @@ public partial class ShatterCalculatorPage : UserControl
     public ShatterCalculatorPage()
     {
         InitializeComponent();
-        Loaded += (_, _) => Calculator.SearchRequested += Search.FocusSearch;
-        Unloaded += (_, _) => Calculator.SearchRequested -= Search.FocusSearch;
+        Loaded += (_, _) =>
+        {
+            Calculator.SearchRequested += Search.FocusSearch;
+            Calculator.MissingPriceRequested += GoToAwaitedPrice;
+            GoToAwaitedPrice();
+        };
+        Unloaded += (_, _) =>
+        {
+            Calculator.SearchRequested -= Search.FocusSearch;
+            Calculator.MissingPriceRequested -= GoToAwaitedPrice;
+        };
         DataContextChanged += (_, _) => calculator = DataContext as ShatterCalculatorViewModel ?? calculator;
     }
 
@@ -22,9 +31,13 @@ public partial class ShatterCalculatorPage : UserControl
 
     private void OnExoAdded(object sender, RoutedEventArgs e) => Dispatcher.InvokeAsync(() => LineTable.ScrollIntoView(Calculator.Lines[^1]), DispatcherPriority.Background);
 
-    private void OnMissingPrice(object sender, RoutedEventArgs e)
+    private void GoToAwaitedPrice() => Dispatcher.InvokeAsync(() => GoToPrice(Calculator.TakeMissingPrice()), DispatcherPriority.Background);
+
+    private void OnMissingPrice(object sender, RoutedEventArgs e) => GoToPrice(Calculator.FirstUnpriced);
+
+    private void GoToPrice(ShatterLineViewModel? line)
     {
-        if (Calculator.FirstUnpriced is not { } line) return;
+        if (line is null) return;
         LineTable.ScrollIntoView(line);
         LineTable.UpdateLayout();
         if (LineTable.ItemContainerGenerator.ContainerFromItem(line) is not DataGridRow row || PriceBoxIn(row) is not { } box) return;

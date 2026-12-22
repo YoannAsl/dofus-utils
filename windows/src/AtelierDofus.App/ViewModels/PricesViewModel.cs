@@ -27,13 +27,13 @@ public sealed partial class PricesViewModel : ObservableObject
     private readonly Notifications notifications;
     private readonly PriceBook book;
     private readonly TradeLog log;
-    private readonly Action<GameItem> openShatter;
+    private readonly Action<GameItem, bool> openShatter;
     private readonly Action<GameItem, long?> noteSale;
     private readonly DispatcherTimer passingTime = new() { Interval = TimeSpan.FromMinutes(1) };
     private IReadOnlyList<ItemType> itemTypes = [];
     private CancellationTokenSource? loading;
 
-    public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, CraftListStore crafts, Notifications notifications, TradeLog log, Action<GameItem> openShatter, Action<GameItem, long?> noteSale)
+    public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, CraftListStore crafts, Notifications notifications, TradeLog log, Action<GameItem, bool> openShatter, Action<GameItem, long?> noteSale)
     {
         this.catalog = catalog;
         this.prices = prices;
@@ -162,7 +162,10 @@ public sealed partial class PricesViewModel : ObservableObject
     private void NoteSale(GameItem item) => noteSale(item, book.Get(item));
 
     [RelayCommand]
-    private void OpenShatter(GameItem item) => openShatter(item);
+    private void OpenShatter(GameItem item) => openShatter(item, false);
+
+    [RelayCommand]
+    private void OpenMissingRune(GameItem item) => openShatter(item, true);
 
     [RelayCommand]
     private void AddToCraftList(GameItem item)

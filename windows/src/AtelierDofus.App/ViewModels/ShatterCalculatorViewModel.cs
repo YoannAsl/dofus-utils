@@ -54,6 +54,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
     }
 
     public event Action? SearchRequested;
+    public event Action? MissingPriceRequested;
 
     public ItemPickerViewModel Picker { get; }
     public ObservableCollection<ShatterLineViewModel> Lines { get; } = [];
@@ -77,6 +78,8 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
 
     [ObservableProperty]
     public partial ShatterForecast? Forecast { get; private set; }
+
+    public bool AwaitsMissingPrice { get; private set; }
 
     public bool HasItem => Item is not null;
     public string? ItemText => Item is { } item ? $"Niv. {(item.Level is { } level ? $"{level}" : "–")} · n°{item.Id}" : null;
@@ -122,10 +125,18 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
     private double? BreakEven => Forecast?.BestKnown is { } best && Cost is { } cost && Coefficient is { } coefficient ? ShatterForecast.BreakEvenCoefficient(cost, coefficient, best.Value) : null;
     private List<ShatterLineViewModel> ActiveLines => [.. Lines.Where(line => line.HasRune)];
 
-    public void Open(GameItem item)
+    public void Open(GameItem item, bool goesToMissingPrice = false)
     {
+        AwaitsMissingPrice = goesToMissingPrice;
         Picker.Fill(item);
         _ = SelectAsync(item, capture: null);
+    }
+
+    public ShatterLineViewModel? TakeMissingPrice()
+    {
+        if (!AwaitsMissingPrice || !HasItem) return null;
+        AwaitsMissingPrice = false;
+        return FirstUnpriced;
     }
 
     public async Task ReadImageAsync(PixelImage image)
@@ -230,6 +241,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
             var read = capture is null ? new(built, new HashSet<int>()) : ShatterLine.Apply(built, capture.Effects);
             Show(loaded.Item with { HasRecipe = item.HasRecipe }, read);
             Status = built.Count == 0 ? "Cet objet n’a aucune caractéristique qui donne des runes." : capture is null ? null : Summary(read);
+            if (AwaitsMissingPrice) MissingPriceRequested?.Invoke();
             if (!item.HasRecipe) return;
             var found = await costs.RecipeOfAsync(item);
             if (load != latestLoad) return;
