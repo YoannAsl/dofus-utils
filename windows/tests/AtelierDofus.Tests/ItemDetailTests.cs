@@ -130,7 +130,7 @@ public sealed class ItemDetailTests : IDisposable
         Assert.Equal(("", "–", false, false), (detail.CoefficientText, detail.ShatterText, detail.IsShatterBest, detail.IsSaleBest));
         Assert.Equal("Coefficient inconnu. Saisis celui affiché en jeu.", detail.ShatterNote);
         Assert.Matches("^Brise-le si le coefficient dépasse environ \\d+ %, sinon vends-le\\.$", detail.OwnedAnswer);
-        Assert.Equal("+96 k en le vendant.", Plain(detail.CraftAnswer));
+        Assert.Equal("Crafte-le, c’est rentable : +96 k en le vendant.", Plain(detail.CraftAnswer));
         Assert.Null(log.CoefficientOf(7));
         detail.RememberCoefficientCommand.Execute(null);
         Assert.Null(log.CoefficientOf(7));
@@ -152,11 +152,11 @@ public sealed class ItemDetailTests : IDisposable
         var detail = Open();
         Assert.Equal((false, false, "≥ 80 k", "1 prix manquant dans la recette."), (detail.IsShatterBest, detail.IsSaleBest, Plain(detail.CraftText), Plain(detail.CraftNote)));
         Assert.Equal("La vente est devant pour l’instant, à confirmer avec les prix de runes manquants.", detail.OwnedAnswer);
-        Assert.Equal("≤ +9 799 920 k en le vendant.", Plain(detail.CraftAnswer));
+        Assert.Equal("À confirmer avec les prix manquants : au mieux +9 799 920 k en le vendant.", Plain(detail.CraftAnswer));
 
         prices.Set(7, 10);
         Assert.True(detail.IsShatterBest);
-        Assert.StartsWith("Brise-le : ≥ ", detail.OwnedAnswer);
+        Assert.StartsWith("Brise-le : au moins ", detail.OwnedAnswer);
 
         prices.Set(7, null);
         Assert.Equal((false, "Renseigne le prix HDV pour comparer."), (detail.IsShatterBest, detail.OwnedAnswer));
@@ -181,6 +181,46 @@ public sealed class ItemDetailTests : IDisposable
         Assert.Equal(("Prix vu il y a 9 j.", "Plus ancien prix : il y a 20 j.", "Des prix sont sans date."), (detail.SaleAge, detail.ShatterAge, detail.CraftAge));
         prices.Set(7, 210);
         Assert.Null(detail.SaleAge);
+    }
+
+    [Fact]
+    public void Advises_the_craft_as_soon_as_its_profit_is_certain()
+    {
+        log.SaveCoefficient(7, 100);
+        var detail = Open();
+        prices.Set(7, 10_000);
+        prices.Set(VitalityRune, null);
+        Assert.Equal((false, false), (detail.IsSaleBest, detail.IsShatterBest));
+        Assert.StartsWith("Crafte-le, c’est rentable : +9 700 k en le vendant, au moins +", Plain(detail.CraftAnswer));
+
+        prices.Set(301, 9_720);
+        Assert.StartsWith("À confirmer avec les prix manquants : 0 k en le vendant, au moins -", Plain(detail.CraftAnswer));
+
+        prices.Set(301, 100_000);
+        Assert.StartsWith("À confirmer avec les prix manquants : -90 280 k en le vendant, au moins -", Plain(detail.CraftAnswer));
+
+        prices.Set(VitalityRune, 10);
+        Assert.StartsWith("Ne le crafte pas : ", Plain(detail.CraftAnswer));
+
+        prices.Set(300, null);
+        Assert.StartsWith("Ne le crafte pas : au mieux -90 200 k en le vendant, au mieux -", Plain(detail.CraftAnswer));
+    }
+
+    [Fact]
+    public void An_answer_that_rests_on_an_old_price_says_so()
+    {
+        log.SaveCoefficient(7, 100);
+        prices.Set(7, 200);
+        var detail = Open();
+        Assert.DoesNotContain("À revérifier", detail.OwnedAnswer + detail.CraftAnswer);
+
+        prices.Restore(300, (40, DateTimeOffset.UtcNow.AddDays(-9)));
+        Assert.DoesNotContain("À revérifier", detail.OwnedAnswer);
+        Assert.EndsWith(" À revérifier : un prix a été vu il y a 9 j.", detail.CraftAnswer);
+
+        prices.Restore(StrengthRune, (100, DateTimeOffset.UtcNow.AddDays(-45)));
+        Assert.EndsWith(" À revérifier : un prix a été vu il y a 45 j.", detail.OwnedAnswer);
+        Assert.EndsWith(" À revérifier : un prix a été vu il y a 45 j.", detail.CraftAnswer);
     }
 
     [Theory]

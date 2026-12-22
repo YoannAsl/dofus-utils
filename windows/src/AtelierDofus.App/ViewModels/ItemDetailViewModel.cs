@@ -75,11 +75,11 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
         : forecast.BestKnown is not { } best ? "Renseigne le prix des runes."
         : $"{RunesText} de runes, moins 2 % de taxe. {(best.FocusedLine is { } index ? $"Focus {lines[index].Label}" : "Sans focus")}, jets moyens.";
     public string? MissingRunes => French.MissingPrices([.. UnpricedRunes.Select(rune => rune.ShortName)]);
-    public string? ShatterAge => forecast is null ? null : AgeOf(lines.Where(line => line.GivesRune).Select(line => (long)line.Rune!.Id), OldestPrice, UndatedPrices);
+    public string? ShatterAge => forecast is null ? null : AgeOf(RuneIds, OldestPrice, UndatedPrices);
 
     public string CraftText => verdict.Craft is { } cost ? Text(cost, French.Money) : "–";
     public string? CraftNote => craft is null ? RecipeStatus : craft.IsComplete ? "Au prix HDV des ingrédients." : $"{French.MissingPrices(craft.Missing)} dans la recette.";
-    public string? CraftAge => AgeOf(recipe.Select(ingredient => (long)ingredient.Item.Id), OldestPrice, UndatedPrices);
+    public string? CraftAge => AgeOf(IngredientIds, OldestPrice, UndatedPrices);
 
     public string? OwnedAnswer
     {
@@ -89,13 +89,14 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
             if (verdict.Sale is not { } sale) return forecast is null ? "Renseigne le prix HDV et le coefficient pour comparer." : "Renseigne le prix HDV pour comparer.";
             if (forecast is null) return AnswerFromThreshold((long)sale.Value);
             if (verdict.ShatterOverSale is not { } difference) return "Renseigne le prix des runes pour comparer.";
-            return verdict.Best switch
+            var answer = verdict.Best switch
             {
-                ItemUse.Shatter => $"Brise-le : {Text(difference, French.Money)} de plus que la vente.",
+                ItemUse.Shatter => $"Brise-le : {Spoken(difference, French.Money)} de plus que la vente.",
                 ItemUse.Sell => $"Vends-le : {French.Money(-difference.Value)} de plus que le brisage.",
                 _ when difference.Bound != Bound.Exact => "La vente est devant pour l’instant, à confirmer avec les prix de runes manquants.",
                 _ => "La vente et le brisage rapportent autant.",
             };
+            return answer + OldPriceWarning([Item.Id, .. RuneIds]);
         }
     }
 
@@ -108,15 +109,20 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
             var uses = verdict.Best == ItemUse.Shatter ? new[] { ItemUse.Shatter, ItemUse.Sell } : [ItemUse.Sell, ItemUse.Shatter];
             var gains = uses.Select(use => (Use: use, Gain: verdict.GainOf(use))).Where(option => option.Gain is not null).Select(option => (option.Use, Gain: option.Gain!.Value)).ToList();
             if (gains.Count == 0) return CanShatter ? "Renseigne le prix HDV ou le coefficient pour connaître le gain." : "Renseigne le prix HDV pour connaître le gain.";
-            var amounts = string.Join(", ", gains.Select(option => $"{Text(option.Gain, French.Gain)} {(option.Use == ItemUse.Sell ? "en le vendant" : "en le brisant")}"));
+            var amounts = string.Join(", ", gains.Select(option => $"{Spoken(option.Gain, French.Gain)} {(option.Use == ItemUse.Sell ? "en le vendant" : "en le brisant")}"));
             var isWhole = !CanShatter || gains.Count == uses.Length;
             var lead = verdict.Best is { } best && verdict.GainOf(best) is { IsSurelyPositive: true } ? best == ItemUse.Sell ? "Crafte-le pour le vendre : " : "Crafte-le pour le briser : "
+                : gains.Any(option => option.Gain.IsSurelyPositive) ? "Crafte-le, c’est rentable : "
                 : isWhole && gains.All(option => option.Gain.IsSurelyNegative) ? "Ne le crafte pas : "
+                : gains.Any(option => option.Gain is { IsSurelyNegative: false, Bound: not Bound.Exact }) ? "À confirmer avec les prix manquants : "
                 : "";
-            return $"{lead}{amounts}.";
+            var used = gains.SelectMany(option => option.Use == ItemUse.Sell ? [Item.Id] : RuneIds).Concat(IngredientIds);
+            return $"{lead}{amounts}.{OldPriceWarning(used)}";
         }
     }
 
+    private IEnumerable<long> RuneIds => lines.Where(line => line.GivesRune).Select(line => (long)line.Rune!.Id);
+    private IEnumerable<long> IngredientIds => recipe.Select(ingredient => (long)ingredient.Item.Id);
     private double? Coefficient => FormNumbers.Coefficient(CoefficientText);
     private IEnumerable<Rune> UnpricedRunes => lines.Where(line => line.GivesRune && book.Get(line.Rune!.Id) is null).Select(line => line.Rune!);
 
@@ -177,15 +183,28 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
     {
         if (ForecastAt(UsualCoefficient) is not { BestKnown: { } usual } known || ShatterForecast.BreakEvenCoefficient(sale, UsualCoefficient, ItemVerdict.AfterTax((long)usual.Value)) is not { } threshold) return "Renseigne le coefficient et le prix des runes pour comparer.";
         var percent = $"{French.Number((long)threshold)} %";
-        return known.Missing > 0 ? $"Brise-le si le coefficient dépasse environ {percent}, ou même moins : il manque des prix de runes." : $"Brise-le si le coefficient dépasse environ {percent}, sinon vends-le.";
+        var answer = known.Missing > 0 ? $"Brise-le si le coefficient dépasse environ {percent}, ou même moins : il manque des prix de runes." : $"Brise-le si le coefficient dépasse environ {percent}, sinon vends-le.";
+        return answer + OldPriceWarning([Item.Id, .. RuneIds]);
     }
 
     private string? AgeOf(IEnumerable<long> itemIds, string whenOld, string whenUndated)
     {
-        var dates = itemIds.Where(id => book.Get(id) is not null).Select(book.DateOf).ToList();
-        if (dates.Contains(null)) return whenUndated;
-        return dates.Min() is { } oldest && !PriceBook.IsRecent(oldest) ? string.Format(French.Culture, whenOld, French.Ago(DateTimeOffset.UtcNow - oldest)) : null;
+        var priced = itemIds.Where(id => book.Get(id) is not null).ToList();
+        if (priced.Any(id => book.DateOf(id) is null)) return whenUndated;
+        return OldestAge(priced) is { } age ? string.Format(French.Culture, whenOld, age) : null;
     }
+
+    private string? OldestAge(IEnumerable<long> itemIds) =>
+        itemIds.Where(id => book.Get(id) is not null).Select(book.DateOf).Min() is { } oldest && !PriceBook.IsRecent(oldest) ? French.Ago(DateTimeOffset.UtcNow - oldest) : null;
+
+    private string OldPriceWarning(IEnumerable<long> itemIds) => OldestAge(itemIds) is { } age ? $" À revérifier : un prix a été vu {age}." : "";
+
+    private static string Spoken(Estimate estimate, Func<double, string> format) => estimate.Bound switch
+    {
+        Bound.AtLeast => $"au moins {format(estimate.Value)}",
+        Bound.AtMost => $"au mieux {format(estimate.Value)}",
+        _ => format(estimate.Value),
+    };
 
     private static string Text(Estimate estimate, Func<double, string> format) => estimate.Bound switch
     {

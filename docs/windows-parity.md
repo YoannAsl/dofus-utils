@@ -109,7 +109,8 @@ Everything the site does, read from its code, and where it stands in the Windows
   - « Noter la vente » opens the sale form with the item, one unit and its saved price.
   - The brisage is the best result of « Calcul de brisage » with average jets and the saved coefficient. The 2 % tax is then taken off it as off the sale; « Calcul de brisage » does not count that tax.
   - Without a saved coefficient, no result is shown: the detail gives the coefficient above which the brisage beats the sale.
-  - With a missing price, amounts carry « ≥ » or « ≤ », and a choice is marked only when it holds whatever the missing prices are.
+  - An answer that rests on a price older than 7 days says so.
+  - With a missing price, amounts carry « ≥ » or « ≤ », and a choice is marked only when it holds whatever the missing prices are. Crafting is advised as soon as one way of using the item is sure to pay.
 - When a category cannot be loaded, the table is emptied and says so.
 - A search that finds no saved price offers to search the whole catalogue.
 
