@@ -13,6 +13,16 @@ public static class French
 
     public static string Money(double value) => $"{Number((long)Rounding.Whole(value))} k";
 
+    public static string Ago(TimeSpan age) => age switch
+    {
+        { TotalMinutes: < 1 } => "à l’instant",
+        { TotalHours: < 1 } => $"il y a {age.Minutes} min",
+        { TotalDays: < 1 } => $"il y a {age.Hours} h",
+        { TotalDays: < 60 } => $"il y a {age.Days} j",
+        { TotalDays: < 730 } => $"il y a {age.Days / 30} mois",
+        _ => $"il y a {age.Days / 365} ans",
+    };
+
     public static string AtLeast(string amount, bool isIncomplete) => isIncomplete ? $"≥ {amount}" : amount;
 
     public static string Gain(double value) => $"{(value > 0 ? "+" : "")}{Money(value)}";

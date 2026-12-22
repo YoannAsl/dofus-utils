@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
+using System.Windows.Threading;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
@@ -25,6 +26,7 @@ public sealed partial class PricesViewModel : ObservableObject
     private readonly CraftListStore crafts;
     private readonly Notifications notifications;
     private readonly PriceBook book;
+    private readonly DispatcherTimer passingTime = new() { Interval = TimeSpan.FromMinutes(1) };
     private IReadOnlyList<ItemType> itemTypes = [];
     private CancellationTokenSource? loading;
 
@@ -41,14 +43,18 @@ public sealed partial class PricesViewModel : ObservableObject
         TypeChoices = [AllTypes];
         SelectedType = AllTypes;
         prices.Changed += OnPricesChanged;
+        passingTime.Tick += (_, _) => { foreach (var row in Rows) row.RefreshAge(); };
+        passingTime.Start();
         Reload();
     }
 
+    private static CatalogCategory WholeCatalog { get; } = new("Tout le catalogue", [0, 1, 2]);
     private static Choice<int?> AllTypes { get; } = new("Tous les types", null);
 
     public IReadOnlyList<CatalogCategory> Categories { get; } =
     [
         new("Prix enregistrés", []),
+        WholeCatalog,
         new("Ressources et consommables", [1, 2]),
         new("Ressources et runes", [2]),
         new("Consommables", [1]),
@@ -76,6 +82,9 @@ public sealed partial class PricesViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string? EmptyMessage { get; private set; }
+
+    [ObservableProperty]
+    public partial bool CanSearchCatalog { get; private set; }
 
     [ObservableProperty]
     public partial bool HasFailed { get; private set; }
@@ -114,6 +123,9 @@ public sealed partial class PricesViewModel : ObservableObject
     {
         if (value is not null && !Category.IsSavedPrices) ReloadFromFirstPage(TimeSpan.Zero);
     }
+
+    [RelayCommand]
+    private void SearchCatalog() => Category = WholeCatalog;
 
     [RelayCommand]
     private void Retry() => Reload();
@@ -220,7 +232,7 @@ public sealed partial class PricesViewModel : ObservableObject
                 Status = "Recherche…";
                 await Task.Delay(delay, cancellation);
             }
-            HasFailed = false;
+            HasFailed = CanSearchCatalog = false;
             if (Category.IsSavedPrices) await LoadSavedPricesAsync(cancellation);
             else await LoadCatalogAsync(cancellation);
         }
@@ -261,6 +273,7 @@ public sealed partial class PricesViewModel : ObservableObject
         EmptyMessage = Rows.Count > 0 ? null
             : prices.All.Count > 0 ? "Aucun prix enregistré pour cette recherche."
             : "Aucun prix enregistré. Ouvre un objet dans l’hôtel de vente de Dofus, importe une sauvegarde, ou choisis une autre catégorie pour saisir un prix.";
+        CanSearchCatalog = Rows.Count == 0 && wanted.Length > 0;
     }
 
     private async Task LoadCatalogAsync(CancellationToken cancellation)
