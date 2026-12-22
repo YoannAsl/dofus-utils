@@ -76,8 +76,8 @@ public sealed class ReviewPanelTests : IDisposable
 
         WindowsThread.Run(() =>
         {
-            var app = new App.App();
-            app.InitializeComponent();
+            var app = new Application();
+            app.Resources = (ResourceDictionary)Application.LoadComponent(new Uri("/AtelierDofus;component/Views/Shared.xaml", UriKind.Relative));
             var panel = new ReviewPanel { DataContext = new ReviewsViewModel(capture, matcher, new()) { SelectedItem = Wheat } };
             var elsewhere = new TextBox();
             using var window = new HwndSource(new HwndSourceParameters("test", 400, 800) { WindowStyle = 0 }) { RootVisual = new StackPanel { Children = { elsewhere, panel } } };
