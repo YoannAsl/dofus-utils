@@ -114,11 +114,11 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding HasRune, Converter={StaticResource VisibleWhenTrue}}">
-                                        <TextBlock Width="32" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding FromText}" TextAlignment="Right" />
+                                        <TextBlock Width="32" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding LowestText}" TextAlignment="Right" />
                                         <Button AutomationProperties.Name="{Binding Label, StringFormat='Diminuer {0}'}" Command="{Binding DecreaseCommand}" Content="&#xE738;" Style="{StaticResource IconButton}" />
                                         <TextBox Width="62" MinWidth="0" Padding="4,5" AutomationProperties.Name="{Binding JetLabel}" Text="{Binding JetText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center" views:OnLeave.Command="{Binding FinishJetCommand}" />
                                         <Button AutomationProperties.Name="{Binding Label, StringFormat='Augmenter {0}'}" Command="{Binding IncreaseCommand}" Content="&#xE710;" Style="{StaticResource IconButton}" />
-                                        <TextBlock Width="32" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ToText}" />
+                                        <TextBlock Width="32" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding HighestText}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>

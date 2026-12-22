@@ -41,8 +41,8 @@ public sealed partial class ShatterLineViewModel : ObservableObject
     public bool IsMalus => line.IsMalus;
     public bool HasRune => line.Rune is not null;
     public bool GivesRune => HasRune && !IsMalus;
-    public string FromText => line.From is { } from ? Signed(from) : "";
-    public string ToText => line.To is { } to ? Signed(to) : "";
+    public string LowestText => (IsMalus ? line.To : line.From) is { } lowest ? French.Number(Signed(lowest)) : "";
+    public string HighestText => (IsMalus ? line.From : line.To) is { } highest ? French.Number(Signed(highest)) : "";
 
     public Rune? Rune
     {
@@ -125,20 +125,25 @@ public sealed partial class ShatterLineViewModel : ObservableObject
     private void Step(int by)
     {
         IsUnread = false;
-        ShowJet(line.Clamp(line.Jet + by));
+        ShowJet(line.Clamp(line.Jet + Signed(by)));
     }
 
     private void ShowJet(long jet)
     {
         isTyping = true;
-        JetText = $"{jet}";
+        JetText = Signed(jet).ToString(CultureInfo.InvariantCulture);
         isTyping = false;
         if (jet != line.Jet) Line = line with { Jet = jet };
     }
 
-    private static long? Typed(string text) => long.TryParse(text.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var jet) ? Math.Clamp(jet, int.MinValue, int.MaxValue) : null;
+    private long? Typed(string text)
+    {
+        if (!long.TryParse(text.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var typed)) return null;
+        var jet = Math.Clamp(typed, int.MinValue, int.MaxValue);
+        return IsMalus ? Math.Abs(jet) : jet;
+    }
 
-    private string Signed(long value) => $"{(IsMalus ? "-" : "")}{French.Number(value)}";
+    private long Signed(long value) => IsMalus ? -value : value;
 
     private static string Count(double? runes) => runes is { } count ? French.Decimal(count) : "";
 

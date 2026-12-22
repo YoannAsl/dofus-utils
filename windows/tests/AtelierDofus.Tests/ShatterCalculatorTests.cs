@@ -98,6 +98,33 @@ public sealed class ShatterCalculatorTests : IDisposable
     }
 
     [Fact]
+    public void A_malus_shows_its_sign_and_never_changes_the_result()
+    {
+        const int noRuneEffect = 154;
+        page.Picker.PickCommand.Execute(Ring);
+        var withoutMalus = page.BestText;
+
+        dofusDb.Effects[8] = [.. dofusDb.Effects[7], new(noRuneEffect, 16, 20, 14)];
+        page.Picker.PickCommand.Execute(new GameItem(8, "Anneau Brisé"));
+        var malus = page.Lines[2];
+        Assert.Equal(("-20", "-18", "-16"), (malus.LowestText, malus.JetText, malus.HighestText));
+
+        malus.DecreaseCommand.Execute(null);
+        Assert.Equal("-19", malus.JetText);
+        malus.IncreaseCommand.Execute(null);
+        malus.IncreaseCommand.Execute(null);
+        Assert.Equal("-17", malus.JetText);
+        malus.JetText = "19";
+        malus.FinishJetCommand.Execute(null);
+        Assert.Equal("-19", malus.JetText);
+        malus.JetText = "-40";
+        malus.FinishJetCommand.Execute(null);
+        Assert.Equal("-20", malus.JetText);
+
+        Assert.Equal((withoutMalus, ""), (page.BestText, malus.RunesText));
+    }
+
+    [Fact]
     public void An_exo_offers_only_the_characteristics_left()
     {
         page.Picker.PickCommand.Execute(Ring);
