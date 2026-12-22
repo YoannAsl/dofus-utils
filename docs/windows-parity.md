@@ -59,7 +59,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 - [x] Item search among equipment; lines built from the item's effects, maluses without runes.
 - [x] Jets: min, average, max presets; minus and plus buttons; typed value kept inside the item's range.
 - [x] Coefficient (100 by default), remembered per item.
-- [x] Item price, filled with the craft cost only when there is none.
+- [x] Item price; without one, the profit is counted against the craft cost.
 - [x] Price of each rune editable in the table.
 - [x] Runes and kamas per line, with and without focus; total without focus; three best options ranked.
 - [x] Best result, profit, break-even coefficient, and what is missing to know them.
@@ -77,6 +77,8 @@ Everything the site does, read from its code, and where it stands in the Windows
 ### Differences
 
 - With a rune price missing, the site shows no result. The app shows what is known with « ≥ » (« ≤ » for the break-even coefficient), names the missing runes, and ranks nothing until every price is there.
+- For an item without a price, the site saves its craft cost as its HDV price. The app only counts with it, says so next to the profit, and saves nothing: a craft cost is not a market price.
+- A malus shows its sign in its value and its range, lowest first (-20 to -16). The site shows « 18 » between « -16 » and « -20 ». Both count a malus as giving no rune.
 
 ### Open points
 
@@ -99,6 +101,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 - The two pages of the site are one page, with a category.
 - Each price says when it was seen, in a sortable column. A price older than 7 days is greyed.
+- When a category cannot be loaded, the table is emptied and says so.
 - A search that finds no saved price offers to search the whole catalogue.
 
 ## 4. Liste de craft (`/crafts`)

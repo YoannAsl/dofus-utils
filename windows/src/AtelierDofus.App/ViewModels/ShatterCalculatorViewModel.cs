@@ -34,6 +34,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
     private readonly Action<ShatterNote> note;
     private FocusChoice? chosenFocus;
     private ItemCapture? pendingCapture;
+    private IReadOnlyList<RecipeIngredient>? recipe;
     private int latestLoad;
     private bool isCoefficientEdited;
     private bool isRefreshing;
@@ -97,8 +98,8 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
         { BestKnown: { } best } => best.FocusedLine is { } index ? $"Focus {ActiveLines[index].Label}" : "Sans focus",
         _ => "Renseigne le prix des runes.",
     };
-    public double? Profit => Forecast?.BestKnown is { } best && Price is { } cost ? best.Value - cost : null;
-    public string? ProfitNote => HasItem && Price is null ? "Renseigne le prix de l’objet." : null;
+    public double? Profit => Forecast?.BestKnown is { } best && Cost is { } cost ? best.Value - cost : null;
+    public string? ProfitNote => !HasItem || Price is not null ? null : CraftCost is { } cost ? $"Face au coût de craft : {French.Money(cost)}. Aucun prix HDV enregistré." : "Renseigne le prix de l’objet.";
     public string BreakEvenText => BreakEven is { } coefficient ? $"{(IsIncomplete ? "≤ " : "")}{French.Number((long)coefficient)} %" : "–";
     public string? BreakEvenNote => BreakEven is not { } coefficient ? null
         : Coefficient >= coefficient ? "Le coefficient actuel est rentable."
@@ -115,8 +116,10 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
     };
     public int? TotalRank => RankOf(null);
 
+    private long? CraftCost => recipe is null ? null : costs.KnownCostOf(recipe);
+    private long? Cost => Price ?? CraftCost;
     private double? Coefficient => FormNumbers.Coefficient(CoefficientText);
-    private double? BreakEven => Forecast?.BestKnown is { } best && Price is { } cost && Coefficient is { } coefficient ? ShatterForecast.BreakEvenCoefficient(cost, coefficient, best.Value) : null;
+    private double? BreakEven => Forecast?.BestKnown is { } best && Cost is { } cost && Coefficient is { } coefficient ? ShatterForecast.BreakEvenCoefficient(cost, coefficient, best.Value) : null;
     private List<ShatterLineViewModel> ActiveLines => [.. Lines.Where(line => line.HasRune)];
 
     public async Task ReadImageAsync(PixelImage image)
@@ -192,7 +195,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
             var quantity = (long)Rounding.Whole((Focus?.Line is null ? line.Row!.Value.WithoutFocus.Runes : line.Row!.Value.WithFocus.Runes) ?? 0);
             if (quantity > 0) runes[line.Rune!] = runes.GetValueOrDefault(line.Rune!) + quantity;
         }
-        note(new(Item!, Price, Coefficient, [.. runes.Select(entry => (entry.Key, entry.Value))]));
+        note(new(Item!, Cost, Coefficient, [.. runes.Select(entry => (entry.Key, entry.Value))]));
     }
 
     partial void OnCoefficientTextChanged(string value)
@@ -211,6 +214,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
         var load = ++latestLoad;
         pendingCapture = null;
         Item = null;
+        recipe = null;
         Status = "Chargement des caractéristiques…";
         try
         {
@@ -220,8 +224,11 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
             var read = capture is null ? new(built, new HashSet<int>()) : ShatterLine.Apply(built, capture.Effects);
             Show(loaded.Item with { HasRecipe = item.HasRecipe }, read);
             Status = built.Count == 0 ? "Cet objet n’a aucune caractéristique qui donne des runes." : capture is null ? null : Summary(read);
-            if (Price is not null) return;
-            if (await costs.KnownCostAsync(item) is { } cost && load == latestLoad && Price is null) Price = cost;
+            if (!item.HasRecipe) return;
+            var found = await costs.RecipeOfAsync(item);
+            if (load != latestLoad) return;
+            recipe = found;
+            Refresh();
         }
         catch (HttpRequestException)
         {

@@ -73,15 +73,25 @@ public sealed class ShatterCalculatorTests : IDisposable
     }
 
     [Fact]
-    public void Fills_the_price_from_the_recipe_only_when_there_is_none()
+    public void Counts_the_craft_cost_of_an_unpriced_item_without_saving_it_as_its_price()
     {
         prices.Set(300, 40);
         page.Picker.PickCommand.Execute(Ring);
-        Assert.Equal(80, prices.Get(7));
+        var best = page.Forecast!.Best!.Value.Value;
+        Assert.Equal((null, null), (prices.Get(7), page.Price));
+        Assert.Equal((best - 80, "Face au coût de craft : 80 k. Aucun prix HDV enregistré."), (page.Profit, page.ProfitNote));
+        page.NoteCommand.Execute(null);
+        Assert.Equal(80, noted!.UnitCost);
+
+        prices.Set(300, 50);
+        Assert.Equal(best - 100, page.Profit);
 
         prices.Set(7, 500);
-        page.Picker.PickCommand.Execute(Ring);
-        Assert.Equal((500L, page.Forecast!.Best!.Value.Value - 500), (page.Price, page.Profit));
+        Assert.Equal((500L, best - 500, null), (page.Price, page.Profit, page.ProfitNote));
+
+        prices.Set(7, null);
+        prices.Set(300, null);
+        Assert.Equal((null, "Renseigne le prix de l’objet."), (page.Profit, page.ProfitNote));
     }
 
     [Fact]
