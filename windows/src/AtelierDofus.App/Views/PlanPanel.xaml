@@ -1,0 +1,205 @@
+<UserControl x:Class="AtelierDofus.App.Views.PlanPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewModels="clr-namespace:AtelierDofus.App.ViewModels"
+             xmlns:views="clr-namespace:AtelierDofus.App.Views">
+    <UserControl.Resources>
+        <DataTemplate DataType="{x:Type viewModels:PlanSectionViewModel}">
+            <StackPanel Margin="0,16,0,6">
+                <TextBlock TextWrapping="Wrap">
+                    <Run FontWeight="SemiBold" Text="{Binding Title, Mode=OneWay}" />
+                    <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Progress, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Targets}" Visibility="{Binding Targets, Converter={StaticResource VisibleWhenPresent}}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type viewModels:G1Shopping}">
+            <Expander Margin="0,12,0,0" Header="{Binding Title}" IsExpanded="{Binding IsOpen}">
+                <ItemsControl AutomationProperties.Name="{Binding Title}" Focusable="False" ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock MinWidth="150" Margin="0,2,20,2"><Run FontWeight="SemiBold" Text="{Binding Colour, Mode=OneTime}" />  <Run FontFamily="Segoe UI Variable Text, Segoe UI Symbol" Text="{Binding Count, Mode=OneTime}" /></TextBlock>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Expander>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type viewModels:PlanRemark}">
+            <TextBlock Margin="0,8" Style="{StaticResource Secondary}" Text="{Binding Text}" />
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type viewModels:PairingViewModel}">
+            <Border x:Name="Row" Padding="8,6,0,6" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                <StackPanel>
+                    <Grid x:Name="Couple">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="32" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="1.3*" />
+                            <ColumnDefinition Width="40" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox MinWidth="0" VerticalAlignment="Top" AutomationProperties.Name="{Binding DoneLabel}" IsChecked="{Binding IsDone}" ToolTip="Accouplement fait" />
+                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                            <views:MountNameLink x:Name="MaleName" DataContext="{Binding Male}" />
+                            <TextBlock FontSize="12" Text="{Binding Male.Colour}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Male.Colour}" />
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Male.Origin}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Male.Origin}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                            <views:MountNameLink x:Name="FemaleName" DataContext="{Binding Female}" />
+                            <TextBlock FontSize="12" Text="{Binding Female.Colour}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Female.Colour}" />
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Female.Origin}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Female.Origin}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3">
+                            <WrapPanel>
+                                <TextBlock Margin="0,0,8,0" FontWeight="SemiBold" Text="{Binding Target}" />
+                                <TextBlock Margin="0,0,8,0" Style="{StaticResource Secondary}" Text="{Binding Chance}" />
+                                <Border Padding="6,0" Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" ToolTip="{Binding PotionReason}" Visibility="{Binding Potion, Converter={StaticResource VisibleWhenPresent}}">
+                                    <TextBlock FontSize="12" Text="{Binding Potion}" />
+                                </Border>
+                            </WrapPanel>
+                            <WrapPanel Margin="0,2,0,0" Visibility="{Binding MaleBaby, Converter={StaticResource VisibleWhenPresent}}">
+                                <StackPanel Margin="0,0,12,0" Orientation="Horizontal">
+                                <TextBlock Margin="0,0,4,0" FontSize="12" Style="{StaticResource SexSymbol}" Text="♂" />
+                                <views:MountNameLink DataContext="{Binding MaleBaby}" FontSize="12" />
+                            </StackPanel>
+                                <StackPanel Margin="0,0,12,0" Orientation="Horizontal">
+                                <TextBlock Margin="0,0,4,0" FontSize="12" Style="{StaticResource SexSymbol}" Text="♀" />
+                                <views:MountNameLink DataContext="{Binding FemaleBaby}" FontSize="12" />
+                            </StackPanel>
+                            </WrapPanel>
+                            <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding OffTargetWarning}" TextWrapping="Wrap" Visibility="{Binding OffTargetWarning, Converter={StaticResource VisibleWhenPresent}}" />
+                        </StackPanel>
+                        <ToggleButton Grid.Column="4" VerticalAlignment="Top" AutomationProperties.Name="Autres naissances possibles et leurs noms" IsChecked="{Binding IsOpen}" Style="{StaticResource DetailsToggle}" ToolTip="Autres naissances possibles" />
+                    </Grid>
+                    <ItemsControl Margin="32,6,0,2" Focusable="False" ItemsSource="{Binding Outcomes}" Visibility="{Binding IsOpen, Converter={StaticResource VisibleWhenTrue}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <WrapPanel x:Name="Outcome" Margin="0,2">
+                                    <TextBlock Width="48" Margin="0,0,10,0" Style="{StaticResource Secondary}" Text="{Binding Chance}" TextAlignment="Right" />
+                                    <TextBlock MinWidth="240" Margin="0,0,12,0"><Run Text="{Binding Colour, Mode=OneTime}" /> <Run FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Labels, Mode=OneTime, StringFormat=({0})}" /></TextBlock>
+                                    <StackPanel Margin="0,0,12,0" Orientation="Horizontal">
+                                <TextBlock Margin="0,0,4,0" FontSize="12" Style="{StaticResource SexSymbol}" Text="♂" />
+                                <views:MountNameLink DataContext="{Binding Male}" FontSize="12" />
+                            </StackPanel>
+                                    <StackPanel Margin="0,0,12,0" Orientation="Horizontal">
+                                <TextBlock Margin="0,0,4,0" FontSize="12" Style="{StaticResource SexSymbol}" Text="♀" />
+                                <views:MountNameLink DataContext="{Binding Female}" FontSize="12" />
+                            </StackPanel>
+                                </WrapPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsTarget}" Value="True">
+                                        <Setter TargetName="Outcome" Property="TextElement.FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsQueued}" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsMaleQueued}" Value="True">
+                    <Setter TargetName="MaleName" Property="IsQueued" Value="True" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsFemaleQueued}" Value="True">
+                    <Setter TargetName="FemaleName" Property="IsQueued" Value="True" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                    <Setter TargetName="Couple" Property="Opacity" Value="0.5" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type viewModels:AddedG1s}">
+            <Border Margin="0,16,0,0" Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="G1 à ajouter pour rééquilibrer l’étable" />
+                    <TextBlock Margin="0,2,0,0" Style="{StaticResource Secondary}" Text="{Binding Note}" Visibility="{Binding Note, Converter={StaticResource VisibleWhenPresent}}" />
+                    <ItemsControl Margin="0,8,0,0" AutomationProperties.Name="G1 à ajouter" Focusable="False" ItemsSource="{Binding Lines}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="180" />
+                                        <ColumnDefinition Width="56" />
+                                        <ColumnDefinition Width="56" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding Colour}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Column="1" ToolTip="Femelles à ajouter"><Run Text="{Binding Females, Mode=OneTime}" /> <Run FontFamily="Segoe UI Symbol" Text="♀" /></TextBlock>
+                                    <TextBlock Grid.Column="2" ToolTip="Mâles à ajouter"><Run Text="{Binding Males, Mode=OneTime}" /> <Run FontFamily="Segoe UI Symbol" Text="♂" /></TextBlock>
+                                    <TextBlock Grid.Column="3" FontFamily="Segoe UI Variable Text, Segoe UI Symbol" Style="{StaticResource Secondary}" Text="{Binding Why}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type viewModels:ImpureG1s}">
+            <Border Margin="0,16,0,0" Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                    <TextBlock Margin="0,2,0,8" Style="{StaticResource Secondary}" Text="Ces G1 ont des parents d’autres couleurs : leurs petits visent moins souvent la bonne couleur. Le plan ne s’en sert pas ce tour-ci ; tu peux les briser ou les vendre, et les remplacer par des G1 capturées." />
+                    <ItemsControl AutomationProperties.Name="{Binding Title}" Focusable="False" ItemsSource="{Binding Names}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <views:MountNameLink Margin="0,0,16,4" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <DockPanel Visibility="{Binding HasPlan, Converter={StaticResource VisibleWhenTrue}}">
+            <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="16,8" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" CornerRadius="8" Visibility="{Binding IsOutdated, Converter={StaticResource VisibleWhenTrue}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Command="{Binding Stable.ComputeCommand}" Content="{Binding Stable.RecomputeText}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock AutomationProperties.LiveSetting="Polite" Text="L’étable ou l’objectif a changé depuis ce calcul." TextWrapping="Wrap" />
+                        <TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Stable.Problem}" TextWrapping="Wrap" Visibility="{Binding Stable.Problem, Converter={StaticResource VisibleWhenPresent}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <DockPanel DockPanel.Dock="Top">
+                <CheckBox DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Content="Masquer les faits" IsChecked="{Binding HidesDone}" Visibility="{Binding HasPairings, Converter={StaticResource VisibleWhenTrue}}" />
+                <TextBlock VerticalAlignment="Center" Text="{Binding Summary}" TextWrapping="Wrap" />
+            </DockPanel>
+            <ProgressBar DockPanel.Dock="Top" Margin="0,8,0,0" AutomationProperties.Name="Accouplements faits" Maximum="{Binding PairingCount, Mode=OneWay}" Value="{Binding DoneCount, Mode=OneWay}" Visibility="{Binding HasPairings, Converter={StaticResource VisibleWhenTrue}}" />
+            <ItemsControl AutomationProperties.Name="Reproductions à faire" Focusable="False" ItemsSource="{Binding Rows}" ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.VirtualizationMode="Recycling">
+                <ItemsControl.Template>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <ScrollViewer Padding="0,0,12,0" CanContentScroll="True" Focusable="False" VerticalScrollBarVisibility="Auto">
+                            <ItemsPresenter />
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ItemsControl.Template>
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </DockPanel>
+        <TextBlock MaxWidth="460" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="Pas encore de reproductions. Remplis l’étable, puis lance le calcul." TextAlignment="Center" Visibility="{Binding HasPlan, Converter={StaticResource VisibleWhenFalse}}" />
+    </Grid>
+</UserControl>

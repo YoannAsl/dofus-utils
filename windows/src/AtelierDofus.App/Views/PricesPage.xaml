@@ -3,141 +3,254 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:AtelierDofus.App.Views"
              x:Name="Page">
-    <DockPanel>
-        <DockPanel DockPanel.Dock="Top">
-            <Button x:Name="ManageButton" DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnManage" Content="Gérer les prix">
-                <Button.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Click="OnReadImage" Header="Lire une capture HDV…" InputGestureText="Ctrl+V" />
-                        <MenuItem Click="OnExport" Header="Exporter…" />
-                        <MenuItem Click="OnImport" Header="Importer…" />
-                        <Separator />
-                        <MenuItem Click="OnClear" Header="Effacer…" />
-                    </ContextMenu>
-                </Button.ContextMenu>
-            </Button>
-            <StackPanel>
-                <TextBlock Style="{StaticResource PageTitle}" Text="Prix" />
-                <TextBlock Margin="0,2,0,0" Style="{StaticResource Secondary}" Text="Ressources, runes, consommables et équipements. Clique sur un nom pour voir la recette." />
-            </StackPanel>
-        </DockPanel>
-
-        <DockPanel DockPanel.Dock="Top" Margin="0,16,0,12">
-            <StackPanel DockPanel.Dock="Right" Width="230" Margin="12,0,0,0">
-                <TextBlock Style="{StaticResource FieldLabel}" Text="Type d’objet" />
-                <ComboBox AutomationProperties.Name="Type d’objet" DisplayMemberPath="Label" IsEnabled="{Binding CanFilterByType}" ItemsSource="{Binding TypeChoices}" SelectedItem="{Binding SelectedType}" />
-            </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Width="230" Margin="12,0,0,0">
-                <TextBlock Style="{StaticResource FieldLabel}" Text="Catégorie" />
-                <ComboBox AutomationProperties.Name="Catégorie" DisplayMemberPath="Label" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" />
-            </StackPanel>
-            <StackPanel>
-                <TextBlock Style="{StaticResource FieldLabel}" Text="Objet" />
-                <TextBox AutomationProperties.Name="Objet" MaxLength="120" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
-            </StackPanel>
-        </DockPanel>
-
-        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding HasPages, Converter={StaticResource VisibleWhenTrue}}">
-                <Button Command="{Binding PreviousPageCommand}" Content="Précédent" />
-                <TextBlock Margin="12,0" VerticalAlignment="Center" Text="{Binding PageText}" />
-                <Button Command="{Binding NextPageCommand}" Content="Suivant" />
-            </StackPanel>
-            <Button DockPanel.Dock="Right" Margin="0,0,12,0" Command="{Binding RetryCommand}" Content="Réessayer" Visibility="{Binding HasFailed, Converter={StaticResource VisibleWhenTrue}}" />
-            <TextBlock MinHeight="32" Padding="0,8,0,0" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Status}" />
-        </DockPanel>
-
-        <Border DockPanel.Dock="Top" Margin="0,0,0,12" MaxHeight="340" DataContext="{Binding Detail}" Style="{StaticResource Panel}" Visibility="{Binding Converter={StaticResource VisibleWhenPresent}}">
-            <DockPanel>
-                <DockPanel DockPanel.Dock="Top">
-                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DataContext.CloseDetailCommand, ElementName=Page}" Content="Fermer" />
-                    <Image Width="40" Height="40" Margin="0,0,12,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                    <StackPanel>
-                        <Button Command="{Binding DataContext.CopyNameCommand, ElementName=Page}" CommandParameter="{Binding Item}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Item.Name}" />
-                        </Button>
-                        <TextBlock Style="{StaticResource Secondary}" Text="{Binding Description}" />
-                    </StackPanel>
-                </DockPanel>
-                <StackPanel DockPanel.Dock="Top" Margin="0,12,0,0" Orientation="Horizontal">
-                    <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Text="Prix HDV (k/u)" />
-                    <views:PriceBox Width="150" AutomationProperties.Name="Prix HDV (k/u)" Price="{Binding Price}" />
-                    <TextBlock Margin="16,0,0,0" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="{Binding RecipeStatus}" />
+    <views:PageScroller>
+        <views:PagePanel>
+            <DockPanel DockPanel.Dock="Top">
+                <Button x:Name="ManageButton" DockPanel.Dock="Right" VerticalAlignment="Top" Click="OnManage" Content="Gérer les prix">
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Click="OnReadImage" Header="Lire une capture HDV…" InputGestureText="Ctrl+V" />
+                            <MenuItem Click="OnExport" Header="Exporter…" />
+                            <MenuItem Click="OnImport" Header="Importer…" />
+                            <Separator />
+                            <MenuItem Click="OnClear" Header="Effacer…" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Prix" />
+                    <TextBlock Margin="0,2,0,0" Style="{StaticResource Secondary}" Text="Ressources, runes, consommables et équipements. Clique sur un nom pour voir la recette." />
                 </StackPanel>
-                <ScrollViewer Margin="0,12,0,0" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl Margin="0,0,20,0" AutomationProperties.Name="Ingrédients de la recette" ItemsSource="{Binding Ingredients}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="0,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
-                                        <ColumnDefinition />
-                                        <ColumnDefinition Width="70" />
-                                        <ColumnDefinition Width="140" />
-                                        <ColumnDefinition Width="150" />
-                                    </Grid.ColumnDefinitions>
-                                    <Image Width="26" Height="26" HorizontalAlignment="Left" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                    <Button Grid.Column="1" HorizontalAlignment="Left" Command="{Binding DataContext.CopyNameCommand, ElementName=Page}" CommandParameter="{Binding Item}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                        <TextBlock Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" />
-                                    </Button>
-                                    <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding QuantityText, StringFormat=×{0}}" />
-                                    <views:PriceBox Grid.Column="3" Margin="16,0,8,0" AutomationProperties.Name="{Binding Item.Name, StringFormat=Prix unitaire · {0}}" Price="{Binding Price}" />
-                                    <TextBlock Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding SubtotalText}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
             </DockPanel>
-        </Border>
 
-        <Grid>
-            <DataGrid AutoGenerateColumns="False" AutomationProperties.Name="Prix des objets" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False"
-                      CanUserSortColumns="{Binding CanSort}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" ItemsSource="{Binding Rows}" RowHeight="44" SelectionMode="Single" SelectionUnit="FullRow">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="*" MinWidth="170" Header="Objet" SortMemberPath="Name">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <Button Margin="8,0" HorizontalAlignment="Left" Command="{Binding DataContext.OpenCommand, ElementName=Page}" CommandParameter="{Binding}" Style="{StaticResource LinkButton}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                        <TextBlock VerticalAlignment="Center" Text="{Binding Name}" />
-                                    </StackPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,16,0,12">
+                <StackPanel DockPanel.Dock="Right" Width="200" Margin="12,0,0,0">
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Type d’objet" />
+                    <ComboBox AutomationProperties.Name="Type d’objet" DisplayMemberPath="Label" IsEnabled="{Binding CanFilterByType}" ItemsSource="{Binding TypeChoices}" SelectedItem="{Binding SelectedType}" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Width="200" Margin="12,0,0,0">
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Catégorie" />
+                    <ComboBox AutomationProperties.Name="Catégorie" DisplayMemberPath="Label" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Objet" />
+                    <TextBox AutomationProperties.Name="Objet" MaxLength="120" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </DockPanel>
+
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding HasPages, Converter={StaticResource VisibleWhenTrue}}">
+                    <Button Command="{Binding PreviousPageCommand}" Content="Précédent" />
+                    <TextBlock Margin="12,0" VerticalAlignment="Center" Text="{Binding PageText}" />
+                    <Button Command="{Binding NextPageCommand}" Content="Suivant" />
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Margin="0,0,12,0" Command="{Binding RetryCommand}" Content="Réessayer" Visibility="{Binding HasFailed, Converter={StaticResource VisibleWhenTrue}}" />
+                <TextBlock MinHeight="32" Padding="0,8,0,0" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Status}" />
+            </DockPanel>
+
+            <Border DockPanel.Dock="Top" Margin="0,0,0,12" DataContext="{Binding Detail}" Style="{StaticResource Panel}" Visibility="{Binding Converter={StaticResource VisibleWhenPresent}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DataContext.CloseDetailCommand, ElementName=Page}" Content="Fermer" />
+                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.AddToCraftListCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Ajouter à la liste de craft" Visibility="{Binding Item.HasRecipe, Converter={StaticResource VisibleWhenTrue}}" />
+                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.OpenShatterCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Calculer le brisage" Visibility="{Binding CanShatter, Converter={StaticResource VisibleWhenTrue}}" />
+                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.NoteSaleCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Noter la vente" />
+                        <Image Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Top" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
+                        <StackPanel Margin="0,0,12,0">
+                            <Button Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
+                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Item.Name}" TextWrapping="Wrap" />
+                            </Button>
+                            <TextBlock Style="{StaticResource Secondary}" Text="{Binding Description}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <UniformGrid DockPanel.Dock="Top" Margin="0,12,-8,0" Columns="3">
+                        <UniformGrid.Resources>
+                            <Style x:Key="Choice" TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{DynamicResource SurfaceStrokeColorDefaultBrush}" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Setter Property="CornerRadius" Value="6" />
+                                <Setter Property="Padding" Value="12,8" />
+                            </Style>
+                        </UniformGrid.Resources>
+                        <Border Margin="0,0,8,0" AutomationProperties.Name="Vendre">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource Choice}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSaleBest}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Text="Le mieux" Visibility="{Binding IsSaleBest, Converter={StaticResource VisibleWhenTrue}}" />
+                                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Vendre au prix HDV (k/u)" />
+                                </DockPanel>
+                                <DockPanel MinHeight="34">
+                                    <views:PriceBox DockPanel.Dock="Right" Width="104" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Prix HDV (k/u)" Price="{Binding Price}" ToolTip="Prix HDV (k/u)" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding SaleText}" />
+                                </DockPanel>
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SaleNote}" Visibility="{Binding SaleNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SaleAge}" Visibility="{Binding SaleAge, Converter={StaticResource VisibleWhenPresent}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Margin="0,0,8,0" AutomationProperties.Name="Briser" Visibility="{Binding CanShatter, Converter={StaticResource VisibleWhenTrue}}">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource Choice}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsShatterBest}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Text="Le mieux" Visibility="{Binding IsShatterBest, Converter={StaticResource VisibleWhenTrue}}" />
+                                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Briser au coefficient" />
+                                </DockPanel>
+                                <DockPanel MinHeight="34">
+                                    <TextBlock DockPanel.Dock="Right" Margin="4,0,0,0" VerticalAlignment="Center" Text="%" />
+                                    <TextBox DockPanel.Dock="Right" Width="64" MinWidth="0" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Coefficient de brisage (%)" Text="{Binding CoefficientText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right" ToolTip="Coefficient de brisage (%)" views:OnLeave.Command="{Binding RememberCoefficientCommand}" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding ShatterText}" />
+                                </DockPanel>
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ShatterNote}" Visibility="{Binding ShatterNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                <Button HorizontalAlignment="Left" AutomationProperties.Name="{Binding MissingRunes}" Command="{Binding DataContext.OpenMissingRuneCommand, ElementName=Page}" CommandParameter="{Binding Item}" Style="{StaticResource LinkButton}" ToolTip="Saisir le premier prix manquant" Visibility="{Binding MissingRunes, Converter={StaticResource VisibleWhenPresent}}">
+                                    <TextBlock FontSize="12" Text="{Binding MissingRunes}" TextDecorations="Underline" TextWrapping="Wrap" />
                                 </Button>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="150" MinWidth="90" Header="Type" SortMemberPath="TypeName">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Margin="4,0" VerticalAlignment="Center" Text="{Binding TypeName}" TextTrimming="CharacterEllipsis" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="80" MinWidth="70" Header="Niveau" SortMemberPath="Level">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Margin="4,0" VerticalAlignment="Center" Text="{Binding Level, Converter={StaticResource FrenchNumber}}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="150" MinWidth="130" Header="Prix HDV (k/u)" SortMemberPath="Price">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <views:PriceBox Margin="4,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat=Prix HDV · {0}}" Price="{Binding Price}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="150" MinWidth="130" Header="Coût de craft (k)" SortMemberPath="CraftCostValue">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding CraftCostText}" ToolTip="{Binding CraftCostHint}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock MaxWidth="460" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="{Binding EmptyMessage}" TextAlignment="Center" Visibility="{Binding EmptyMessage, Converter={StaticResource VisibleWhenPresent}}" />
-        </Grid>
-    </DockPanel>
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ShatterAge}" Visibility="{Binding ShatterAge, Converter={StaticResource VisibleWhenPresent}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Margin="0,0,8,0" AutomationProperties.Name="Crafter" Style="{StaticResource Choice}" Visibility="{Binding Item.HasRecipe, Converter={StaticResource VisibleWhenTrue}}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Coût de craft" />
+                                </DockPanel>
+                                <DockPanel MinHeight="34">
+                                    <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding CraftText}" />
+                                </DockPanel>
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CraftNote}" Visibility="{Binding CraftNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CraftAge}" Visibility="{Binding CraftAge, Converter={StaticResource VisibleWhenPresent}}" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,8,0,0" Orientation="Horizontal" Visibility="{Binding FailureText, Converter={StaticResource VisibleWhenPresent}}">
+                        <TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding FailureText}" />
+                        <Button Margin="12,0,0,0" Command="{Binding RetryCommand}" Content="Réessayer" />
+                    </StackPanel>
+                    <Grid DockPanel.Dock="Top">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Margin="0,8,16,0" Style="{StaticResource Secondary}" Text="Si tu l’as déjà" Visibility="{Binding OwnedAnswer, Converter={StaticResource VisibleWhenPresent}}" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" FontWeight="SemiBold" Text="{Binding OwnedAnswer}" TextWrapping="Wrap" Visibility="{Binding OwnedAnswer, Converter={StaticResource VisibleWhenPresent}}" />
+                        <TextBlock Grid.Row="1" Margin="0,8,16,0" Style="{StaticResource Secondary}" Text="Si tu le craftes" Visibility="{Binding CraftAnswer, Converter={StaticResource VisibleWhenPresent}}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" FontWeight="SemiBold" Text="{Binding CraftAnswer}" TextWrapping="Wrap" Visibility="{Binding CraftAnswer, Converter={StaticResource VisibleWhenPresent}}" />
+                    </Grid>
+                    <ScrollViewer MaxHeight="190" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl Margin="0,0,20,0" AutomationProperties.Name="Ingrédients de la recette" ItemsSource="{Binding Ingredients}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="36" />
+                                            <ColumnDefinition />
+                                            <ColumnDefinition Width="70" />
+                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="150" />
+                                        </Grid.ColumnDefinitions>
+                                        <Image Width="26" Height="26" HorizontalAlignment="Left" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
+                                        <Button Grid.Column="1" HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
+                                            <TextBlock Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" />
+                                        </Button>
+                                        <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding QuantityText, StringFormat=×{0}}" />
+                                        <views:PriceBox Grid.Column="3" Margin="16,0,8,0" AutomationProperties.Name="{Binding Item.Name, StringFormat=Prix unitaire · {0}}" Price="{Binding Price}" />
+                                        <TextBlock Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding SubtotalText}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <Grid>
+                <DataGrid AutoGenerateColumns="False" AutomationProperties.Name="Prix des objets" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False"
+                          CanUserSortColumns="{Binding CanSort}" GridLinesVisibility="Horizontal" HeadersVisibility="Column" ItemsSource="{Binding Rows}" RowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" views:Table.AlignsNumbers="True">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="*" MinWidth="170" Header="Objet" SortMemberPath="Name">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="8,0,0,0">
+                                        <Button DockPanel.Dock="Right" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Copier le nom · {0}'}" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Content="&#xE8C8;" Opacity="0.7" Style="{StaticResource IconButton}" ToolTip="Copier le nom" />
+                                        <Button HorizontalAlignment="Left" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.OpenCommand, ElementName=Page}" CommandParameter="{Binding}" Style="{StaticResource LinkButton}">
+                                            <DockPanel>
+                                                <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
+                                                <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Button>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="150" MinWidth="90" Header="Type" views:Table.HiddenBelow="900" SortMemberPath="TypeName">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="4,0" VerticalAlignment="Center" Text="{Binding TypeName}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="80" MinWidth="70" Header="Niveau" SortMemberPath="Level">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="4,0" VerticalAlignment="Center" Text="{Binding Level, Converter={StaticResource FrenchNumber}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="150" MinWidth="130" Header="Prix HDV (k/u)" SortMemberPath="Price">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <views:PriceBox Margin="4,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat=Prix HDV · {0}}" Price="{Binding Price}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="110" MinWidth="90" Header="Vu" SortMemberPath="SeenAt">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="4,0" VerticalAlignment="Center" Text="{Binding SeenText}" ToolTip="{Binding SeenHint}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsRecent}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="150" MinWidth="130" Header="Coût de craft (k)" views:Table.HoldsNumbers="True" SortMemberPath="CraftCostValue">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding CraftCostText}" ToolTip="{Binding CraftCostHint}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <StackPanel MaxWidth="460" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding EmptyMessage, Converter={StaticResource VisibleWhenPresent}}">
+                    <TextBlock Style="{StaticResource Secondary}" Text="{Binding EmptyMessage}" TextAlignment="Center" />
+                    <Button Margin="0,12,0,0" HorizontalAlignment="Center" Command="{Binding SearchCatalogCommand}" Content="Chercher dans tout le catalogue" Visibility="{Binding CanSearchCatalog, Converter={StaticResource VisibleWhenTrue}}" />
+                </StackPanel>
+            </Grid>
+        </views:PagePanel>
+    </views:PageScroller>
 </UserControl>

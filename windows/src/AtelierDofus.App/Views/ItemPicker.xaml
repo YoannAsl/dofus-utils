@@ -1,0 +1,43 @@
+<UserControl x:Class="AtelierDofus.App.Views.ItemPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Picker" Focusable="False">
+    <Grid>
+        <TextBox x:Name="SearchBox" AutomationProperties.Name="{Binding Label}" MaxLength="120" PreviewKeyDown="OnKeyDown" GotKeyboardFocus="OnFocused" LostKeyboardFocus="OnFocusLost" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.6" Text="{Binding Placeholder, ElementName=Picker}" TextTrimming="CharacterEllipsis">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Text}" Value="">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <Popup x:Name="Results" MinWidth="{Binding ActualWidth, ElementName=SearchBox}" MaxWidth="460" AllowsTransparency="True" IsOpen="{Binding IsOpen}" Placement="Bottom" PlacementTarget="{Binding ElementName=SearchBox}">
+            <Border Margin="0,4,8,8" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}" BorderThickness="1" CornerRadius="8" Padding="4">
+                <StackPanel>
+                    <TextBlock Margin="8,6" Style="{StaticResource Secondary}" Text="{Binding Status}" Visibility="{Binding Status, Converter={StaticResource VisibleWhenPresent}}" />
+                    <ScrollViewer MaxHeight="380" Focusable="False" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl AutomationProperties.Name="Objets trouvés" ItemsSource="{Binding Suggestions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Name}" Background="Transparent" BorderThickness="0" Command="{Binding DataContext.PickCommand, ElementName=SearchBox}" CommandParameter="{Binding}" Focusable="False" Padding="8,4">
+                                        <DockPanel>
+                                            <Image Width="26" Height="26" Margin="0,0,10,0" Source="{Binding IconUrl, Converter={StaticResource ItemIcon}}" />
+                                            <TextBlock DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Level, StringFormat=Niv. {0}}" Visibility="{Binding Level, Converter={StaticResource VisibleWhenPresent}}" />
+                                            <TextBlock DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding TypeName}" TextWrapping="NoWrap" Visibility="{Binding TypeName, Converter={StaticResource VisibleWhenPresent}}" />
+                                            <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

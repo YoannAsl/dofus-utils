@@ -1,0 +1,103 @@
+<UserControl x:Class="AtelierDofus.App.Views.StablePanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Panel">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Margin="0,0,16,0">
+            <TextBlock x:Name="NamesLabel" DockPanel.Dock="Top" Style="{StaticResource FieldLabel}" Text="Noms des montures" />
+            <Button DockPanel.Dock="Bottom" Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding ClearCommand}" Content="Vider l’étable" />
+            <Grid>
+                <TextBox x:Name="Names" AcceptsReturn="True" AutomationProperties.LabeledBy="{Binding ElementName=NamesLabel}" FontFamily="Cascadia Mono, Consolas" HorizontalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False" Text="{Binding Draft, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" />
+                <TextBlock Margin="14,8" FontFamily="Cascadia Mono, Consolas" IsHitTestVisible="False" Style="{StaticResource Secondary}" Text="FPOORPOPOOROR&#x0a;MPOPOSAUVSAUV&#x0a;…" Visibility="{Binding Draft.Length, Converter={StaticResource VisibleWhenZero}}" />
+            </Grid>
+        </DockPanel>
+
+        <DockPanel Grid.Column="1">
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <TextBlock Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Problem}" TextWrapping="Wrap" Visibility="{Binding Problem, Converter={StaticResource VisibleWhenPresent}}" />
+                <Button HorizontalAlignment="Left" Command="{Binding ComputeCommand}" Content="{Binding ComputeText}" Style="{DynamicResource AccentButtonStyle}" />
+            </StackPanel>
+
+            <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,0,12,0">
+                    <Border Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Click="OnPickImages" Content="Choisir des captures" />
+                                <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">Colle (Ctrl+V) ou dépose des captures de l’étable, filtre <Bold>Fécondes</Bold>, sans qu’une ligne apparaisse sur deux captures.</TextBlock>
+                            </DockPanel>
+                            <TextBlock Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding CaptureStatus}" Visibility="{Binding CaptureStatus, Converter={StaticResource VisibleWhenPresent}}" />
+                            <TextBlock Margin="0,4,0,0" Style="{StaticResource Secondary}" Text="{Binding CorrectedText}" Visibility="{Binding CorrectedText, Converter={StaticResource VisibleWhenPresent}}" />
+                            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding UnreadableText}" TextWrapping="Wrap" Visibility="{Binding UnreadableText, Converter={StaticResource VisibleWhenPresent}}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Expander Margin="0,12,0,0" Header="{Binding ReadText}" Visibility="{Binding HasNames, Converter={StaticResource VisibleWhenTrue}}">
+                        <ItemsControl AutomationProperties.Name="Montures lues" Focusable="False" ItemsSource="{Binding Inventory}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,10">
+                                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Title}" />
+                                        <ItemsControl Focusable="False" ItemsSource="{Binding Colours}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Columns="2" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,1,24,1">
+                                                        <TextBlock DockPanel.Dock="Right" Margin="8,0,0,0" Style="{StaticResource Secondary}"><Run Text="{Binding Males, Mode=OneTime}" /> <Run FontFamily="Segoe UI Symbol" Text="♂" />  <Run Text="{Binding Females, Mode=OneTime}" /> <Run FontFamily="Segoe UI Symbol" Text="♀" /></TextBlock>
+                                                        <TextBlock Text="{Binding Colour}" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Expander>
+                    <TextBlock Margin="0,8,0,0" Style="{StaticResource Secondary}" Text="{Binding CompletedText}" Visibility="{Binding CompletedText, Converter={StaticResource VisibleWhenPresent}}" />
+                    <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding RefusedText}" TextWrapping="Wrap" Visibility="{Binding RefusedText, Converter={StaticResource VisibleWhenPresent}}" />
+                    <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding ReportedText}" TextWrapping="Wrap" Visibility="{Binding ReportedText, Converter={StaticResource VisibleWhenPresent}}" />
+
+                    <TextBlock Margin="0,16,0,4" FontWeight="SemiBold" Text="Objectif" />
+                    <RadioButton Content="Génétons : avancer le plus vite dans l’arbre" GroupName="Objective" IsChecked="{Binding IsForGenetons}" />
+                    <RadioButton Content="Succès : faire naître les couleurs qui manquent" GroupName="Objective" IsChecked="{Binding IsForSuccess}" />
+                    <StackPanel Margin="0,8,0,0" Visibility="{Binding IsForSuccess, Converter={StaticResource VisibleWhenTrue}}">
+                        <CheckBox Content="N’accoupler que vers les couleurs qui manquent" IsChecked="{Binding AvoidsObtained}" />
+                        <Expander Margin="0,8,0,0" Header="{Binding MissingText}">
+                            <ItemsControl AutomationProperties.Name="Naissances déjà obtenues" Focusable="False" ItemsSource="{Binding Obtained}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,12">
+                                            <CheckBox AutomationProperties.Name="{Binding Title, StringFormat='{}{0} obtenue en entier'}" Content="{Binding Title}" FontWeight="SemiBold" IsChecked="{Binding AreObtained}" ToolTip="Cocher ou décocher toute la génération" />
+                                            <ItemsControl Margin="28,0,0,0" Focusable="False" ItemsSource="{Binding Colours}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <UniformGrid Columns="2" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <CheckBox Content="{Binding Colour.Label}" IsChecked="{Binding IsObtained}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</UserControl>

@@ -1,3 +1,4 @@
+import type { MountFamilyId } from "@/lib/mounts/types";
 import { applyChanges, changeTarget, type SharedChange, type SharedData } from "@/lib/shared-data";
 import { writeStorage } from "@/lib/storage";
 
@@ -10,6 +11,9 @@ export interface SharedLink {
   merging: boolean;
   linked: boolean;
   hasMoreToOffer: boolean;
+  workMerging?: boolean;
+  workLinked?: boolean;
+  stablesToOffer?: MountFamilyId[];
 }
 
 export interface PendingChange {
@@ -58,10 +62,11 @@ export function acknowledgeChanges(sent: PendingChange[]) {
   write(OUTBOX_KEY, pendingChanges().filter((pending) => !keys.has(pending.key)));
 }
 
-function recordChanges(changes: SharedChange[]) {
+export function recordChanges(changes: SharedChange[]) {
   const targets = new Set(changes.map(changeTarget).filter((target) => target !== null));
   const kept = pendingChanges().filter(({ change }) => !targets.has(changeTarget(change) ?? ""));
   write(OUTBOX_KEY, [...kept, ...changes.map((change) => ({ key: crypto.randomUUID(), change }))]);
+  onRecorded();
 }
 
 export function whenRecorded(listener: () => void) {
@@ -87,7 +92,6 @@ export function persist(storageKey: string, value: unknown, changes: SharedChang
   if (!linked) writeStorage(storageKey, value);
   if (!changes.length || !(linked || merging)) return;
   recordChanges(changes);
-  onRecorded();
 }
 
 export function entryChanges<T extends { id: string }>(before: T[], after: T[], saved: (entry: T) => SharedChange, deleted: (id: string) => SharedChange) {

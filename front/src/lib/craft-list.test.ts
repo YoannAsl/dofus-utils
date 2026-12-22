@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateCraftList, craftGroups, entriesInGroups, NO_GROUP, parseCraftList, splitOne, type CraftListEntry, type RecipeIngredient } from "@/lib/craft-list";
 
-const entry = (id: number, quantity: number, key = `line-${id}`): CraftListEntry => ({ key, id, name: `Objet ${id}`, quantity });
+const entry = (id: number, quantity: number, key = `line-${id}`, position = id): CraftListEntry => ({ key, id, name: `Objet ${id}`, quantity, position });
 let keys = 0;
 const newKey = () => `new-${++keys}`;
 const ingredient = (id: number, quantity: number): RecipeIngredient => ({ id, quantity, item: { id } });
@@ -53,8 +53,8 @@ describe("craft list", () => {
         newKey,
       ),
     ).toEqual([
-      { key: "a", id: 1, name: "Gelano", img: undefined, iconId: null, level: null, quantity: 2 },
-      { key: "new-1", id: 1, name: "Objet n°1", img: undefined, iconId: null, level: null, quantity: 5 },
+      { key: "a", id: 1, name: "Gelano", img: undefined, iconId: null, level: null, quantity: 2, position: 1 },
+      { key: "new-1", id: 1, name: "Objet n°1", img: undefined, iconId: null, level: null, quantity: 5, position: 2 },
     ]);
     expect(parseCraftList("oops", newKey)).toEqual([]);
   });
@@ -72,7 +72,7 @@ describe("craft list", () => {
     const lines = [{ ...entry(1, 2, "a"), group: "Pano A" }, entry(2, 1, "b")];
     expect(splitOne(lines, "a", "c")).toEqual([
       { ...entry(1, 1, "a"), group: "Pano A" },
-      { ...entry(1, 1, "c"), group: "Pano A" },
+      { ...entry(1, 1, "c", 1.5), group: "Pano A" },
       entry(2, 1, "b"),
     ]);
     expect(splitOne(lines, "b", "c")).toBe(lines);

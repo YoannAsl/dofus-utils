@@ -1,0 +1,228 @@
+# Site features in the Windows app
+
+Everything the site does, read from its code, and where it stands in the Windows app. `[x]` works in the app, `[ ]` is still to do. Differences are written next to the feature.
+
+## 1. Suivi des objets (`/ventes`)
+
+- [x] Three kinds in one form: craft, sale, brisage. Smithmagic comes from its own recorder.
+- [x] Item search limited to craftable items, 8 results, highest level first, from two words in any spelling (accents, `oe`/`œ`, punctuation). Enter picks the first result, Escape closes the list.
+- [x] Craft: total cost suggested from the recipe and saved prices, per unit and for the quantity; missing prices counted, with a link to complete them.
+- [x] Sale: total suggested from the saved HDV price; tax field with a « 2 % » shortcut, rounded up.
+- [x] Price per unit shown under the amount when the quantity is above 1.
+- [x] Validation messages for item, quantity, amount and tax. Zero is a valid amount.
+- [x] After saving, the form empties, keeps its kind and puts the cursor back in the search.
+- [x] Brisage: item among equipment, quantity, unit cost, optional coefficient, runes obtained.
+- [x] Brisage: unit cost filled from the stock's average cost, else the saved price, else the recipe cost, without replacing what was typed.
+- [x] Brisage: item line with level, stock and its unit cost, saved price; note that the unit cost only counts beyond the stock.
+- [x] Brisage: runes found by name with or without « Rune », duplicates added up, Enter on the last quantity adds a row, one empty row always left.
+- [x] Brisage: live cost, rune value, missing prices and profit.
+- [x] Brisage: rune prices frozen at save; an edit keeps the frozen price of runes already there; runes saved without a price take the first price known later.
+- [x] Summary: spent (crafts, FM, purchases), received (net sales, taxes, runes, missing prices), balance, stock and its value at HDV price.
+- [x] Table per item: crafted, sold, shattered, stock, spent, received, margin, balance, with their details, and sales without a noted craft.
+- [x] Per item shortcuts: note a craft, a sale (quantity = stock), a brisage (quantity = stock, cost = stock cost).
+- [x] History: date, kind, item, runes, quantity, amount, tax, per unit; newest first.
+- [x] Every column of both tables sorts both ways, empty values last.
+- [x] Edit and delete any entry, with a confirmation; the entry being edited is highlighted; deleting it empties the form.
+- [x] Click a name to copy it.
+
+### Smithmagic recorder
+
+- [x] Start and stop; status of the reading; item in the forge; warning when the stocks cannot be read.
+- [x] Optional item chosen before starting; otherwise recognised by its ranges, then its name, a known craft first.
+- [x] Counts runes from the fall of their stocks, with the rules of ADR 10.
+- [x] Sessions kept until saved or removed: change the item, correct a quantity, add a rune by hand (transcendence included), set missing prices.
+- [x] Remove a session with undo, resume it, save it as a smithmagic entry with frozen prices.
+- [x] Resume or edit a saved smithmagic from the history, keeping its id, date and prices.
+- [x] The last reading is still taken for 2 seconds after stopping.
+
+### How it was checked
+
+- `TrackingParityTests` compares ledgers, totals, sorting, amounts, dates, forge labels and stock counting with the site's modules, on random logs ([ADR 15](adr/0015-windows-port-parity.md)).
+- `ForgeReadingTests` reads the server's forge screenshots, once with recorded OCR and once with Windows OCR.
+- `TrackingTests` covers the forms, the recorder, editing, frozen prices and changes written by the site.
+- Screens looked at in the real app with a temporary database, in both themes.
+- Not checked: recording a real smithmagic in the game.
+
+### Differences
+
+- The two tables share one place, switched by « Bilan par objet » and « Historique ».
+- The form is closed until a kind is chosen under « Noter », and « Fermer » closes it.
+- Each item has one amount per column. The parts of an amount, the level and the sales without a noted craft open under the row. An income with unpriced runes starts with « ≥ ».
+- A brisage being noted with an unpriced rune shows its runes and its profit with « ≥ ».
+- Craft, sale and brisage say what was saved and can be undone.
+- A smithmagic that cannot be saved says why.
+- « Compléter les prix » opens the item in the Prix page.
+- The app looks for the forge every second instead of every 0.35 s, and reads at the same pace as the site once it is found.
+- A loss under half a kama reads « 0 k »; the site shows « -0 k ».
+
+## 2. Calcul de brisage (`/brisage`)
+
+- [x] Item search among equipment; lines built from the item's effects, maluses without runes.
+- [x] Jets: min, average, max presets; minus and plus buttons; typed value kept inside the item's range.
+- [x] Coefficient (100 by default), remembered per item.
+- [x] Item price; without one, the profit is counted against the craft cost.
+- [x] Price of each rune editable in the table.
+- [x] Runes and kamas per line, with and without focus; total without focus; three best options ranked.
+- [x] Best result, profit, break-even coefficient, and what is missing to know them.
+- [x] Exos: add, choose among characteristics not used yet, remove.
+- [x] Focus to record: best by default, or chosen.
+- [x] « Noter ce brisage » opens the form with item, cost, coefficient and rounded runes.
+- [x] Read a capture of the item (picked, pasted, dropped): item, level, jets, exos; unread lines highlighted; choice of the item when it is not recognised.
+
+### How it was checked
+
+- `ShatterParityTests` compares forecasts, break-even coefficients, lines built from effects, jets, exos and the reading of a tooltip's text with the site, on random inputs.
+- `ShatterCalculatorTests` covers the page: focus, coefficient, craft cost, exos, captures, and the form it fills.
+- In the real app, on a temporary database: real items, a drawn tooltip read by Windows OCR, both themes.
+
+### Differences
+
+- With a rune price missing, the site shows no result. The app shows what is known with « ≥ » (« ≤ » for the break-even coefficient), names the missing runes, and ranks nothing until every price is there.
+- The coefficient is saved only when it was typed. The site also saves the default 100 when the field is left without a change.
+- The profit says that it is counted before the 2 % sale tax.
+- A malus shows its sign in its value and its range, lowest first (-20 to -16). The site shows « 18 » between « -16 » and « -20 ». Both count a malus as giving no rune.
+
+### Open points
+
+- The site also reads a ShareX capture of the item. In the app, Win+Shift+S then Ctrl+V does it. The app's own capture key still reads the auction house only: finding a tooltip in the whole game window needs real screenshots to be reliable.
+
+## 3. Ressources (`/prix`) and Équipements (`/equipements`)
+
+- [x] Search by name or id, by category and type, 50 per page; retry when DofusDB is down.
+- [x] Price, craft cost, « ≥ » with missing prices, item detail with its recipe and editable ingredient prices.
+- [x] Saved prices alone in one list. Only in the app.
+- [x] Add an item to the craft list from its detail.
+- [x] Sale, brisage and craft compared in the item's detail. Only in the app.
+- [x] Copy a name from its row or its detail.
+
+### How it was checked
+
+- `CraftListParityTests` compares the cost of random recipes with the site, missing prices included.
+- Screens looked at in the real app with real items, in both themes.
+
+### Differences
+
+- The two pages of the site are one page, with a category.
+- Each price says when it was seen, in a sortable column. A price older than 7 days is greyed.
+- An item's detail compares selling it, shattering it and its craft cost, and says what pays most for an item already owned and for one to craft. The site only shows the recipe there.
+  - « Noter la vente » opens the sale form with the item, one unit and its saved price.
+  - The brisage is the best result of « Calcul de brisage » with average jets and the saved coefficient. The 2 % tax is then taken off it as off the sale; « Calcul de brisage » does not count that tax.
+  - Without a saved coefficient, no result is shown: the detail gives the coefficient above which the brisage beats the sale.
+  - An answer that rests on a price older than 7 days says so.
+  - With a missing price, amounts carry « ≥ » or « ≤ », and a choice is marked only when it holds whatever the missing prices are. Crafting is advised as soon as one way of using the item is sure to pay.
+- When a category cannot be loaded, the table is emptied and says so.
+- A search that finds no saved price offers to search the whole catalogue.
+
+## 4. Liste de craft (`/crafts`)
+
+- [x] Add an item; the same item in the same group adds to its quantity.
+- [x] Quantity, group (typed or picked), split one unit onto its own line, remove.
+- [x] Filter by one or several groups or « Sans groupe »; adding while one group is shown puts the item in it.
+- [x] Clear the list or the groups shown.
+- [x] Total cost, items, different resources; « ≥ » and missing prices; retry failed recipes.
+- [x] Shopping list with editable prices and subtotals.
+
+### How it was checked
+
+- `CraftListParityTests` plays the same random edits (add, quantity, group, split, remove) on the site's store and on the app's, and compares the list after each one, then the groups, the filter, the costs and the shopping list.
+- `CraftListTests` covers the page: groups, undo, wrong quantities, failed recipes and changes written by the site.
+- Screens looked at in the real app with real items, in both themes.
+
+### Differences
+
+- The two tables share one place, switched by « Objets à crafter » and « Ressources à acheter ».
+- Removing a line and clearing the list can be undone.
+
+## 5. Items FM (`/items-fm`)
+
+- [x] Rune chosen among those with a density, searched by name or effect.
+- [x] Rune cost: bought, or made from 3 of the tier below or 9 simple ones, whichever is cheaper.
+- [x] Items by trade, then type, level range, text; sorted by potential, cost per density, level or name; 40 shown.
+- [x] Jet, number of runes, density, item price, cost per 1 000 density, explanation.
+
+### How it was checked
+
+- `SmithmagicSearchParityTests` compares the runes and trades offered, the rune costs, and the items kept, their values and their order with the site, on random inputs.
+- `SmithmagicSearchTests` covers the page, the saved lists, and DofusDB being down.
+- Screens looked at in the real app with real items, in both themes.
+
+### Differences
+
+- The site downloads the items again in each session. The app keeps them by type in `equipements`, and downloads a type again only when DofusDB's game version or item count changes. Without a connection it uses the saved ones.
+- The explanation is the tooltip of the cost, not a column.
+- Changing the rune shows its items at once when the trade is already loaded.
+- The site keeps the filters in the page's address. The app forgets them when it closes.
+
+## 6. Élevage (`/elevage`)
+
+### Étable
+
+- [x] Three families, each with its own stable, plan and settings.
+- [x] Names typed or pasted (words, JSON list, `mounts`/`illisibles`), cut names completed, refused names listed.
+- [x] Stable captures, several at once, picked, pasted or dropped: names repaired, corrections and unreadable rows listed.
+- [x] Inventory by generation and colour, males and females.
+- [x] Objective génétons or succès; obtained colours by generation; only aim at missing colours.
+- [x] Plan without blocking the window, cancelled by a newer one.
+- [x] Pairings by generation of the baby, last pairings apart, done boxes, progress, hide done ones.
+- [x] Parents, target, chance, potion and its reason, names of the baby, off-target warning, other births possible.
+- [x] G1 to capture and why, impure G1 to leave aside, rejected and unmatched counts.
+- [x] Clear the stable.
+
+### Noms à coller
+
+- [x] Clipboard follows the plan: male, female, baby; Ctrl+V in Dofus moves on, F8 and Shift+F8 step.
+- [x] Births read on screen: name copied, pairing ticked, log of the last 8, twins one after the other, late sex, errors.
+- [x] Clicking a name anywhere copies it and moves the queue there.
+
+### Couples and Carburants
+
+- [x] Births possible for two parents, chances and names; checks on the name and sex.
+- [x] 13-letter name builder, captured mounts, colour codes of the family.
+- [x] Fuels by category: recharge, cap, ×1 price, kamas per 10 000 points, cost of the tier, best per tier.
+
+### How it was checked
+
+- `BreedingParityTests` compares with the site, on random stables of the three families: plans with both objectives and their potions, the order of the pairings, the births of a couple, built names, typed lists, repaired names, stable captures, births read on a card and fuel costs. It also replays whole listening sessions (births, twins, late sexes, pastes, F8, copied names, ticked rows, busy clipboard) and compares the clipboard, the queue, the ticked rows and the log after each event.
+- About 7,200 generated plans were identical, up to 400 names each, before the page was built. The later comparisons ran on the committed set and on three larger ones.
+- `BirthScreenTests` reads the server's birth screenshots, with recorded OCR and with Windows OCR. `StableStoreTests` covers changes made by the site to another field. `StablePageTests` covers the page.
+- A plan written by the app was read back with the server's and the site's own code.
+- Screens looked at in the real app with a temporary database: all four tabs in both themes.
+- Not checked: a real stable capture, a real birth, and Ctrl+V and F8 pressed in a window in front. Only the choice of keys and what follows them are tested.
+
+### Open points
+
+- A small birth card in a 2560 px wide window can be missed, on the site as in the app: at that width the picture is only enlarged twice before Windows reads it.
+
+### Differences
+
+- The pairings and « Noms à coller » have their own tab, « Reproductions », opened after the calculation.
+- The plan says when the stable or the objective changed since it was made, and offers to compute it again. The app keeps a fingerprint of the request in `settings`. For a plan made by the site, it only sees that a mount of a pairing is gone.
+- The G1 to capture are also counted above the pairings.
+- The report of a capture belongs to its family and covers every capture read together. On the site it stays on screen when the family changes, and only shows the last capture.
+- The rows marked `illisibles` in a pasted list are shown. The site reads them and says nothing.
+- Clearing the stable can be undone.
+- A new plan or another family restarts the names at the first male. The site keeps the old row highlighted and gives it to the next birth.
+- Every name of the page moves the queue. On the site, those of the baby in a pairing row, of the impure G1 and of Couples are only copied.
+- When a second reading picks another row, the first one is always unticked. The site switches its box, so it ticks a row the player had already unticked.
+- If the clipboard is busy when a twin's name should follow, the app keeps the name and says so. The site loses it and says it was copied.
+- The fuel page has no link to DofusDB.
+
+## 7. Shared tools
+
+- [x] HDV capture read, matched, reviewed, corrected and undone.
+- [x] Paste or pick a capture.
+- [x] Drop a capture on the window. It goes to the calculator on « Calcul de brisage », and to the price reader elsewhere.
+- [x] Capture to check: reduce the panel, enlarge the capture, message while an image is being read.
+- [x] Export, import and clear prices.
+- [x] Light, dark or system theme.
+- [x] Prices, log and coefficients shared with the site.
+- [x] Craft list, smithmagic sessions and stables stored in the shared database and followed by the site (ADR 14).
+- ShareX import is not needed: the app reads the screen itself.
+
+### Differences
+
+- In a window under 1500 px, the capture to check opens over the page, from its button in the menu. Under 1100 px the menu only shows icons, and tables leave out some columns: type in Prix, runes and kamas without focus in Calcul de brisage (still in a tooltip), and crafted, sold and shattered counts in Suivi.
+- An ignored capture can be put back.
+- The site shows one capture at a time. The app keeps every capture to check, the latest first, even after a restart.
+- An import that is not valid changes nothing in the app and says why.
+- As on the site, the export leaves out the craft list, smithmagic sessions and stables. The daily backups hold everything.

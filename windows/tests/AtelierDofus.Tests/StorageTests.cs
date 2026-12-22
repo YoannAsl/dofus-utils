@@ -93,6 +93,7 @@ public sealed class StorageTests : IDisposable
         using (var database = data.Open())
         {
             database.Execute("DROP TABLE capture_reviews");
+            database.Execute("DROP TABLE craft_list; DROP TABLE smithmagic_session_runes; DROP TABLE smithmagic_sessions; DROP TABLE stables");
             database.Execute("PRAGMA user_version = 1");
             new PriceStore(database).Set(289, 1234);
         }
@@ -109,7 +110,7 @@ public sealed class StorageTests : IDisposable
         var webExport = WebExport();
         using var database = data.Open();
         var prices = new PriceStore(database);
-        var transfer = new BackupTransfer(database, prices);
+        var transfer = new BackupTransfer(database, prices, new TradeLog(database, prices));
 
         transfer.Import(WebBackupReader.Read(webExport));
 
@@ -129,7 +130,7 @@ public sealed class StorageTests : IDisposable
         var prices = new PriceStore(database);
         prices.Set(289, 1);
         prices.Set(44, 700);
-        var transfer = new BackupTransfer(database, prices);
+        var transfer = new BackupTransfer(database, prices, new TradeLog(database, prices));
 
         transfer.Import(WebBackupReader.Read(WebExport()));
         transfer.Import(WebBackupReader.Read(WebExport()));

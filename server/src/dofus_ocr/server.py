@@ -184,7 +184,7 @@ class RunesOcrHandler(SimpleHTTPRequestHandler):
             if not isinstance(payload, dict):
                 raise ValueError("the body must be an object")
             if path == DATA_MERGE_PATH:
-                self._send_json(self.shared_data.merge(payload.get("browser"), payload.get("data"), payload.get("confirmed") is True))
+                self._send_json(self.shared_data.merge(payload.get("browser"), payload.get("data"), payload.get("confirmed") is True, payload.get("part", "log")))
                 return
             if not isinstance(payload.get("changes"), list):
                 raise ValueError("changes must be a list")

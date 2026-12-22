@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
+using System.Windows.Threading;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
@@ -22,31 +23,45 @@ public sealed partial class PricesViewModel : ObservableObject
     private readonly PriceStore prices;
     private readonly KnownItemStore knownItems;
     private readonly BackupTransfer transfer;
+    private readonly CraftListStore crafts;
     private readonly Notifications notifications;
     private readonly PriceBook book;
+    private readonly TradeLog log;
+    private readonly Action<GameItem, bool> openShatter;
+    private readonly Action<GameItem, long?> noteSale;
+    private readonly DispatcherTimer passingTime = new() { Interval = TimeSpan.FromMinutes(1) };
     private IReadOnlyList<ItemType> itemTypes = [];
     private CancellationTokenSource? loading;
 
-    public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, Notifications notifications)
+    public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, CraftListStore crafts, Notifications notifications, TradeLog log, Action<GameItem, bool> openShatter, Action<GameItem, long?> noteSale)
     {
         this.catalog = catalog;
         this.prices = prices;
         this.knownItems = knownItems;
         this.transfer = transfer;
+        this.crafts = crafts;
         this.notifications = notifications;
+        this.log = log;
+        this.openShatter = openShatter;
+        this.noteSale = noteSale;
         book = new(prices, knownItems);
         Category = Categories[0];
         TypeChoices = [AllTypes];
         SelectedType = AllTypes;
         prices.Changed += OnPricesChanged;
+        log.Changed += () => Detail?.Refresh();
+        passingTime.Tick += (_, _) => { foreach (var row in Rows) row.RefreshAge(); Detail?.Refresh(); };
+        passingTime.Start();
         Reload();
     }
 
+    private static CatalogCategory WholeCatalog { get; } = new("Tout le catalogue", [0, 1, 2]);
     private static Choice<int?> AllTypes { get; } = new("Tous les types", null);
 
     public IReadOnlyList<CatalogCategory> Categories { get; } =
     [
         new("Prix enregistrés", []),
+        WholeCatalog,
         new("Ressources et consommables", [1, 2]),
         new("Ressources et runes", [2]),
         new("Consommables", [1]),
@@ -74,6 +89,9 @@ public sealed partial class PricesViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string? EmptyMessage { get; private set; }
+
+    [ObservableProperty]
+    public partial bool CanSearchCatalog { get; private set; }
 
     [ObservableProperty]
     public partial bool HasFailed { get; private set; }
@@ -105,6 +123,7 @@ public sealed partial class PricesViewModel : ObservableObject
     {
         TypeChoices = [AllTypes];
         SelectedType = AllTypes;
+        ShowNothing(because: null);
         ReloadFromFirstPage(TimeSpan.Zero);
     }
 
@@ -112,6 +131,9 @@ public sealed partial class PricesViewModel : ObservableObject
     {
         if (value is not null && !Category.IsSavedPrices) ReloadFromFirstPage(TimeSpan.Zero);
     }
+
+    [RelayCommand]
+    private void SearchCatalog() => Category = WholeCatalog;
 
     [RelayCommand]
     private void Retry() => Reload();
@@ -131,27 +153,31 @@ public sealed partial class PricesViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Open(PriceRowViewModel row)
-    {
-        Detail = new(book, row.Item, row.TypeName);
-        _ = Detail.LoadRecipeAsync(catalog);
-    }
+    private void Open(PriceRowViewModel row) => ShowDetail(row.Item, row.TypeName);
 
     [RelayCommand]
     private void CloseDetail() => Detail = null;
 
     [RelayCommand]
-    private void CopyName(GameItem item)
+    private void NoteSale(GameItem item) => noteSale(item, book.Get(item));
+
+    [RelayCommand]
+    private void OpenShatter(GameItem item) => openShatter(item, false);
+
+    [RelayCommand]
+    private void OpenMissingRune(GameItem item) => openShatter(item, true);
+
+    [RelayCommand]
+    private void AddToCraftList(GameItem item)
     {
-        try
-        {
-            System.Windows.Clipboard.SetText(item.Name);
-            notifications.Show($"Copié : {item.Name}");
-        }
-        catch (System.Runtime.InteropServices.ExternalException)
-        {
-            notifications.Show("Le presse-papiers est occupé, réessaie.");
-        }
+        crafts.Add(item);
+        notifications.Show($"Ajouté à la liste de craft · {item.Name}");
+    }
+
+    public void ShowDetail(GameItem item, string typeName = "")
+    {
+        Detail = new(book, log, catalog, item, typeName);
+        _ = Detail.LoadAsync();
     }
 
     public void Import(string path)
@@ -223,7 +249,7 @@ public sealed partial class PricesViewModel : ObservableObject
                 Status = "Recherche…";
                 await Task.Delay(delay, cancellation);
             }
-            HasFailed = false;
+            HasFailed = CanSearchCatalog = false;
             if (Category.IsSavedPrices) await LoadSavedPricesAsync(cancellation);
             else await LoadCatalogAsync(cancellation);
         }
@@ -234,7 +260,15 @@ public sealed partial class PricesViewModel : ObservableObject
         {
             Status = "Catalogue DofusDB indisponible.";
             HasFailed = true;
+            if (!Category.IsSavedPrices) ShowNothing(because: "La liste n’a pas pu être chargée : DofusDB ne répond pas.");
         }
+    }
+
+    private void ShowNothing(string? because)
+    {
+        Rows.Clear();
+        PageCount = 0;
+        EmptyMessage = because;
     }
 
     private async Task LoadSavedPricesAsync(CancellationToken cancellation)
@@ -264,6 +298,7 @@ public sealed partial class PricesViewModel : ObservableObject
         EmptyMessage = Rows.Count > 0 ? null
             : prices.All.Count > 0 ? "Aucun prix enregistré pour cette recherche."
             : "Aucun prix enregistré. Ouvre un objet dans l’hôtel de vente de Dofus, importe une sauvegarde, ou choisis une autre catégorie pour saisir un prix.";
+        CanSearchCatalog = Rows.Count == 0 && wanted.Length > 0;
     }
 
     private async Task LoadCatalogAsync(CancellationToken cancellation)

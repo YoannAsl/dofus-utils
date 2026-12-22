@@ -15,6 +15,12 @@ internal static partial class NativeMethods
     public const uint ModNoRepeat = 0x4000;
     public const uint SwpNoSize = 0x0001;
     public const uint SwpNoActivate = 0x0010;
+    public const int WhKeyboardLowLevel = 13;
+    public const int WmKeyDown = 0x0100;
+    public const int WmKeyUp = 0x0101;
+    public const int WmSysKeyDown = 0x0104;
+    public const int WmSysKeyUp = 0x0105;
+    public const uint WmQuit = 0x0012;
     public const uint SourceCopy = 0x00CC0020;
     public static readonly nint HwndTopmost = -1;
     public static readonly nint HwndMessageOnly = -3;
@@ -50,6 +56,49 @@ internal static partial class NativeMethods
         public uint ClrUsed;
         public uint ClrImportant;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Message
+    {
+        public nint Window;
+        public uint Id;
+        public nuint WParam;
+        public nint LParam;
+        public uint Time;
+        public Point Position;
+        public uint Private;
+    }
+
+    public delegate nint HookProcedure(int code, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowsHookExW", SetLastError = true)]
+    public static partial nint SetWindowsHookEx(int kind, nint procedure, nint module, uint threadId);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint CallNextHookEx(nint hook, int code, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool UnhookWindowsHookEx(nint hook);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetMessageW")]
+    public static partial int GetMessage(out Message message, nint window, uint first, uint last);
+
+    [LibraryImport("user32.dll", EntryPoint = "PostThreadMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool PostThreadMessage(uint threadId, uint message, nuint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    public static partial short GetAsyncKeyState(int virtualKey);
+
+    [LibraryImport("user32.dll")]
+    public static partial uint GetClipboardSequenceNumber();
+
+    [LibraryImport("kernel32.dll")]
+    public static partial uint GetCurrentThreadId();
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetModuleHandleW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint GetModuleHandle(string? name);
 
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();

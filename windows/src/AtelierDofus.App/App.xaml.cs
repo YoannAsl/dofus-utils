@@ -9,6 +9,7 @@ using AtelierDofus.App.ViewModels;
 using AtelierDofus.App.Views;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Items;
+using AtelierDofus.Core.Smithmagic;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
 
@@ -16,7 +17,6 @@ namespace AtelierDofus.App;
 
 public partial class App : Application
 {
-    private const string DataDirectoryOption = "--data-dir";
 
     private readonly Stack<IDisposable> resources = new();
 
@@ -27,7 +27,7 @@ public partial class App : Application
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = French.Culture;
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(French.Culture.IetfLanguageTag)));
 
-        var directory = DirectoryFrom(e.Args);
+        var directory = StartupData.DirectoryFrom(e.Args);
         if (SingleInstance.TryStart(directory.Path, () => Dispatcher.InvokeAsync(() => (MainWindow as MainWindow)?.BringToFront())) is not { } instance)
         {
             Shutdown();
@@ -53,12 +53,6 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private static DataDirectory DirectoryFrom(string[] arguments)
-    {
-        var option = Array.IndexOf(arguments, DataDirectoryOption);
-        return option >= 0 && option + 1 < arguments.Length ? new(System.IO.Path.GetFullPath(arguments[option + 1])) : DataDirectory.Default;
-    }
-
     private T Own<T>(T resource) where T : IDisposable
     {
         resources.Push(resource);
@@ -69,7 +63,11 @@ public partial class App : Application
     {
         var settings = new SettingsStore(database);
         var prices = new PriceStore(database);
-        Own(new SharedDataWatch(prices));
+        var log = new TradeLog(database, prices);
+        var sessions = new SmithmagicSessionStore(database, log);
+        var crafts = new CraftListStore(database);
+        var stables = new StableStore(database);
+        Own(new SharedDataWatch(prices, log, sessions, crafts, stables));
         var knownItems = new KnownItemStore(database);
         var catalog = new DofusDbClient(Own(DofusDbClient.CreateHttpClient()));
         var notifications = new Notifications();
@@ -81,15 +79,66 @@ public partial class App : Application
         names.Start();
         var capture = new PriceCapture(prices, knownItems, matcher, new ReviewStore(database, new PngFiles()));
         var overlay = new CaptureOverlay();
-        var coordinator = Own(new CaptureCoordinator(new UpscalingTextReader(new WindowsTextRecognizer()), capture, overlay, Dispatcher));
+        var reader = new UpscalingTextReader(new WindowsTextRecognizer());
+        var coordinator = Own(new CaptureCoordinator(reader, capture, overlay, Dispatcher));
         coordinator.Saved += saved => notifications.Show(saved.Summary(), () => coordinator.Undo(saved));
         coordinator.Failed += message => notifications.Show(message);
         hotkey.Pressed += () => _ = coordinator.CaptureGameAsync();
 
-        var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices), notifications);
-        var shell = new ShellViewModel(
-            [new("Prix", "\uE8EC", pricesPage), new("Réglages", "\uE713", settingsPage)],
-            new ReviewsViewModel(capture, matcher, notifications),
+        var book = new PriceBook(prices, knownItems);
+        var costs = new CraftCosts(catalog, book);
+        var items = new ItemSuggestions(catalog, names.Catalogue);
+        ShellViewModel? shell = null;
+        Section? pricesSection = null;
+        Section? trackingSection = null;
+        ShatterCalculatorViewModel? shatterPage = null;
+        Section? shatterSection = null;
+        TrackingViewModel? trackingPage = null;
+        void NoteSale(GameItem item, long? price)
+        {
+            trackingPage!.NoteSale(item, 1, price);
+            shell!.Current = trackingSection!;
+        }
+        void OpenShatter(GameItem item, bool goesToMissingPrice)
+        {
+            shatterPage!.Open(item, goesToMissingPrice);
+            shell!.Current = shatterSection!;
+        }
+        var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), crafts, notifications, log, OpenShatter, NoteSale);
+        void OpenPrices(GameItem item)
+        {
+            pricesPage.ShowDetail(item);
+            shell!.Current = pricesSection!;
+        }
+        var recorder = Own(new RecorderViewModel(sessions, new SmithmagicRecorder(sessions, log, catalog), book, items, notifications,
+            handle => new ForgeWatchService(reader, update => Dispatcher.InvokeAsync(() => handle(update)).Task.Unwrap())));
+        trackingPage = new TrackingViewModel(log, prices, book, new TradeFormViewModel(log, book, costs, items, OpenPrices, notifications), new ShatterFormViewModel(log, book, costs, items, notifications), recorder);
+
+        shatterPage = new ShatterCalculatorViewModel(log, prices, book, costs, catalog, items, reader, note =>
+        {
+            trackingPage.NoteShatter(note.Item, 1, note.UnitCost, note.Coefficient, note.Runes);
+            shell!.Current = trackingSection!;
+        });
+
+        var craftPage = new CraftListViewModel(crafts, prices, book, catalog, items, notifications);
+
+        var smithmagicPage = new SmithmagicSearchViewModel(new EquipmentCatalogue(catalog, database.Directory.EquipmentFolder), prices, book);
+
+        var breedingPage = Own(new BreedingViewModel(stables, prices, book, reader, notifications, new BirthWatchService(reader, Dispatcher), Names.TryCopy));
+
+        pricesSection = new("Prix", "\uE8EC", pricesPage);
+        trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
+        shatterSection = new("Calcul de brisage", "\uE8EF", shatterPage);
+        var reviews = new ReviewsViewModel(capture, matcher, notifications);
+        coordinator.ImageReadingStarted += () => notifications.Show("Lecture de la capture…");
+        coordinator.ImageNeedsReview += () =>
+        {
+            notifications.DismissCommand.Execute(null);
+            reviews.ExpandCommand.Execute(null);
+        };
+        shell = new ShellViewModel(
+            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), shatterSection, new("Élevage", "\uEB51", breedingPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
+            reviews,
             notifications,
             settings,
             coordinator.Watch);

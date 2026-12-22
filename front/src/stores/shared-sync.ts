@@ -1,9 +1,11 @@
 import { toast } from "sonner";
 import { create } from "zustand";
-import { countEntries, describeCounts, type EntryCounts, type SharedData } from "@/lib/shared-data";
+import type { MountFamilyId } from "@/lib/mounts/types";
+import { countEntries, countWork, describeCounts, type EntryCounts, type SharedData, type WorkCounts } from "@/lib/shared-data";
 import { loadStoredBrisages, priceUnpricedRunes, replaceBrisages } from "@/stores/brisage";
 import { loadStoredPrices, replacePrices } from "@/stores/prices";
 import { acknowledgeChanges, pendingChanges, readLink, saveSharedSnapshot, updateLink, whenRecorded } from "@/stores/shared-outbox";
+import { browserWork, publishWork, shareStableOfThisBrowser } from "@/stores/shared-work";
 import { loadStoredTrades, replaceTrades } from "@/stores/trades";
 
 const DATA_PATH = "/api/data";
@@ -21,7 +23,8 @@ interface SharedState {
 }
 
 type DataAnswer = { available: true; revision: string; data?: SharedData } | { available: false; reason: SharedProblem };
-type MergeAnswer = { state: "merged"; added: EntryCounts; skipped: number } | { state: "confirm"; added: EntryCounts } | { state: "already" };
+type MergePart = "log" | "work";
+type MergeAnswer = { state: "merged"; added: Partial<EntryCounts & WorkCounts>; skipped: number; kept?: MountFamilyId[] } | { state: "confirm"; added: Partial<EntryCounts & WorkCounts> } | { state: "already" };
 
 export const useSharedStore = create<SharedState>(() => ({ linked: readLink().linked, problem: null }));
 
@@ -63,14 +66,36 @@ function warnAboutSkipped(count: number) {
   toast.warning(`${subject}. L’ancienne copie reste dans ce navigateur.`, { duration: Infinity });
 }
 
-async function merge(confirmed: boolean) {
-  const { browser } = updateLink({ merging: true });
-  const answer = await request<MergeAnswer>(MERGE_PATH, { browser, confirmed, data: browserData() });
+async function merge(confirmed: boolean, part: MergePart) {
+  const { browser } = updateLink(part === "log" ? { merging: true } : { workMerging: true });
+  const answer = await request<MergeAnswer>(MERGE_PATH, { browser, confirmed, part, data: part === "log" ? browserData() : browserWork() });
   if (answer.state === "merged" && answer.skipped) warnAboutSkipped(answer.skipped);
+  if (answer.state === "merged" && answer.kept?.length) {
+    updateLink({ stablesToOffer: answer.kept });
+    offerStables();
+  }
   return answer;
 }
 
-function offerRest(added: EntryCounts | null) {
+function offerStables() {
+  for (const family of readLink().stablesToOffer ?? []) {
+    const settle = () => updateLink({ stablesToOffer: readLink().stablesToOffer?.filter((id) => id !== family) });
+    toast(`L’étable de ${family}s de ce navigateur est différente de l’étable partagée, qui est gardée.`, {
+      id: `shared-stable-${family}`,
+      duration: Infinity,
+      action: {
+        label: "Mettre celle-ci",
+        onClick: () => {
+          shareStableOfThisBrowser(family);
+          settle();
+        },
+      },
+      cancel: { label: "Ignorer", onClick: settle },
+    });
+  }
+}
+
+function offerRest(added: Partial<EntryCounts & WorkCounts> | null) {
   toast(`Ce navigateur garde aussi ${added ? describeCounts(added) : "des données"} absents des données partagées.`, {
     id: "shared-data-offer",
     duration: Infinity,
@@ -81,9 +106,11 @@ function offerRest(added: EntryCounts | null) {
 
 async function addRest() {
   try {
-    const answer = await merge(true);
+    const answers = [await merge(true, "log")];
+    if (readLink().workLinked) answers.push(await merge(true, "work"));
     updateLink({ hasMoreToOffer: false });
-    toast.success(answer.state === "merged" ? `Ajouté aux données partagées : ${describeCounts(answer.added) || "rien de nouveau"}.` : "Ces données étaient déjà ajoutées.");
+    const added = answers.flatMap((answer) => (answer.state === "merged" ? [describeCounts(answer.added)] : [])).filter(Boolean);
+    toast.success(added.length ? `Ajouté aux données partagées : ${added.join(", ")}.` : "Ces données étaient déjà ajoutées.");
     void sync();
   } catch {
     toast.error("Ajout impossible : les données partagées sont indisponibles. Réessaie plus tard.");
@@ -98,12 +125,24 @@ async function connect() {
     updateLink({ linked: true, merging: false });
     return;
   }
-  const answer = await merge(false);
+  const answer = await merge(false, "log");
   updateLink({ linked: true, merging: false, hasMoreToOffer: answer.state === "confirm" });
   if (answer.state === "confirm") offerRest(answer.added);
   if (answer.state === "merged" && describeCounts(answer.added)) {
     toast.success(`Données de ce navigateur partagées avec l’application Windows : ${describeCounts(answer.added)}.`);
   }
+}
+
+async function connectWork() {
+  const work = browserWork();
+  if (!Object.values(countWork(work)).some(Boolean)) {
+    updateLink({ workLinked: true, workMerging: false });
+    return;
+  }
+  const answer = await merge(false, "work");
+  updateLink({ workLinked: true, workMerging: false, ...(answer.state === "confirm" ? { hasMoreToOffer: true } : {}) });
+  if (answer.state === "confirm") offerRest(answer.added);
+  if (answer.state === "merged" && describeCounts(answer.added)) toast.success(`Partagé avec l’application Windows : ${describeCounts(answer.added)}.`);
 }
 
 async function flush() {
@@ -115,15 +154,18 @@ async function flush() {
 }
 
 let revision = "";
+let sharesWork = false;
 
 async function pull() {
   const answer = await request<Extract<DataAnswer, { available: true }>>(`${DATA_PATH}?after=${encodeURIComponent(revision)}`);
+  if (answer.data) sharesWork = answer.data.work !== undefined;
   if (!answer.data || pendingChanges().length) return;
   saveSharedSnapshot(answer.data);
   replaceTrades(answer.data.trades);
   replaceBrisages(answer.data);
   replacePrices(answer.data.prices);
   priceUnpricedRunes();
+  if (answer.data.work && readLink().workLinked) publishWork(answer.data.work);
   revision = answer.revision;
 }
 
@@ -143,6 +185,14 @@ async function run() {
         await flush();
       });
       if (!document.hidden) await pull();
+      if (sharesWork && !readLink().workLinked) {
+        await oneTabAtATime(async () => {
+          if (!readLink().workLinked) await connectWork();
+          await flush();
+        });
+        revision = "";
+        await pull();
+      }
       useSharedStore.setState({ linked: true, problem: null });
     } catch (error) {
       const problem = error instanceof Unavailable ? error.reason : "server";
@@ -176,6 +226,7 @@ export function startSharedSync() {
   const stopListening = whenRecorded(() => queueMicrotask(() => void sync()));
   document.addEventListener("visibilitychange", onVisible);
   if (readLink().hasMoreToOffer) offerRest(null);
+  offerStables();
   void poll();
   return () => {
     stopped = true;

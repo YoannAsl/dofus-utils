@@ -10,6 +10,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { searchEquipment } from "@/lib/dofusdb";
+import type { FmSession } from "@/lib/fm-sessions";
 import { formatMoney, formatQuantity, plural } from "@/lib/format";
 import { findSmithmagicRuneByName, shortRuneName, smithmagicRuneById, smithmagicRunesByName } from "@/lib/runes";
 import type { RuneUse } from "@/lib/smithmagic-log";
@@ -27,7 +28,6 @@ import {
   stopFmRecording,
   toSessionItem,
   useSmithmagicLogStore,
-  type FmSession,
 } from "@/stores/smithmagic-log";
 
 function usePricedRunes(session: FmSession) {

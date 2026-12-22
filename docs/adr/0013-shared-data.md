@@ -10,7 +10,7 @@ The site kept prices, the shatter log, shatter coefficients and trades in `local
 
 ### Who does what
 
-- `atelier.db` holds prices, shatters, coefficients and trades for both. The craft list, smithmagic sessions, Élevage and the theme stay in `localStorage`.
+- `atelier.db` holds prices, shatters, coefficients and trades for both. The craft list, smithmagic sessions and Élevage joined them later ([ADR 14](0014-shared-work-in-progress.md)). The theme stays in `localStorage`.
 - The Windows app alone creates and migrates the database. The server (`shared_data.py`) opens it read-write, never creates it, and checks `user_version` against `SUPPORTED_SCHEMA_VERSIONS` on every request and again inside each write. Its tests build the database from `Schema.cs`, so adding a schema step fails them until the server supports it.
 - If the file is missing or its version is not supported, a site that was never linked keeps working on `localStorage`, and the footer says why.
 - `/api/data` uses the Host and `Sec-Fetch-Site` checks of the other private endpoints (ADR 5), and requires a JSON content type on reads too.

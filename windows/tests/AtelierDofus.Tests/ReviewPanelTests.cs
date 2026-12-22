@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -75,10 +74,10 @@ public sealed class ReviewPanelTests : IDisposable
     {
         await FailAsync(7000, [new(1, 288)]);
 
-        OnWindowsThread(() =>
+        WindowsThread.Run(() =>
         {
-            var app = new App.App();
-            app.InitializeComponent();
+            var app = new Application();
+            app.Resources = (ResourceDictionary)Application.LoadComponent(new Uri("/AtelierDofus;component/Views/Shared.xaml", UriKind.Relative));
             var panel = new ReviewPanel { DataContext = new ReviewsViewModel(capture, matcher, new()) { SelectedItem = Wheat } };
             var elsewhere = new TextBox();
             using var window = new HwndSource(new HwndSourceParameters("test", 400, 800) { WindowStyle = 0 }) { RootVisual = new StackPanel { Children = { elsewhere, panel } } };
@@ -91,30 +90,45 @@ public sealed class ReviewPanelTests : IDisposable
         });
     }
 
+    [Fact]
+    public async Task In_a_small_window_the_panel_waits_to_be_opened()
+    {
+        await FailAsync(7000, [new(1, 288)]);
+        var panel = new ReviewsViewModel(capture, matcher, new()) { CoversPage = true };
+        Assert.Equal((false, true), (panel.IsShown, panel.IsWaiting));
+
+        panel.ExpandCommand.Execute(null);
+        Assert.Equal((true, false), (panel.IsShown, panel.IsWaiting));
+
+        panel.DismissCommand.Execute(null);
+        await FailAsync(7000, [new(1, 290)]);
+        Assert.Equal((false, true), (panel.IsShown, panel.IsWaiting));
+
+        panel.CoversPage = false;
+        Assert.True(panel.IsShown);
+    }
+
+    [Fact]
+    public async Task An_ignored_capture_comes_back_with_undo()
+    {
+        await FailAsync(7000, [new(1, 288)]);
+        var notifications = new Notifications();
+        var panel = new ReviewsViewModel(capture, matcher, notifications);
+        var ignored = panel.Review!;
+
+        panel.DismissCommand.Execute(null);
+        Assert.Equal(("Capture ignorée · Blé", null, 0), (notifications.Message, panel.Review, new ReviewStore(database, new PngFiles()).All.Count));
+
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal((ignored.Reading, ignored.SeenAt), (panel.Review!.Reading, panel.Review.SeenAt));
+        Assert.NotNull(panel.Preview);
+        Assert.Single(new ReviewStore(database, new PngFiles()).All);
+    }
+
     private static void PressEnterIn(TextBox box)
     {
         Assert.Same(box, Keyboard.Focus(box));
         InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box), 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
-    }
-
-    private static void OnWindowsThread(Action action)
-    {
-        ExceptionDispatchInfo? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception error)
-            {
-                failure = ExceptionDispatchInfo.Capture(error);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        failure?.Throw();
     }
 
     private async Task FailAsync(long? average, LotOffer[] lots, params AuctionWarning[] warnings) =>

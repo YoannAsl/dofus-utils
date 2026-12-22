@@ -4,9 +4,9 @@ using AtelierDofus.Core.Text;
 
 namespace AtelierDofus.Core.Items;
 
-public sealed record IndexedItem(int Id, string Name, int? Level, int? IconId, bool HasRecipe, bool IsTradable)
+public sealed record IndexedItem(int Id, string Name, int? Level, int? IconId, bool HasRecipe, bool IsTradable, int? TypeId = null)
 {
-    public GameItem ToItem() => new(Id, Name, Level, HasRecipe: HasRecipe, IconUrl: IconId is { } icon and > 0 ? DofusDbClient.IconUrl(icon) : null);
+    public GameItem ToItem() => new(Id, Name, Level, TypeId, HasRecipe: HasRecipe, IconUrl: IconId is { } icon and > 0 ? DofusDbClient.IconUrl(icon) : null);
 }
 
 public sealed partial class ItemNameIndex
@@ -36,6 +36,22 @@ public sealed partial class ItemNameIndex
             if (char.IsAsciiLetterOrDigit(character)) key.Append(character);
         }
         return key.ToString();
+    }
+
+    public bool KnowsTypes => entries.Any(entry => entry.Items.Any(item => item.TypeId is not null));
+
+    public IReadOnlyList<GameItem> Search(string name, int count, Func<IndexedItem, bool> isWanted)
+    {
+        var pattern = NamePatterns.Market(name);
+        if (pattern.Length == 0) return [];
+        var search = new Regex(pattern);
+        return [.. entries
+            .SelectMany(entry => entry.Items)
+            .Where(item => isWanted(item) && search.IsMatch(GameText.Normalize(item.Name)))
+            .OrderByDescending(item => item.Level)
+            .ThenBy(item => item.Id)
+            .Take(count)
+            .Select(item => item.ToItem())];
     }
 
     public GameItem? Recognize(string read, int? level = null)

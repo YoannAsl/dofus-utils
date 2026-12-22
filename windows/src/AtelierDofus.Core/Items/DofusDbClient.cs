@@ -14,9 +14,12 @@ public sealed class DofusDbClient(HttpClient http)
     private const int SuggestionCount = 8;
     private const int LongestSearch = 120;
 
+    public static IReadOnlyList<int> SmithmagicTypeIds { get; } = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 19, 22, 82, 271];
+
     private static readonly TimeSpan PauseBetweenPages = TimeSpan.FromMilliseconds(100);
 
-    private static readonly string[] IndexFields = ["id", "name.fr", "level", "iconId", "hasRecipe", "exchangeable"];
+    private static readonly string[] IndexFields = ["id", "name.fr", "level", "iconId", "hasRecipe", "exchangeable", "typeId"];
+    private static readonly string[] EquipmentFields = ["id", "name.fr", "level", "typeId", "iconId", "effects.effectId", "effects.from", "effects.to", "effects.characteristic"];
     private static readonly string[] ItemFields = ["id", "name.fr", "level", "typeId", "hasRecipe", "img", "iconId"];
 
     private readonly ConcurrentDictionary<string, object> pagesForThisSession = new();
@@ -50,12 +53,26 @@ public sealed class DofusDbClient(HttpClient http)
         return await GetItemsAsync(parameters, cancellation);
     }
 
-    public async Task<IReadOnlyList<GameItem>> SearchByNameAsync(string name, CancellationToken cancellation = default)
+    public Task<IReadOnlyList<GameItem>> SearchByNameAsync(string name, CancellationToken cancellation = default) => SuggestAsync(name, [], cancellation);
+
+    public Task<IReadOnlyList<GameItem>> SearchCraftableAsync(string name, CancellationToken cancellation = default) => SuggestAsync(name, [("hasRecipe", "true")], cancellation);
+
+    public Task<IReadOnlyList<GameItem>> SearchEquipmentAsync(string name, CancellationToken cancellation = default) => SuggestAsync(name, AmongEquipment, cancellation);
+
+    public async Task<IReadOnlyList<ItemWithEffects>> FindEquipmentByRangesAsync(IReadOnlyList<EffectRange> ranges, CancellationToken cancellation = default)
     {
-        var pattern = NamePatterns.Market(Shorten(name.Trim()));
-        if (pattern.Length == 0) return [];
-        return (await GetItemsAsync([("$limit", $"{SuggestionCount}"), ("$sort[level]", "-1"), ("slug.fr[$regex]", pattern)], cancellation)).Items;
+        var filters = ranges.Index().SelectMany(entry => new[]
+        {
+            ($"$and[{entry.Index}][effects][$elemMatch][characteristic]", $"{entry.Item.Characteristic}"),
+            ($"$and[{entry.Index}][effects][$elemMatch][from]", $"{entry.Item.Min}"),
+            ($"$and[{entry.Index}][effects][$elemMatch][to]", $"{entry.Item.Max}"),
+        });
+        var page = await GetAsync<Page<ItemDto>>("items", [.. Select([.. ItemFields, "effects"]), ("$limit", $"{PageSize}"), .. filters, .. AmongEquipment], cancellation);
+        return [.. page.Data.Select(item => item.ToItemWithEffects())];
     }
+
+    public async Task<ItemWithEffects> GetWithEffectsAsync(int id, CancellationToken cancellation = default) =>
+        (await GetAsync<ItemDto>($"items/{id}", Select([.. ItemFields, "effects"]), cancellation)).ToItemWithEffects();
 
     public async Task<IReadOnlyList<GameItem>> FindBySlugAsync(string regex, CancellationToken cancellation = default) =>
         (await GetItemsAsync([("$limit", $"{PageSize}"), ("slug.fr[$regex]", regex)], cancellation)).Items;
@@ -102,6 +119,29 @@ public sealed class DofusDbClient(HttpClient http)
             if (page.Data.Count == 0 || page.Data.Count >= page.Total) return items;
             await Task.Delay(PauseBetweenPages, cancellation).ConfigureAwait(false);
         }
+    }
+
+    public async Task<IReadOnlyList<ItemWithEffects>> DownloadTypeAsync(int typeId, CancellationToken cancellation = default)
+    {
+        var items = new List<ItemWithEffects>();
+        while (true)
+        {
+            var after = items.Count == 0 ? 0 : items[^1].Item.Id;
+            var url = Url("items", [.. Select(EquipmentFields), ("$limit", $"{PageSize}"), ("$sort[id]", "1"), ("typeId", $"{typeId}"), ("id[$gt]", $"{after}")]);
+            var page = await FetchAsync<Page<ItemDto>>(url, cancellation).ConfigureAwait(false);
+            items.AddRange(page.Data.Select(item => item.ToItemWithEffects()));
+            if (page.Data.Count == 0 || page.Data.Count >= page.Total) return items;
+            await Task.Delay(PauseBetweenPages, cancellation).ConfigureAwait(false);
+        }
+    }
+
+    private static IEnumerable<(string, string)> AmongEquipment => SmithmagicTypeIds.Select(id => ("typeId[$in][]", $"{id}"));
+
+    private async Task<IReadOnlyList<GameItem>> SuggestAsync(string name, IEnumerable<(string, string)> filters, CancellationToken cancellation)
+    {
+        var pattern = NamePatterns.Market(Shorten(name.Trim()));
+        if (pattern.Length == 0) return [];
+        return (await GetItemsAsync([("$limit", $"{SuggestionCount}"), ("$sort[level]", "-1"), ("slug.fr[$regex]", pattern), .. filters], cancellation)).Items;
     }
 
     private static string Shorten(string search) => search.Length <= LongestSearch ? search : search[..LongestSearch];
@@ -153,11 +193,13 @@ public sealed class DofusDbClient(HttpClient http)
 
     private sealed record ItemTypeNameDto(NameDto? Name);
 
-    private sealed record ItemDto(int Id, NameDto? Name, int? Level, int? TypeId, ItemTypeNameDto? Type, bool HasRecipe, string? Img, int? IconId, bool Exchangeable = false)
+    private sealed record ItemDto(int Id, NameDto? Name, int? Level, int? TypeId, ItemTypeNameDto? Type, bool HasRecipe, string? Img, int? IconId, bool Exchangeable = false, List<ItemEffect>? Effects = null)
     {
         public GameItem ToItem() => new(Id, Name?.French ?? GameItem.FallbackName(Id), Level, TypeId, Type?.Name?.French, HasRecipe, Icon());
 
-        public IndexedItem ToIndexedItem() => new(Id, Name?.French ?? GameItem.FallbackName(Id), Level, IconId, HasRecipe, Exchangeable);
+        public IndexedItem ToIndexedItem() => new(Id, Name?.French ?? GameItem.FallbackName(Id), Level, IconId, HasRecipe, Exchangeable, TypeId);
+
+        public ItemWithEffects ToItemWithEffects() => new(ToItem(), Effects ?? []);
 
         private string? Icon()
         {

@@ -1,0 +1,39 @@
+<UserControl x:Class="AtelierDofus.App.Views.BreedingPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:breeding="clr-namespace:AtelierDofus.Core.Breeding;assembly=AtelierDofus.Core"
+             xmlns:viewModels="clr-namespace:AtelierDofus.App.ViewModels"
+             xmlns:views="clr-namespace:AtelierDofus.App.Views">
+    <views:PageScroller>
+        <views:PagePanel LeastFill="340">
+            <DockPanel DockPanel.Dock="Top">
+                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" AutomationProperties.Name="Famille de montures" Orientation="Horizontal" Visibility="{Binding IsChecked, ElementName=ShowsFuels, Converter={StaticResource VisibleWhenFalse}}">
+                    <RadioButton Content="Dragodinde" IsChecked="{Binding Family, Converter={StaticResource IsChoice}, ConverterParameter={x:Static breeding:MountFamily.Dragodinde}}" Style="{StaticResource Segment}" />
+                    <RadioButton Content="Muldo" IsChecked="{Binding Family, Converter={StaticResource IsChoice}, ConverterParameter={x:Static breeding:MountFamily.Muldo}}" Style="{StaticResource Segment}" />
+                    <RadioButton Margin="0" Content="Volkorne" IsChecked="{Binding Family, Converter={StaticResource IsChoice}, ConverterParameter={x:Static breeding:MountFamily.Volkorne}}" Style="{StaticResource Segment}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Élevage" />
+                    <TextBlock Margin="0,2,12,12" Style="{StaticResource Secondary}" Text="{Binding Description}" />
+                </StackPanel>
+            </DockPanel>
+
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" AutomationProperties.Name="Outils d’élevage" Orientation="Horizontal">
+                <RadioButton x:Name="ShowsStable" Content="Étable" IsChecked="{Binding Tab, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:BreedingTab.Stable}}" Style="{StaticResource Segment}" />
+                <RadioButton x:Name="ShowsPlan" Content="Reproductions" IsChecked="{Binding Tab, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:BreedingTab.Plan}}" Style="{StaticResource Segment}" />
+                <RadioButton x:Name="ShowsCouples" Content="Couples" IsChecked="{Binding Tab, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:BreedingTab.Couples}}" Style="{StaticResource Segment}" />
+                <RadioButton x:Name="ShowsFuels" Content="Carburants" IsChecked="{Binding Tab, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:BreedingTab.Fuels}}" Style="{StaticResource Segment}" />
+            </StackPanel>
+
+            <Grid>
+                <views:StablePanel DataContext="{Binding Stable}" Visibility="{Binding IsChecked, ElementName=ShowsStable, Converter={StaticResource VisibleWhenTrue}}" />
+                <DockPanel Visibility="{Binding IsChecked, ElementName=ShowsPlan, Converter={StaticResource VisibleWhenTrue}}">
+                    <views:NamesToPastePanel DockPanel.Dock="Top" Margin="0,0,0,12" DataContext="{Binding Names}" />
+                    <views:PlanPanel DataContext="{Binding Plan}" />
+                </DockPanel>
+                <views:CouplesPanel DataContext="{Binding Couples}" Visibility="{Binding IsChecked, ElementName=ShowsCouples, Converter={StaticResource VisibleWhenTrue}}" />
+                <views:FuelsPanel DataContext="{Binding Fuels}" Visibility="{Binding IsChecked, ElementName=ShowsFuels, Converter={StaticResource VisibleWhenTrue}}" />
+            </Grid>
+        </views:PagePanel>
+    </views:PageScroller>
+</UserControl>

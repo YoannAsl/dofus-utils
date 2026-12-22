@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import math
 import os
 import re
@@ -9,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterator
 
-SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2})
+SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2, 3})
 DATABASE_NAME = "atelier.db"
 BACKUPS_FOLDER = "sauvegardes"
 BACKUPS_KEPT = 30
@@ -17,7 +18,12 @@ BUSY_SECONDS = 5.0
 LARGEST_INTEGER = 2**53 - 1
 LONGEST_TEXT = 1000
 UNKNOWN_DATE = "1970-01-01T00:00:00.0000000+00:00"
-MERGE_SETTING = "web-merge:"
+WORK_VERSION = 3
+MERGE_SETTINGS = {"log": "web-merge:", "work": "web-merge-work:"}
+WORK_SECTIONS = ("crafts", "sessions", "stables")
+MOUNT_FAMILIES = ("dragodinde", "muldo", "volkorne")
+STABLE_FIELDS = ("draft", "mode", "avoidObtained", "obtained", "plan", "done")
+LONGEST_STABLE_TEXT = 4_000_000
 BROWSER_ID = re.compile(r"[0-9a-f-]{36}")
 TRADE_KINDS = ("craft", "smithmagic", "sale")
 CHANGE_COUNTER = slice(24, 28)
@@ -59,14 +65,17 @@ class SharedData:
     def apply(self, changes: list) -> dict:
         writes: list[Write] = []
         rejected: list[int] = []
-        needs_backup = False
+        needs_backup = needs_work = False
         for index, change in enumerate(changes):
             try:
                 writes.append(_write_for(change))
                 needs_backup = needs_backup or change["kind"] in ("backup", "clear-prices")
+                needs_work = needs_work or change["kind"] in WORK_CHANGES
             except (ValueError, KeyError, TypeError, AttributeError):
                 rejected.append(index)
         with self._connect() as connection:
+            if needs_work and not _has_work(connection):
+                raise SharedDataUnavailable("version")
             if needs_backup:
                 self._back_up(connection, "avant-modification-site")
             with _transaction(connection):
@@ -74,31 +83,38 @@ class SharedData:
                     write(connection)
         return {"rejected": rejected}
 
-    def merge(self, browser: object, payload: object, confirmed: bool) -> dict:
+    def merge(self, browser: object, payload: object, confirmed: bool, part: object = "log") -> dict:
         if not isinstance(browser, str) or not BROWSER_ID.fullmatch(browser):
             raise ValueError("invalid browser id")
-        incoming, skipped = _read_merge(payload)
+        if part not in MERGE_SETTINGS:
+            raise ValueError("unknown part")
+        setting = MERGE_SETTINGS[part]
+        incoming, skipped = _read_work_merge(payload) if part == "work" else _read_merge(payload)
+        find_missing = _missing_work if part == "work" else _missing_from
         with self._connect() as connection:
-            if _is_merged(connection, browser):
+            if part == "work" and not _has_work(connection):
+                raise SharedDataUnavailable("version")
+            if _is_merged(connection, setting, browser):
                 return {"state": "already"}
-            missing = _missing_from(connection, incoming)
+            missing = find_missing(connection, incoming)
             if any(missing.values()):
-                if not confirmed and _has_merge(connection):
+                if not confirmed and _has_merge(connection, setting):
                     return {"state": "confirm", "added": _count(missing)}
                 self._back_up(connection, "avant-fusion-site")
             try:
                 with _transaction(connection):
-                    if _is_merged(connection, browser):
+                    if _is_merged(connection, setting, browser):
                         return {"state": "already"}
-                    missing = _missing_from(connection, incoming)
-                    if any(missing.values()) and not confirmed and _has_merge(connection):
+                    missing = find_missing(connection, incoming)
+                    if any(missing.values()) and not confirmed and _has_merge(connection, setting):
                         raise _NeedsConfirmation
+                    kept = _kept_stables(connection, incoming) if part == "work" else []
                     for write in (write for writes in missing.values() for write in writes):
                         write(connection)
-                    connection.execute("INSERT INTO settings (name, value) VALUES (?, ?)", (MERGE_SETTING + browser, _now()))
+                    connection.execute("INSERT INTO settings (name, value) VALUES (?, ?)", (setting + browser, _now()))
             except _NeedsConfirmation:
                 return {"state": "confirm", "added": _count(missing)}
-        return {"state": "merged", "added": _count(missing), "skipped": skipped}
+        return {"state": "merged", "added": _count(missing), "skipped": skipped, **({"kept": kept} if part == "work" else {})}
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -148,6 +164,10 @@ class SharedData:
             raise SharedDataUnavailable("unreadable") from error
 
 
+def _has_work(connection: sqlite3.Connection) -> bool:
+    return connection.execute("PRAGMA user_version").fetchone()[0] >= WORK_VERSION
+
+
 def _check_version(connection: sqlite3.Connection) -> None:
     if connection.execute("PRAGMA user_version").fetchone()[0] not in SUPPORTED_SCHEMA_VERSIONS:
         raise SharedDataUnavailable("version")
@@ -180,12 +200,49 @@ def _snapshot(connection: sqlite3.Connection) -> dict:
     for row in connection.execute("SELECT id, date, kind, item_id, item_name, icon_id, level, quantity, amount, fees FROM trades ORDER BY date DESC, id"):
         trade = dict(zip(("id", "date", "kind", "itemId", "itemName", "iconId", "level", "quantity", "amount", "fees"), row))
         trades.append({**trade, "runes": trade_runes.get(row[0], [])} if trade["kind"] == "smithmagic" else trade)
-    return {
+    snapshot = {
         "prices": {str(item): price for item, price in connection.execute("SELECT item_id, price FROM prices")},
         "coefficients": {str(item): value for item, value in connection.execute("SELECT item_id, coefficient FROM shatter_coefficients")},
         "shatters": shatters,
         "trades": trades,
     }
+    if _has_work(connection):
+        snapshot["work"] = _work_snapshot(connection)
+    return snapshot
+
+
+def _work_snapshot(connection: sqlite3.Connection) -> dict:
+    crafts = [
+        dict(zip(("key", "position", "id", "name", "img", "iconId", "level", "quantity", "group"), row))
+        for row in connection.execute("SELECT key, position, item_id, item_name, icon_url, icon_id, level, quantity, group_name FROM craft_list ORDER BY position, key")
+    ]
+    runes: dict[str, list] = {}
+    for owner, rune, count, price in connection.execute("SELECT session_id, rune_id, count, frozen_price FROM smithmagic_session_runes ORDER BY session_id, position"):
+        runes.setdefault(owner, []).append((rune, count, price))
+    sessions = []
+    for session, started, read_name, item, name, icon, level in connection.execute(
+        "SELECT id, started_at, read_name, item_id, item_name, icon_id, level FROM smithmagic_sessions ORDER BY rowid DESC"
+    ):
+        used = runes.get(session, [])
+        sessions.append(
+            {
+                "id": session,
+                "startedAt": started,
+                "readName": read_name,
+                "item": None if item is None else {"id": item, "name": name, "iconId": icon, "level": level},
+                "runes": [{"runeId": rune, "count": count} for rune, count, _ in used],
+                "frozenPrices": {str(rune): price for rune, _, price in used if price is not None},
+            }
+        )
+    return {"crafts": crafts, "sessions": sessions, "stables": {family: stable for family in MOUNT_FAMILIES if (stable := _stable(connection, family))}}
+
+
+def _stable(connection: sqlite3.Connection, family: str) -> dict | None:
+    row = connection.execute("SELECT draft, mode, avoid_obtained, obtained, plan, done FROM stables WHERE family = ?", (family,)).fetchone()
+    if row is None:
+        return None
+    draft, mode, avoid, obtained, plan, done = row
+    return {"draft": draft, "mode": mode, "avoidObtained": avoid == 1, "obtained": json.loads(obtained), "plan": None if plan is None else json.loads(plan), "done": json.loads(done)}
 
 
 def _write_for(change: dict) -> Write:
@@ -214,6 +271,8 @@ def _write_for(change: dict) -> Write:
         table = "shatters" if kind == "shatter-deleted" else "trades"
         entry = _text(change["id"])
         return lambda connection: connection.execute(f"DELETE FROM {table} WHERE id = ?", (entry,))
+    if kind in WORK_CHANGES:
+        return WORK_CHANGES[kind](change)
     raise ValueError("unknown change")
 
 
@@ -283,6 +342,174 @@ def _trade_write(entry: dict) -> Write:
     return write
 
 
+def _craft_write(entry: dict) -> Write:
+    row = (
+        _text(entry["key"]),
+        _number(entry["position"]),
+        _integer(entry["id"], minimum=1),
+        _text(entry["name"], minimum=0),
+        _optional(entry.get("img"), _text),
+        _optional(entry.get("iconId"), _integer),
+        _optional(entry.get("level"), _integer),
+        _integer(entry["quantity"], minimum=1),
+        _text(entry.get("group") or "", minimum=0),
+    )
+    return lambda connection: connection.execute(
+        "INSERT OR REPLACE INTO craft_list (key, position, item_id, item_name, icon_url, icon_id, level, quantity, group_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", row
+    )
+
+
+def _session_write(entry: dict) -> Write:
+    item = entry.get("item")
+    row = (
+        _text(entry["id"]),
+        _text(entry["startedAt"]),
+        _text(entry["readName"], minimum=0),
+        *((None, None, None, None) if item is None else (_item_id(item["id"]), _text(item["name"], minimum=0), _optional(item.get("iconId"), _integer), _optional(item.get("level"), _integer))),
+    )
+    prices = entry.get("frozenPrices") or {}
+    runes = [
+        (row[0], position, _item_id(use["runeId"]), _integer(use["count"]), _optional(prices.get(str(use["runeId"])), _number))
+        for position, use in enumerate(entry["runes"])
+    ]
+
+    def write(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            "INSERT INTO smithmagic_sessions (id, started_at, read_name, item_id, item_name, icon_id, level) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET "
+            "started_at = excluded.started_at, read_name = excluded.read_name, item_id = excluded.item_id, item_name = excluded.item_name, icon_id = excluded.icon_id, level = excluded.level",
+            row,
+        )
+        connection.execute("DELETE FROM smithmagic_session_runes WHERE session_id = ?", row[:1])
+        connection.executemany("INSERT INTO smithmagic_session_runes (session_id, position, rune_id, count, frozen_price) VALUES (?, ?, ?, ?, ?)", runes)
+
+    return write
+
+
+def _stable_write(change: dict) -> Write:
+    family, field = change["family"], change["field"]
+    if family not in MOUNT_FAMILIES or field not in STABLE_FIELDS:
+        raise ValueError("unknown stable field")
+    value = _stable_value(field, change["value"])
+    column = "avoid_obtained" if field == "avoidObtained" else field
+
+    def write(connection: sqlite3.Connection) -> None:
+        connection.execute("INSERT INTO stables (family) VALUES (?) ON CONFLICT (family) DO NOTHING", (family,))
+        connection.execute(f"UPDATE stables SET {column} = ? WHERE family = ?", (value, family))
+
+    return write
+
+
+def _stable_value(field: str, value: object) -> object:
+    if field == "draft":
+        if not isinstance(value, str) or len(value) > LONGEST_STABLE_TEXT:
+            raise ValueError("invalid draft")
+        value.encode("utf-8")
+        return value
+    if field == "mode":
+        if value not in ("genetons", "success"):
+            raise ValueError("invalid mode")
+        return value
+    if field == "avoidObtained":
+        if not isinstance(value, bool):
+            raise ValueError("invalid flag")
+        return int(value)
+    if field == "plan":
+        if value is None:
+            return None
+        if not isinstance(value, dict) or not isinstance(value.get("pairings"), list):
+            raise ValueError("invalid plan")
+    elif not isinstance(value, list):
+        raise ValueError("invalid list")
+    elif field == "obtained":
+        value = [_text(colour) for colour in value]
+    else:
+        value = [_integer(index) for index in value]
+    text = json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    if len(text) > LONGEST_STABLE_TEXT:
+        raise ValueError("stable too large")
+    text.encode("utf-8")
+    return text
+
+
+def _deletion(table: str, column: str) -> Callable[[dict], Write]:
+    def write_for(change: dict) -> Write:
+        entry = _text(change["id"])
+        return lambda connection: connection.execute(f"DELETE FROM {table} WHERE {column} = ?", (entry,))
+
+    return write_for
+
+
+WORK_CHANGES: dict[str, Callable[[dict], Write]] = {
+    "craft": lambda change: _craft_write(change["entry"]),
+    "craft-deleted": _deletion("craft_list", "key"),
+    "session": lambda change: _session_write(change["entry"]),
+    "session-deleted": _deletion("smithmagic_sessions", "id"),
+    "stable": _stable_write,
+}
+
+
+def _read_work_merge(payload: object) -> tuple[dict[str, dict], int]:
+    if not isinstance(payload, dict):
+        raise ValueError("invalid merge payload")
+    incoming: dict[str, dict] = {section: {} for section in WORK_SECTIONS}
+    skipped = 0
+    for section, key, write_entry in (("crafts", "key", _craft_write), ("sessions", "id", _session_write)):
+        for entry in payload.get(section) or []:
+            try:
+                write_entry(entry)
+                incoming[section][_text(entry[key])] = entry
+            except (ValueError, KeyError, TypeError, AttributeError):
+                skipped += 1
+    for family, stable in (payload.get("stables") or {}).items():
+        try:
+            for field in STABLE_FIELDS:
+                _stable_write({"family": family, "field": field, "value": stable[field]})
+            incoming["stables"][family] = stable
+        except (ValueError, KeyError, TypeError, AttributeError):
+            skipped += 1
+    return incoming, skipped
+
+
+def _missing_work(connection: sqlite3.Connection, incoming: dict[str, dict]) -> dict[str, list[Write]]:
+    crafts = {row[0] for row in connection.execute("SELECT key FROM craft_list")}
+    sessions = {row[0] for row in connection.execute("SELECT id FROM smithmagic_sessions")}
+    last = connection.execute("SELECT coalesce(max(position), 0) FROM craft_list").fetchone()[0]
+    stables = []
+    for family, stable in incoming["stables"].items():
+        saved = _stable(connection, family)
+        fields = {}
+        if _has_mounts(stable) and not _has_mounts(saved):
+            fields = {field: stable[field] for field in ("draft", "mode", "avoidObtained", "plan", "done")}
+        known = saved["obtained"] if saved else []
+        births = [colour for colour in stable["obtained"] if colour not in known]
+        if births:
+            fields["obtained"] = [*known, *births]
+        if fields:
+            stables.append(_together([_stable_write({"family": family, "field": field, "value": value}) for field, value in fields.items()]))
+    return {
+        "crafts": [_craft_write({**entry, "position": last + entry["position"]}) for key, entry in incoming["crafts"].items() if key not in crafts],
+        "sessions": [_session_write(entry) for key, entry in reversed(incoming["sessions"].items()) if key not in sessions],
+        "stables": stables,
+    }
+
+
+def _kept_stables(connection: sqlite3.Connection, incoming: dict[str, dict]) -> list[str]:
+    saved = {family: _stable(connection, family) for family in incoming["stables"]}
+    return [family for family, stable in incoming["stables"].items() if _has_mounts(stable) and _has_mounts(saved[family]) and stable["draft"] != saved[family]["draft"]]
+
+
+def _has_mounts(stable: dict | None) -> bool:
+    return stable is not None and (bool(stable["draft"].strip()) or stable["plan"] is not None)
+
+
+def _together(writes: list[Write]) -> Write:
+    def write(connection: sqlite3.Connection) -> None:
+        for each in writes:
+            each(connection)
+
+    return write
+
+
 def _read_merge(payload: object) -> tuple[dict[str, dict], int]:
     if not isinstance(payload, dict):
         raise ValueError("invalid merge payload")
@@ -324,12 +551,12 @@ def _count(missing: dict[str, list[Write]]) -> dict[str, int]:
     return {section: len(writes) for section, writes in missing.items()}
 
 
-def _is_merged(connection: sqlite3.Connection, browser: str) -> bool:
-    return connection.execute("SELECT 1 FROM settings WHERE name = ?", (MERGE_SETTING + browser,)).fetchone() is not None
+def _is_merged(connection: sqlite3.Connection, setting: str, browser: str) -> bool:
+    return connection.execute("SELECT 1 FROM settings WHERE name = ?", (setting + browser,)).fetchone() is not None
 
 
-def _has_merge(connection: sqlite3.Connection) -> bool:
-    return connection.execute("SELECT 1 FROM settings WHERE substr(name, 1, ?) = ?", (len(MERGE_SETTING), MERGE_SETTING)).fetchone() is not None
+def _has_merge(connection: sqlite3.Connection, setting: str) -> bool:
+    return connection.execute("SELECT 1 FROM settings WHERE substr(name, 1, ?) = ?", (len(setting), setting)).fetchone() is not None
 
 
 def _now() -> str:

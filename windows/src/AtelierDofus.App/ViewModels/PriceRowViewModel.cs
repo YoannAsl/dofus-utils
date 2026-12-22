@@ -21,6 +21,11 @@ public sealed partial class PriceRowViewModel(PriceBook book, GameItem item, str
         set => book.Set(Item, value);
     }
 
+    public DateTimeOffset? SeenAt => book.DateOf(Item);
+    public string SeenText => SeenAt is { } date ? French.Ago(DateTimeOffset.UtcNow - date) : "–";
+    public string? SeenHint => SeenAt is { } date ? $"Prix du {date.ToLocalTime():d MMMM yyyy à HH:mm}" : null;
+    public bool IsRecent => SeenAt is { } date && PriceBook.IsRecent(date);
+
     public bool NeedsRecipe => Item.HasRecipe && recipe is null;
 
     public long? CraftCostValue => Cost is { } cost && cost.Missing < cost.Subtotals.Count ? cost.Total : null;
@@ -46,6 +51,11 @@ public sealed partial class PriceRowViewModel(PriceBook book, GameItem item, str
         recipe = received;
         recipeFailed = received is null;
         Refresh();
+    }
+
+    public void RefreshAge()
+    {
+        foreach (var name in new[] { nameof(SeenText), nameof(IsRecent) }) OnPropertyChanged(name);
     }
 
     public void Refresh() => OnPropertyChanged(string.Empty);

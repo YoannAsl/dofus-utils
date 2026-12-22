@@ -11,18 +11,18 @@ public sealed class SharedDataWatch : IDisposable
 
     private readonly DispatcherTimer timer;
 
-    public SharedDataWatch(PriceStore prices)
+    public SharedDataWatch(params ISharedStore[] stores)
     {
-        timer = new(Interval, DispatcherPriority.Background, (_, _) => PickUp(prices), Dispatcher.CurrentDispatcher);
+        timer = new(Interval, DispatcherPriority.Background, (_, _) => PickUp(stores), Dispatcher.CurrentDispatcher);
     }
 
     public void Dispose() => timer.Stop();
 
-    private static void PickUp(PriceStore prices)
+    private static void PickUp(ISharedStore[] stores)
     {
         try
         {
-            prices.PickUpExternalChanges();
+            foreach (var store in stores) store.PickUpExternalChanges();
         }
         catch (SqliteException error)
         {

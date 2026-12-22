@@ -9,6 +9,7 @@ export interface CraftListEntry {
   level?: number | null;
   quantity: number;
   group?: string;
+  position: number;
 }
 
 export const NO_GROUP = "";
@@ -31,7 +32,9 @@ export function splitOne(entries: CraftListEntry[], key: string, newKey: string)
   const index = entries.findIndex((entry) => entry.key === key);
   const entry = entries[index];
   if (!entry || entry.quantity < 2) return entries;
-  return [...entries.slice(0, index), { ...entry, quantity: entry.quantity - 1 }, { ...entry, key: newKey, quantity: 1 }, ...entries.slice(index + 1)];
+  const next = entries[index + 1]?.position ?? entry.position + 2;
+  const split = { ...entry, key: newKey, quantity: 1, position: (entry.position + next) / 2 };
+  return [...entries.slice(0, index), { ...entry, quantity: entry.quantity - 1 }, split, ...entries.slice(index + 1)];
 }
 
 export interface RecipeIngredient {
@@ -69,7 +72,7 @@ export function parseCraftList(value: unknown, newKey: () => string): CraftListE
   const entries: CraftListEntry[] = [];
   for (const raw of value) {
     if (!raw || typeof raw !== "object") continue;
-    const { key, id, name, img, iconId, level, quantity, group } = raw as Record<string, unknown>;
+    const { key, id, name, img, iconId, level, quantity, group, position } = raw as Record<string, unknown>;
     if (!Number.isInteger(id) || (id as number) <= 0) continue;
     if (!Number.isInteger(quantity) || (quantity as number) <= 0) continue;
     const lineKey = typeof key === "string" && key && !seen.has(key) ? key : newKey();
@@ -82,6 +85,7 @@ export function parseCraftList(value: unknown, newKey: () => string): CraftListE
       iconId: typeof iconId === "number" ? iconId : null,
       level: typeof level === "number" ? level : null,
       quantity: quantity as number,
+      position: typeof position === "number" && position >= 0 ? position : (entries.at(-1)?.position ?? 0) + 1,
       ...(normalizeGroup(group) ? { group: normalizeGroup(group) } : {}),
     });
   }

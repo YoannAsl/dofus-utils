@@ -1,24 +1,13 @@
 import { create } from "zustand";
-import { getMountFamily, isMountFamilyId, MOUNT_FAMILY_IDS } from "@/lib/mounts/family";
+import { getMountFamily } from "@/lib/mounts/family";
 import type { ObjectiveMode } from "@/lib/mounts/horizon";
 import { readMountList } from "@/lib/mounts/names";
-import type { StablePlan } from "@/lib/mounts/planner";
 import { PlannerCancelled, runPlanner } from "@/lib/mounts/planner-client";
 import { readStableCapture } from "@/lib/mounts/stable-ocr";
+import { parseStables, type FamilyStable, type Stables } from "@/lib/mounts/stored-stable";
 import type { MountFamilyId } from "@/lib/mounts/types";
 import { readOcrLines, upscaledForOcr } from "@/lib/ocr-text";
-import { readStorage, writeStorage } from "@/lib/storage";
-
-const STORAGE_KEY = "dofus-elevage";
-
-export interface FamilyStable {
-  draft: string;
-  plan: StablePlan | null;
-  done: number[];
-  mode: ObjectiveMode;
-  avoidObtained: boolean;
-  obtained: string[];
-}
+import { loadStables, onSharedWork, persistWork, stableChanges, STABLE_STORAGE_KEY } from "@/stores/shared-work";
 
 export interface CaptureReport {
   added: number;
@@ -27,7 +16,7 @@ export interface CaptureReport {
 }
 
 interface StableState {
-  families: Record<MountFamilyId, FamilyStable>;
+  families: Stables;
   reading: boolean;
   computing: boolean;
   status: string;
@@ -35,32 +24,8 @@ interface StableState {
   lastCapture: CaptureReport | null;
 }
 
-const emptyFamily = (): FamilyStable => ({ draft: "", plan: null, done: [], mode: "genetons", avoidObtained: true, obtained: [] });
-
-const isStoredPlan = (plan: unknown): plan is StablePlan =>
-  Boolean(plan && typeof plan === "object" && Array.isArray((plan as StablePlan).pairings) && (plan as StablePlan).pairings.every((pairing) => "target" in pairing));
-
-function loadFamilies(): Record<MountFamilyId, FamilyStable> {
-  const stored = readStorage(STORAGE_KEY);
-  const families = Object.fromEntries(MOUNT_FAMILY_IDS.map((id) => [id, emptyFamily()])) as Record<MountFamilyId, FamilyStable>;
-  if (!stored || typeof stored !== "object") return families;
-  for (const [id, value] of Object.entries(stored as Record<string, unknown>)) {
-    if (!isMountFamilyId(id) || !value || typeof value !== "object") continue;
-    const entry = value as Partial<FamilyStable>;
-    families[id] = {
-      draft: typeof entry.draft === "string" ? entry.draft : "",
-      plan: isStoredPlan(entry.plan) ? entry.plan : null,
-      done: Array.isArray(entry.done) ? entry.done.filter((index) => Number.isInteger(index)) : [],
-      mode: entry.mode === "success" ? "success" : "genetons",
-      avoidObtained: entry.avoidObtained !== false,
-      obtained: Array.isArray(entry.obtained) ? entry.obtained.filter((id) => typeof id === "string") : [],
-    };
-  }
-  return families;
-}
-
 export const useStableStore = create<StableState>(() => ({
-  families: loadFamilies(),
+  families: loadStables(),
   reading: false,
   computing: false,
   status: "",
@@ -74,8 +39,13 @@ const get = useStableStore.getState;
 function updateFamily(family: MountFamilyId, change: Partial<FamilyStable>) {
   const families = { ...get().families, [family]: { ...get().families[family], ...change } };
   set({ families });
-  writeStorage(STORAGE_KEY, families);
+  persistWork(STABLE_STORAGE_KEY, families, stableChanges(family, change));
 }
+
+onSharedWork((work) => {
+  const families = parseStables(work.stables);
+  if (JSON.stringify(families) !== JSON.stringify(get().families)) set({ families });
+});
 
 export const setStableDraft = (family: MountFamilyId, draft: string) => updateFamily(family, { draft });
 export const setStableMode = (family: MountFamilyId, mode: ObjectiveMode) => updateFamily(family, { mode });

@@ -89,6 +89,48 @@ internal static class Schema
             image TEXT
         ) STRICT;
         """,
+        """
+        CREATE TABLE craft_list (
+            key TEXT PRIMARY KEY,
+            position REAL NOT NULL,
+            item_id INTEGER NOT NULL,
+            item_name TEXT NOT NULL,
+            icon_url TEXT,
+            icon_id INTEGER,
+            level INTEGER,
+            quantity INTEGER NOT NULL CHECK (quantity > 0),
+            group_name TEXT NOT NULL
+        ) STRICT;
+
+        CREATE TABLE smithmagic_sessions (
+            id TEXT PRIMARY KEY,
+            started_at TEXT NOT NULL,
+            read_name TEXT NOT NULL,
+            item_id INTEGER,
+            item_name TEXT,
+            icon_id INTEGER,
+            level INTEGER
+        ) STRICT;
+
+        CREATE TABLE smithmagic_session_runes (
+            session_id TEXT NOT NULL REFERENCES smithmagic_sessions (id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            rune_id INTEGER NOT NULL,
+            count INTEGER NOT NULL CHECK (count >= 0),
+            frozen_price REAL CHECK (frozen_price >= 0),
+            PRIMARY KEY (session_id, position)
+        ) STRICT;
+
+        CREATE TABLE stables (
+            family TEXT PRIMARY KEY CHECK (family IN ('dragodinde', 'muldo', 'volkorne')),
+            draft TEXT NOT NULL DEFAULT '',
+            mode TEXT NOT NULL DEFAULT 'genetons' CHECK (mode IN ('genetons', 'success')),
+            avoid_obtained INTEGER NOT NULL DEFAULT 1 CHECK (avoid_obtained IN (0, 1)),
+            obtained TEXT NOT NULL DEFAULT '[]',
+            plan TEXT,
+            done TEXT NOT NULL DEFAULT '[]'
+        ) STRICT;
+        """,
     ];
 
     public static int CurrentVersion => Steps.Count;
