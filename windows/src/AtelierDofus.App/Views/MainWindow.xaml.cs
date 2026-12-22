@@ -30,21 +30,28 @@ public partial class MainWindow : Window
         Activate();
     }
 
-    public Task ReadImageFileAsync(string path)
+    public Task ReadImageFilesAsync(IReadOnlyList<string> paths) => ReadImagesAsync(paths.Select(ImageIn).OfType<PixelImage>());
+
+    private PixelImage? ImageIn(string path)
     {
         try
         {
-            return ReadImageAsync(ImageConversion.FromFile(path));
+            return ImageConversion.FromFile(path);
         }
         catch (Exception error) when (error is System.IO.IOException or System.IO.FileFormatException or NotSupportedException or UnauthorizedAccessException)
         {
             ((ShellViewModel)DataContext).Notifications.Show("Image requise pour lire une capture.");
-            return Task.CompletedTask;
+            return null;
         }
     }
 
-    private Task ReadImageAsync(PixelImage image) =>
-        ((ShellViewModel)DataContext).Current.Page is IReadsImages page ? page.ReadImageAsync(image) : coordinator.ReadImageAsync(image);
+    private Task ReadImagesAsync(IEnumerable<PixelImage> images)
+    {
+        var page = ((ShellViewModel)DataContext).Current.Page;
+        if (page is IReadsSeveralImages { ReadsImagesNow: true } several) return several.ReadImagesAsync(images);
+        if (images.FirstOrDefault() is not { } image) return Task.CompletedTask;
+        return page is IReadsImages single ? single.ReadImageAsync(image) : coordinator.ReadImageAsync(image);
+    }
 
     protected override void OnPreviewDragOver(DragEventArgs e)
     {
@@ -59,7 +66,7 @@ public partial class MainWindow : Window
         base.OnPreviewDrop(e);
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files) return;
         e.Handled = true;
-        _ = ReadImageFileAsync(files[0]);
+        _ = ReadImageFilesAsync(files);
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -77,6 +84,6 @@ public partial class MainWindow : Window
         var pastesImage = e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && Clipboard.ContainsImage() && !Clipboard.ContainsText();
         if (!pastesImage || Clipboard.GetImage() is not { } image) return;
         e.Handled = true;
-        _ = ReadImageAsync(ImageConversion.FromBitmap(image));
+        _ = ReadImagesAsync([ImageConversion.FromBitmap(image)]);
     }
 }

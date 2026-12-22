@@ -1,4 +1,5 @@
 using AtelierDofus.App.Platform;
+using AtelierDofus.Core.Breeding;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Items;
@@ -46,6 +47,19 @@ public class WindowsOcrTests
     public async Task Finds_nothing_on_a_screen_without_a_popup()
     {
         Assert.Null(await AuctionPopup.FindInAsync(reader, PopupPainter.Paint(1280, 720, null)));
+    }
+
+    [Fact]
+    public async Task Reads_the_names_of_a_stable()
+    {
+        (string Name, int Generation)[] mounts = [("MPOPOSAUVSAUV", 5), ("FORORSAUVSAUV", 5), ("MEMPOPOPOEMEM", 6), ("FAMDOAMAMDODO", 2), ("MTUTUORPOEBOR", 7), ("FINIVINIVINIV", 4), ("MIVIVPUPUINIV", 9)];
+        var family = MountFamily.Dragodinde;
+        var readable = mounts.Where(mount => MountNames.Parse(mount.Name, family) is not null).ToArray();
+
+        var capture = await StableCapture.ReadAsync(reader, PopupPainter.PaintStable(460, 340, readable), family);
+
+        Assert.Equal(readable.Select(mount => mount.Name), capture.Names);
+        Assert.Empty(capture.Unreadable);
     }
 
     [Theory]

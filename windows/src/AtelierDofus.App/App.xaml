@@ -10,6 +10,7 @@
         <views:FrenchNumberConverter x:Key="FrenchNumber" />
         <views:ItemIconConverter x:Key="ItemIcon" />
         <views:VisibleWhenFalseConverter x:Key="VisibleWhenFalse" />
+        <views:VisibleWhenZeroConverter x:Key="VisibleWhenZero" />
         <views:IsChoiceConverter x:Key="IsChoice" />
 
         <DataTemplate DataType="{x:Type viewModels:PricesViewModel}">
@@ -26,6 +27,9 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type viewModels:SmithmagicSearchViewModel}">
             <views:SmithmagicSearchPage />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type viewModels:BreedingViewModel}">
+            <views:BreedingPage />
         </DataTemplate>
         <DataTemplate DataType="{x:Type viewModels:SettingsViewModel}">
             <views:SettingsPage />
@@ -94,6 +98,36 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+        <Style x:Key="DetailsToggle" TargetType="ToggleButton">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Surface" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4">
+                            <TextBlock x:Name="Chevron" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Text="&#xE76C;" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chevron" Property="Text" Value="&#xE70D;" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SexSymbol" TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+            <Setter Property="FontFamily" Value="Segoe UI Symbol" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="Segment" TargetType="RadioButton">
             <Setter Property="Margin" Value="0,0,6,0" />

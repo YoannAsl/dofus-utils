@@ -73,7 +73,8 @@ public partial class App : Application
         var log = new TradeLog(database, prices);
         var sessions = new SmithmagicSessionStore(database, log);
         var crafts = new CraftListStore(database);
-        Own(new SharedDataWatch(prices, log, sessions, crafts));
+        var stables = new StableStore(database);
+        Own(new SharedDataWatch(prices, log, sessions, crafts, stables));
         var knownItems = new KnownItemStore(database);
         var catalog = new DofusDbClient(Own(DofusDbClient.CreateHttpClient()));
         var notifications = new Notifications();
@@ -117,6 +118,9 @@ public partial class App : Application
 
         var smithmagicPage = new SmithmagicSearchViewModel(new EquipmentCatalogue(catalog, database.Directory.EquipmentFolder), prices, book);
 
+        var breedingPage = new BreedingViewModel(stables, reader, notifications);
+        breedingPage.CopyRequested += Names.Copy.Execute;
+
         pricesSection = new("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
         var reviews = new ReviewsViewModel(capture, matcher, notifications);
@@ -127,7 +131,7 @@ public partial class App : Application
             reviews.ExpandCommand.Execute(null);
         };
         shell = new ShellViewModel(
-            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), new("Calcul de brisage", "\uE8EF", shatterPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
+            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), new("Calcul de brisage", "\uE8EF", shatterPage), new("Élevage", "\uEB51", breedingPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
             reviews,
             notifications,
             settings,

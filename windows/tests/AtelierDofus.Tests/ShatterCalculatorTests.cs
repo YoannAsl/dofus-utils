@@ -130,16 +130,4 @@ public sealed class ShatterCalculatorTests : IDisposable
         page.Picker.PickCommand.Execute(Ring);
         Assert.Equal("12", page.Lines[1].JetText);
     }
-
-    private sealed class WrittenText : IScreenTextReader
-    {
-        public string[] Lines { get; set; } = [];
-
-        public Task<OcrDocument> ReadAsync(PixelImage frame, PixelRect region, int upscale, CancellationToken cancellation = default) =>
-            Task.FromResult(new OcrDocument([.. Lines.Select(line => new OcrLine(line, [new(line, default)]))]));
-
-        public void ReleaseBuffers()
-        {
-        }
-    }
 }
