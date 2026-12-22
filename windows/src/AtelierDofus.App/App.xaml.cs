@@ -26,6 +26,7 @@ public partial class App : Application
         CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = French.Culture;
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = French.Culture;
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(French.Culture.IetfLanguageTag)));
+        ClearButton.LeaveFocusInTheBox();
 
         var directory = StartupData.DirectoryFrom(e.Args);
         if (SingleInstance.TryStart(directory.Path, () => Dispatcher.InvokeAsync(() => (MainWindow as MainWindow)?.BringToFront())) is not { } instance)
