@@ -32,6 +32,8 @@ public partial class CaptureOverlay : Window
         Present(saved.Item.Name, $"{French.Price(saved.Price)} k/u enregistré{before}", gameArea, popup, undoSave);
     }
 
+    public void ShowSales(string heading, string details, PixelRect gameArea, PixelRect window, Action? undoSave) => Present(heading, details, gameArea, window, undoSave);
+
     public void ShowMessage(string heading, string details, PixelRect gameArea, PixelRect? popup) => Present(heading, details, gameArea, popup, null);
 
     public new void Hide()

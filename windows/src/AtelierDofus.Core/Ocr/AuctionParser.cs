@@ -13,7 +13,7 @@ public static partial class AuctionParser
 
     private readonly record struct Row<T>(double Y, T Value);
 
-    private sealed record ReadNumber(long Value, bool HasMissingDigits, OcrBox Box);
+    internal sealed record ReadNumber(long Value, bool HasMissingDigits, OcrBox Box);
 
     public static AuctionReading Parse(OcrDocument document)
     {
@@ -155,7 +155,7 @@ public static partial class AuctionParser
         return rows.Select(ReadNumberFrom).OfType<ReadNumber>().Select(number => new Row<ReadNumber>(number.Box.CenterY, number)).ToList();
     }
 
-    private static ReadNumber? ReadNumberFrom(List<OcrWord> row)
+    internal static ReadNumber? ReadNumberFrom(List<OcrWord> row)
     {
         var groups = row.Where(word => word.Text.All(character => char.IsDigit(character) || character is 'o' or 'O') || word.Text.Any(char.IsDigit)).OrderBy(word => word.Box.X).ToList();
         if (ParseNumber(string.Concat(groups.Select(group => group.Text))) is not { } value) return null;

@@ -1,7 +1,7 @@
 <Window x:Class="AtelierDofus.App.Views.CaptureOverlay"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Atelier Dofus, prix lu" Width="360" SizeToContent="Height" AllowsTransparency="True" Background="Transparent" ThemeMode="None"
+        Title="Atelier Dofus, lecture" Width="360" SizeToContent="Height" AllowsTransparency="True" Background="Transparent" ThemeMode="None"
         Focusable="False" ResizeMode="NoResize" ShowActivated="False" ShowInTaskbar="False" Topmost="True" WindowStyle="None">
     <Border Background="#F01D2030" BorderBrush="#3AFFFFFF" BorderThickness="1" CornerRadius="8" Padding="14,10">
         <DockPanel>

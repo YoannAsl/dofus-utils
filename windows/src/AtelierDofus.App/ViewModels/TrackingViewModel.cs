@@ -1,3 +1,4 @@
+using System.Globalization;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
@@ -44,10 +45,12 @@ public sealed record LedgerRow(GameItem Item, bool IsKnown, double Crafted, doub
     private static string Line(string title, params string[] parts) => parts.Where(part => part.Length > 0).ToList() is { Count: > 0 } known ? $"{title} : {string.Join(" · ", known)}" : "";
 }
 
-public sealed record HistoryRow(string Id, EntryKind Kind, string Date, GameItem Item, string Runes, long Quantity, double Net, long Fees, int RuneMissing, bool IsEditing)
+public sealed record HistoryRow(string Id, EntryKind Kind, string Date, GameItem Item, string Runes, long Quantity, double Net, long Fees, int RuneMissing, bool IsEditing, GameSale? AlreadyNoted = null)
 {
     public string Name => Item.Name;
     public string DateText => SiteDate.Parse(Date) is { } date ? date.ToLocalTime().ToString("dd/MM/yy", French.Culture) : Date;
+    public bool WasAlreadyNoted => AlreadyNoted is not null;
+    public string Note => AlreadyNoted is { } sale ? $"Vente du jeu du {SoldInGame(sale)}" : Runes;
     public string KindLabel => Kind switch { EntryKind.Craft => "Craft", EntryKind.Smithmagic => "FM", EntryKind.Shatter => "Brisage", _ => "Vente" };
     public bool IsSmithmagic => Kind == EntryKind.Smithmagic;
     public string QuantityText => IsSmithmagic ? "–" : French.Number(Quantity);
@@ -55,11 +58,11 @@ public sealed record HistoryRow(string Id, EntryKind Kind, string Date, GameItem
     public double? Unit => IsSmithmagic ? null : Math.Abs(Net) / Quantity;
     public string UnitText => Unit is { } unit ? French.Money(unit) : "–";
 
-    public static HistoryRow Of(Trade trade, bool isEditing) => new(
+    public static HistoryRow Of(Trade trade, bool isEditing, GameSale? alreadyNoted = null) => new(
         trade.Id,
         trade.Kind switch { TradeKind.Craft => EntryKind.Craft, TradeKind.Smithmagic => EntryKind.Smithmagic, _ => EntryKind.Sale },
         trade.Date, Items.Of(trade), Describe(trade.Runes.Select(rune => (rune.RuneId, rune.Count))), trade.Quantity,
-        trade.Kind == TradeKind.Sale ? trade.Amount - trade.Fees : -trade.Amount, trade.Fees, 0, isEditing);
+        trade.Kind == TradeKind.Sale ? trade.Amount - trade.Fees : -trade.Amount, trade.Fees, 0, isEditing, alreadyNoted);
 
     public static HistoryRow Of(Shatter shatter, bool isEditing)
     {
@@ -67,28 +70,43 @@ public sealed record HistoryRow(string Id, EntryKind Kind, string Date, GameItem
         return new(shatter.Id, EntryKind.Shatter, shatter.Date, Items.Of(shatter), Describe(shatter.Runes.Select(rune => (rune.RuneId, rune.Quantity))), shatter.Quantity, outcome.Value, 0, outcome.Missing, isEditing);
     }
 
+    public static string SoldInGame(GameSale sale) => DateTime.Parse(sale.Row.SoldAt, CultureInfo.InvariantCulture).ToString("dd/MM 'à' HH:mm", French.Culture);
+
     private static string Describe(IEnumerable<(long RuneId, long Count)> runes) =>
         string.Join(" · ", runes.Select(rune => $"{French.Number(rune.Count)} × {GameData.SmithmagicRune(rune.RuneId)?.ShortName ?? $"n°{rune.RuneId}"}"));
+}
+
+public sealed record WaitingSaleRow(GameSale Sale)
+{
+    public string Name => Sale.Item.Name;
+    public string? IconUrl => Sale.Item.IconId is { } icon and > 0 ? DofusDbClient.IconUrl((int)icon) : null;
+    public string Text => $"{HistoryRow.SoldInGame(Sale)}{(Sale.Row.Quantity > 1 ? $" · ×{French.Number(Sale.Row.Quantity)}" : "")} · {French.Money(Sale.Row.Amount)}";
 }
 
 public sealed partial class TrackingViewModel : ObservableObject
 {
     private readonly TradeLog log;
     private readonly PriceBook book;
+    private readonly GameSaleStore gameSales;
+    private readonly Notifications notifications;
     private readonly Dictionary<string, RowDetails> details = [];
 
-    public TrackingViewModel(TradeLog log, PriceStore prices, PriceBook book, TradeFormViewModel trade, ShatterFormViewModel shatter, RecorderViewModel recorder)
+    public TrackingViewModel(TradeLog log, PriceStore prices, PriceBook book, GameSaleStore gameSales, Notifications notifications, TradeFormViewModel trade, ShatterFormViewModel shatter, RecorderViewModel recorder)
     {
         this.log = log;
         this.book = book;
+        this.gameSales = gameSales;
+        this.notifications = notifications;
         Trade = trade;
         Shatter = shatter;
         Recorder = recorder;
         log.Changed += Refresh;
+        gameSales.Changed += ShowGameSales;
         prices.Changed += Refresh;
         trade.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(trade.Editing)) ShowHistory(); };
         shatter.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(shatter.Editing)) ShowHistory(); };
         Refresh();
+        ShowGameSales();
     }
 
     public TradeFormViewModel Trade { get; }
@@ -103,6 +121,14 @@ public sealed partial class TrackingViewModel : ObservableObject
 
     [ObservableProperty]
     public partial LedgerTotals Totals { get; private set; } = LedgerTotals.Of([], _ => null);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWaitingSales), nameof(HasSeveralWaitingSales), nameof(WaitingSalesTitle))]
+    public partial IReadOnlyList<WaitingSaleRow> WaitingSales { get; private set; } = [];
+
+    public bool HasWaitingSales => WaitingSales.Count > 0;
+    public bool HasSeveralWaitingSales => WaitingSales.Count > 1;
+    public string WaitingSalesTitle => $"{French.Number(WaitingSales.Count)} {French.Plural(WaitingSales.Count, "vente")} du jeu sans craft en stock";
 
     [ObservableProperty]
     public partial bool HasEntries { get; private set; }
@@ -187,6 +213,39 @@ public sealed partial class TrackingViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void AddAnother(HistoryRow row)
+    {
+        if (row.AlreadyNoted is { } sale) Add(sale);
+    }
+
+    [RelayCommand]
+    private void AddWaiting(WaitingSaleRow row) => Add(row.Sale);
+
+    [RelayCommand]
+    private void IgnoreWaiting(WaitingSaleRow row) => Ignore([row.Sale]);
+
+    [RelayCommand]
+    private void IgnoreAllWaiting() => Ignore([.. WaitingSales.Select(row => row.Sale)]);
+
+    private void Add(GameSale sale)
+    {
+        var added = gameSales.AddAsAnotherSale(sale);
+        notifications.Show($"Vente ajoutée · {sale.Item.Name} · {French.Money(sale.Row.Amount)}", () => gameSales.TakeBack([added], [sale]));
+    }
+
+    private void Ignore(IReadOnlyList<GameSale> sales)
+    {
+        gameSales.Ignore(sales);
+        notifications.Show($"{French.Number(sales.Count)} {French.Plural(sales.Count, "vente")} {French.Plural(sales.Count, "ignorée")}", () => gameSales.Restore(sales));
+    }
+
+    private void ShowGameSales()
+    {
+        WaitingSales = [.. gameSales.All.Where(sale => sale.State == GameSaleState.Waiting).OrderByDescending(sale => sale.Row.SoldAt, StringComparer.Ordinal).Select(sale => new WaitingSaleRow(sale))];
+        ShowHistory();
+    }
+
+    [RelayCommand]
     private void ResumeSmithmagic(HistoryRow row)
     {
         if (log.Trades.FirstOrDefault(trade => trade.Id == row.Id) is not { } trade) return;
@@ -209,8 +268,12 @@ public sealed partial class TrackingViewModel : ObservableObject
 
     private RowDetails DetailsOf(string key) => details.TryGetValue(key, out var known) ? known : details[key] = new();
 
-    private void ShowHistory() => History.Show([.. log.Trades.Select(trade => HistoryRow.Of(trade, trade.Id == Trade.Editing?.Id))
-        .Concat(log.Shatters.Select(shatter => HistoryRow.Of(shatter, shatter.Id == Shatter.Editing?.Id)))]);
+    private void ShowHistory()
+    {
+        var alreadyNoted = gameSales.All.Where(sale => sale is { State: GameSaleState.AlreadyNoted, TradeId: not null }).ToDictionary(sale => sale.TradeId!);
+        History.Show([.. log.Trades.Select(trade => HistoryRow.Of(trade, trade.Id == Trade.Editing?.Id, alreadyNoted.GetValueOrDefault(trade.Id)))
+            .Concat(log.Shatters.Select(shatter => HistoryRow.Of(shatter, shatter.Id == Shatter.Editing?.Id)))]);
+    }
 
     private static string Parts(string none, bool leaveOutASinglePart, params string[] parts)
     {

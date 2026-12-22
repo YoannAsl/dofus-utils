@@ -36,6 +36,29 @@
                 </DockPanel>
             </Border>
 
+            <Border DockPanel.Dock="Top" Margin="0,12,0,0" Style="{StaticResource Panel}" Visibility="{Binding HasWaitingSales, Converter={StaticResource VisibleWhenTrue}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Command="{Binding IgnoreAllWaitingCommand}" Content="Tout ignorer" Visibility="{Binding HasSeveralWaitingSales, Converter={StaticResource VisibleWhenTrue}}" />
+                        <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding WaitingSalesTitle}" />
+                    </DockPanel>
+                    <ScrollViewer MaxHeight="150" Margin="0,8,0,0" Focusable="False" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl AutomationProperties.Name="Ventes du jeu à vérifier" Focusable="False" ItemsSource="{Binding WaitingSales}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,3">
+                                        <Button DockPanel.Dock="Right" AutomationProperties.Name="{Binding Name, StringFormat='Ignorer · {0}'}" Command="{Binding DataContext.IgnoreWaitingCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ignorer" />
+                                        <Button DockPanel.Dock="Right" Margin="12,0,8,0" AutomationProperties.Name="{Binding Name, StringFormat='Ajouter · {0}'}" Command="{Binding DataContext.AddWaitingCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ajouter" />
+                                        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding IconUrl, Converter={StaticResource ItemIcon}}" />
+                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run FontWeight="SemiBold" Text="{Binding Name, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Text, Mode=OneWay}" /></TextBlock>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
             <UniformGrid DockPanel.Dock="Top" Margin="0,12,0,0" AutomationProperties.Name="Bilan des objets" Rows="1">
                 <Border Margin="0,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
                     <StackPanel>
@@ -204,7 +227,7 @@
                                             <Button HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
                                                 <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
                                             </Button>
-                                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Runes}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Runes}" Visibility="{Binding Runes, Converter={StaticResource VisibleWhenPresent}}" />
+                                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Note}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Note}" Visibility="{Binding Note, Converter={StaticResource VisibleWhenPresent}}" />
                                         </StackPanel>
                                     </DockPanel>
                                 </DataTemplate>
@@ -243,6 +266,7 @@
                                 <DataTemplate>
                                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
                                         <Button AutomationProperties.Name="{Binding Name, StringFormat='Reprendre le suivi · {0}'}" Command="{Binding DataContext.ResumeSmithmagicCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE768;" Style="{StaticResource IconButton}" ToolTip="Reprendre le suivi" Visibility="{Binding IsSmithmagic, Converter={StaticResource VisibleWhenTrue}}" />
+                                        <Button AutomationProperties.Name="{Binding Name, StringFormat='Ajouter une autre vente · {0}'}" Command="{Binding DataContext.AddAnotherCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE710;" Style="{StaticResource IconButton}" ToolTip="C’est une autre vente : l’ajouter" Visibility="{Binding WasAlreadyNoted, Converter={StaticResource VisibleWhenTrue}}" />
                                         <Button AutomationProperties.Name="{Binding Name, StringFormat='Modifier · {0}'}" Command="{Binding DataContext.EditCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE70F;" Style="{StaticResource IconButton}" ToolTip="Modifier" />
                                         <Button AutomationProperties.Name="{Binding Name, StringFormat='Supprimer · {0}'}" Click="OnDelete" CommandParameter="{Binding}" Content="&#xE74D;" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Style="{StaticResource IconButton}" ToolTip="Supprimer" />
                                     </StackPanel>

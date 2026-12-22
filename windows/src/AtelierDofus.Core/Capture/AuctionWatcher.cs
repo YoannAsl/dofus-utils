@@ -8,6 +8,10 @@ public abstract record WatchEvent
     public sealed record PopupRead(AuctionReading Reading, PixelRect Region, PixelImage Preview) : WatchEvent;
 
     public sealed record PopupClosed : WatchEvent;
+
+    public sealed record SalesRead(SalesHistoryReading Reading, PixelRect Region) : WatchEvent;
+
+    public sealed record SalesClosed : WatchEvent;
 }
 
 public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock = null)
@@ -26,6 +30,7 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
 
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly FrameMotion motion = new();
+    private readonly SalesHistoryFollower sales = new(reader, clock ?? TimeProvider.System);
     private OpenPopup? popup;
     private DateTimeOffset nextSearch;
     private DateTimeOffset unreadSince = DateTimeOffset.MaxValue;
@@ -34,11 +39,16 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
 
     public PixelRect? PopupRegion => popup?.Region;
 
+    public PixelRect? SalesRegion => sales.Region;
+
     public async Task<WatchEvent?> ObserveAsync(PixelImage frame, PixelRect? overlay = null, CancellationToken cancellation = default)
     {
         motion.Observe(frame, overlay);
         if (popup is not null && popup.Region.Intersect(frame.Bounds) != popup.Region) return Close();
         if (popup is not null && await FollowAsync(popup, frame, cancellation).ConfigureAwait(false) is { } seen) return seen;
+        var sold = await sales.FollowAsync(frame, overlay, cancellation).ConfigureAwait(false);
+        if (sales is { IsUpToDate: true, Region: { } window }) motion.MarkAsRead(window);
+        if (sold is not null) return sold;
 
         var isReadingWell = popup is { IsClear: true };
         if (await SearchAsync(frame, onlyIfOverdue: isReadingWell, cancellation).ConfigureAwait(false) is { } found && (popup is null || found.Reading.IsClear))
@@ -98,10 +108,12 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
         var region = change.Expand(300, 260, 300, 160).Intersect(frame.Bounds);
         var tried = new List<PixelRect>();
         PopupReading? best = null;
+        var showsOnlyTheSales = false;
 
         async Task<OcrDocument> LookInAsync(PixelRect area)
         {
             var rough = WithoutKnownPopup(await reader.ReadAsync(frame, area, 1, cancellation).ConfigureAwait(false));
+            showsOnlyTheSales = sales.Notice(rough, frame) && !AuctionPopup.LikelyShowsPopup(rough);
             var candidates = AuctionPopup.FindCandidates(rough, frame.Bounds).Where(candidate => !tried.Exists(candidate.IsNearly)).ToList();
             tried.AddRange(candidates);
             var found = await ReadBestPopupAsync(frame, candidates, cancellation).ConfigureAwait(false);
@@ -112,7 +124,7 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
         var seen = await LookInAsync(region).ConfigureAwait(false);
         if (region.Area <= LargestAreaReadUpscaled)
         {
-            if (best is null && AuctionPopup.MightShowPopup(seen)) best = await ReadBestPopupAsync(frame, [region], cancellation).ConfigureAwait(false);
+            if (best is null && !showsOnlyTheSales && AuctionPopup.MightShowPopup(seen)) best = await ReadBestPopupAsync(frame, [region], cancellation).ConfigureAwait(false);
         }
         else if (best is not { Reading.IsClear: true } && (seen.Lines.Count == 0 || AuctionPopup.LikelyShowsPopup(seen)))
         {
