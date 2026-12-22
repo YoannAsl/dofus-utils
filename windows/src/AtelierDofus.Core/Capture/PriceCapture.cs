@@ -35,6 +35,12 @@ public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, M
 
     public event Action? ReviewsChanged;
 
+    public event Action? PricesChanged
+    {
+        add => prices.Changed += value;
+        remove => prices.Changed -= value;
+    }
+
     public IReadOnlyList<CaptureReview> Reviews => reviews.All;
 
     public async Task<CaptureOutcome> HandleAsync(AuctionReading reading, PixelImage preview, CaptureTrigger trigger, CancellationToken cancellation = default)
@@ -65,6 +71,8 @@ public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, M
         if (prices.Get(saved.Item.Id) != saved.Price) return;
         prices.Restore(saved.Item.Id, saved is { Previous: { } previous, PreviousDate: { } date } ? (previous, date) : null);
     }
+
+    public long? SavedPriceOf(GameItem item) => prices.Get(item.Id);
 
     public PixelImage? LoadImage(CaptureReview review) => reviews.LoadImage(review);
 

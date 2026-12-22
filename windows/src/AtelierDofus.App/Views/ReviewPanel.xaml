@@ -22,9 +22,14 @@
                 <TextBlock Margin="0,8,0,8" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Lots}" />
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Prix unitaire (k/u)" />
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Margin="8,0,0,0" Command="{Binding SaveCommand}" Content="Enregistrer" IsDefault="True" Style="{DynamicResource AccentButtonStyle}" />
-                    <TextBox AutomationProperties.Name="Prix unitaire (k/u)" Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button DockPanel.Dock="Right" Margin="8,0,0,0" Command="{Binding SaveCommand}" Content="{Binding SaveLabel}" Style="{DynamicResource AccentButtonStyle}" />
+                    <TextBox x:Name="PriceField" AutomationProperties.Name="Prix unitaire (k/u)" Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding SaveCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
                 </DockPanel>
+                <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SavedPriceText}" Visibility="{Binding SavedPriceText, Converter={StaticResource VisibleWhenPresent}}" />
             </StackPanel>
 
             <TextBlock DockPanel.Dock="Top" Margin="0,12,0,4" Text="Objet" />

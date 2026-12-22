@@ -26,6 +26,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
         this.matcher = matcher;
         this.notifications = notifications;
         capture.ReviewsChanged += ShowNext;
+        capture.PricesChanged += () => OnPropertyChanged(nameof(SavedPriceText));
         ShowNext();
     }
 
@@ -47,10 +48,12 @@ public sealed partial class ReviewsViewModel : ObservableObject
     public partial IReadOnlyList<GameItem> Suggestions { get; private set; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SaveLabel), nameof(SavedPriceText))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial GameItem? SelectedItem { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SaveLabel))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string PriceText { get; set; } = "";
 
@@ -66,11 +69,16 @@ public sealed partial class ReviewsViewModel : ObservableObject
     public string Remaining => capture.Reviews.Count > 1 ? $"À vérifier ({capture.Reviews.Count})" : "À vérifier";
     public string? Seen => Review is { } review ? $"Vu le {review.SeenAt.ToLocalTime():d MMMM à HH:mm}{(review.Times > 1 ? $", {review.Times} fois" : "")}" : null;
 
+    public string SaveLabel => IsConfirmingADoubt ? $"Confirmer {French.Price(OfferedPrice)} k" : "Enregistrer";
+    public string? SavedPriceText => SelectedItem is { } item && capture.SavedPriceOf(item) is { } price ? $"Prix enregistré : {French.Price(price)} k/u" : null;
+
+    private long? OfferedPrice => Review is not { Reading: { HasUnreadPrices: false } reading } ? null : PriceRules.FromReading(reading, SelectedItem?.Id ?? 0);
+    private bool IsConfirmingADoubt => Review?.Problem == CaptureProblem.PriceSuspicious && OfferedPrice is { } offered && PriceRules.Parse(PriceText) == offered;
     private bool CanSave => SelectedItem is not null && PriceRules.Parse(PriceText) is not null;
 
     partial void OnSelectedItemChanged(GameItem? value)
     {
-        if (value is not null && Review is { } review) PriceText = PriceRules.FromReading(review.Reading, value.Id)?.ToString() ?? "";
+        if (value is not null && Review is { Reading.HasUnreadPrices: false }) OfferPrice();
     }
 
     partial void OnSearchTextChanged(string value)
@@ -120,11 +128,13 @@ public sealed partial class ReviewsViewModel : ObservableObject
         SearchText = next?.Reading.ItemName ?? "";
         Suggestions = [];
         SelectedItem = null;
-        PriceText = next is null ? "" : PriceRules.FromReading(next.Reading, 0)?.ToString() ?? "";
+        OfferPrice();
         if (next is null) return;
         search = new();
         _ = SuggestAsync(next, search.Token);
     }
+
+    private void OfferPrice() => PriceText = OfferedPrice?.ToString() ?? "";
 
     private async Task SuggestAsync(CaptureReview review, CancellationToken cancellation)
     {
