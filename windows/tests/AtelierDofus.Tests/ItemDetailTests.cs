@@ -82,6 +82,21 @@ public sealed class ItemDetailTests : IDisposable
     }
 
     [Fact]
+    public void Offline_it_offers_to_try_again()
+    {
+        log.SaveCoefficient(7, 100);
+        prices.Set(7, 200);
+        dofusDb.IsOffline = true;
+        var detail = Open();
+        Assert.Equal(("Recette et brisage indisponibles : DofusDB ne répond pas.", "Recette indisponible.", null), (detail.FailureText, detail.CraftNote, detail.OwnedAnswer));
+
+        dofusDb.IsOffline = false;
+        detail.RetryCommand.Execute(null);
+        Assert.Equal((null, true, 2), (detail.FailureText, detail.CanShatter, detail.Ingredients.Count));
+        Assert.NotNull(detail.OwnedAnswer);
+    }
+
+    [Fact]
     public void Notes_the_sale_of_the_item_at_its_saved_price()
     {
         page.NoteSaleCommand.Execute(Open().Item);

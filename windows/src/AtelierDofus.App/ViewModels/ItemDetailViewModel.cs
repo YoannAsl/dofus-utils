@@ -56,7 +56,20 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
     public partial string? RecipeStatus { get; private set; }
 
     [ObservableProperty]
-    public partial string? ShatterStatus { get; private set; }
+    [NotifyPropertyChangedFor(nameof(FailureText))]
+    public partial bool HasRecipeFailed { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FailureText))]
+    public partial bool HasShatterFailed { get; private set; }
+
+    public string? FailureText => (HasRecipeFailed, HasShatterFailed) switch
+    {
+        (true, true) => "Recette et brisage indisponibles : DofusDB ne répond pas.",
+        (true, false) => "Recette indisponible : DofusDB ne répond pas.",
+        (false, true) => "Brisage indisponible : DofusDB ne répond pas.",
+        _ => null,
+    };
 
     [ObservableProperty]
     public partial string CoefficientText { get; set; } = "";
@@ -130,8 +143,11 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
     {
         ShowSavedCoefficient();
         Refresh();
-        return Task.WhenAll(LoadRecipeAsync(), LoadShatterAsync());
+        return RetryAsync();
     }
+
+    [RelayCommand]
+    private Task RetryAsync() => Task.WhenAll(LoadRecipeAsync(), LoadShatterAsync());
 
     public void Refresh()
     {
@@ -216,6 +232,7 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
     private async Task LoadRecipeAsync()
     {
         if (!Item.HasRecipe) return;
+        HasRecipeFailed = false;
         RecipeStatus = "Chargement de la recette…";
         try
         {
@@ -227,7 +244,8 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
         }
         catch (HttpRequestException)
         {
-            RecipeStatus = "Recette indisponible. Rouvre l’objet pour réessayer.";
+            RecipeStatus = "Recette indisponible.";
+            HasRecipeFailed = true;
         }
         Compute();
     }
@@ -235,6 +253,7 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
     private async Task LoadShatterAsync()
     {
         if (Item.TypeId is { } known && !DofusDbClient.SmithmagicTypeIds.Contains(known)) return;
+        HasShatterFailed = false;
         try
         {
             var loaded = await catalog.GetWithEffectsAsync(Item.Id);
@@ -244,7 +263,7 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
         }
         catch (HttpRequestException)
         {
-            ShatterStatus = "Brisage indisponible : DofusDB ne répond pas. Rouvre l’objet pour réessayer.";
+            HasShatterFailed = true;
         }
         Compute();
     }

@@ -86,11 +86,15 @@ public sealed class CraftListTests : IDisposable
     {
         dofusDb.IsOffline = true;
         Add(Ring);
-        Assert.Equal((true, "Recettes indisponibles", "Recette indisponible"), (page.HasFailed, page.TotalNote, page.Lines[0].UnitCostText));
+        Assert.Equal((true, "Recettes indisponibles", "Recette indisponible", "–"), (page.HasFailed, page.TotalNote, page.Lines[0].UnitCostText, page.ShoppingText));
 
         dofusDb.IsOffline = false;
         page.RetryCommand.Execute(null);
-        Assert.Equal((false, 2), (page.HasFailed, page.Shopping.Count));
+        Assert.Equal((false, 2, "2"), (page.HasFailed, page.Shopping.Count, page.ShoppingText));
+
+        dofusDb.IsOffline = true;
+        Add(Hat);
+        Assert.Equal("≥ 2", page.ShoppingText);
     }
 
     [Fact]
