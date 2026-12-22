@@ -40,7 +40,7 @@ public sealed partial class ShatterLineViewModel : ObservableObject
     public bool IsExo => line.IsExo;
     public bool IsMalus => line.IsMalus;
     public bool HasRune => line.Rune is not null;
-    public bool GivesRune => HasRune && !IsMalus;
+    public bool GivesRune => line.GivesRune;
     public string LowestText => (IsMalus ? line.To : line.From) is { } lowest ? French.Number(Signed(lowest)) : "";
     public string HighestText => (IsMalus ? line.From : line.To) is { } highest ? French.Number(Signed(highest)) : "";
 
@@ -85,8 +85,6 @@ public sealed partial class ShatterLineViewModel : ObservableObject
     public string FocusedRunesText => Count(Row?.WithFocus.Runes);
     public string? UnfocusedText => Row is null ? null : $"Sans focus : {RunesText} runes{(KamasText.Length > 0 ? $" · {KamasText}" : "")}";
     public string FocusedKamasText => Kamas(Row?.WithFocus.Kamas);
-
-    public ShatterInput Input => new(Math.Max(0, line.Jet), line.Rune!.Effect!.Weight, line.Rune.Value, line.IsMalus, line.IsExo, Price);
 
     public void Show(ShatterRow? row, int? rank)
     {

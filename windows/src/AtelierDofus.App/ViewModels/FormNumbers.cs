@@ -10,6 +10,8 @@ public static class FormNumbers
 
     public static long? Amount(string text) => text.Trim() == "0" ? 0 : PriceRules.Parse(text);
 
+    public static string CoefficientText(double coefficient) => coefficient.ToString(CultureInfo.InvariantCulture).Replace('.', ',');
+
     public static double? Coefficient(string text) =>
         double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var coefficient) && coefficient > 0 && double.IsFinite(coefficient) ? coefficient : null;
 }

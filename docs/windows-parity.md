@@ -90,6 +90,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 - [x] Price, craft cost, « ≥ » with missing prices, item detail with its recipe and editable ingredient prices.
 - [x] Saved prices alone in one list. Only in the app.
 - [x] Add an item to the craft list from its detail.
+- [x] Sale, brisage and craft compared in the item's detail. Only in the app.
 - [x] Copy a name from its row or its detail.
 
 ### How it was checked
@@ -101,6 +102,10 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 - The two pages of the site are one page, with a category.
 - Each price says when it was seen, in a sortable column. A price older than 7 days is greyed.
+- An item's detail compares selling it, shattering it and its craft cost, and says what pays most for an item already owned and for one to craft. The site only shows the recipe there.
+  - The brisage is the best result of « Calcul de brisage » with average jets and the saved coefficient. The 2 % tax is then taken off it as off the sale; « Calcul de brisage » does not count that tax.
+  - Without a saved coefficient, no result is shown: the detail gives the coefficient above which the brisage beats the sale.
+  - With a missing price, amounts carry « ≥ » or « ≤ », and a choice is marked only when it holds whatever the missing prices are.
 - When a category cannot be loaded, the table is emptied and says so.
 - A search that finds no saved price offers to search the whole catalogue.
 

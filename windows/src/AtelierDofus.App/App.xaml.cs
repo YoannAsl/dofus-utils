@@ -91,7 +91,14 @@ public partial class App : Application
         ShellViewModel? shell = null;
         Section? pricesSection = null;
         Section? trackingSection = null;
-        var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), crafts, notifications);
+        ShatterCalculatorViewModel? shatterPage = null;
+        Section? shatterSection = null;
+        void OpenShatter(GameItem item)
+        {
+            shatterPage!.Open(item);
+            shell!.Current = shatterSection!;
+        }
+        var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), crafts, notifications, log, OpenShatter);
         void OpenPrices(GameItem item)
         {
             pricesPage.ShowDetail(item);
@@ -101,7 +108,7 @@ public partial class App : Application
             handle => new ForgeWatchService(reader, update => Dispatcher.InvokeAsync(() => handle(update)).Task.Unwrap())));
         var trackingPage = new TrackingViewModel(log, prices, book, new TradeFormViewModel(log, book, costs, items, OpenPrices, notifications), new ShatterFormViewModel(log, book, costs, items, notifications), recorder);
 
-        var shatterPage = new ShatterCalculatorViewModel(log, prices, book, costs, catalog, items, reader, note =>
+        shatterPage = new ShatterCalculatorViewModel(log, prices, book, costs, catalog, items, reader, note =>
         {
             trackingPage.NoteShatter(note.Item, 1, note.UnitCost, note.Coefficient, note.Runes);
             shell!.Current = trackingSection!;
@@ -115,6 +122,7 @@ public partial class App : Application
 
         pricesSection = new("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
+        shatterSection = new("Calcul de brisage", "\uE8EF", shatterPage);
         var reviews = new ReviewsViewModel(capture, matcher, notifications);
         coordinator.ImageReadingStarted += () => notifications.Show("Lecture de la capture…");
         coordinator.ImageNeedsReview += () =>
@@ -123,7 +131,7 @@ public partial class App : Application
             reviews.ExpandCommand.Execute(null);
         };
         shell = new ShellViewModel(
-            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), new("Calcul de brisage", "\uE8EF", shatterPage), new("Élevage", "\uEB51", breedingPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
+            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), shatterSection, new("Élevage", "\uEB51", breedingPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
             reviews,
             notifications,
             settings,

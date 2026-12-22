@@ -7,8 +7,6 @@ namespace AtelierDofus.App.ViewModels;
 
 public sealed partial class PriceRowViewModel(PriceBook book, GameItem item, string typeName) : ObservableObject
 {
-    private static readonly TimeSpan Recent = TimeSpan.FromDays(7);
-
     private IReadOnlyList<RecipeIngredient>? recipe;
     private bool recipeFailed;
 
@@ -26,7 +24,7 @@ public sealed partial class PriceRowViewModel(PriceBook book, GameItem item, str
     public DateTimeOffset? SeenAt => book.DateOf(Item);
     public string SeenText => SeenAt is { } date ? French.Ago(DateTimeOffset.UtcNow - date) : "–";
     public string? SeenHint => SeenAt is { } date ? $"Prix du {date.ToLocalTime():d MMMM yyyy à HH:mm}" : null;
-    public bool IsRecent => SeenAt is { } date && DateTimeOffset.UtcNow - date < Recent;
+    public bool IsRecent => SeenAt is { } date && PriceBook.IsRecent(date);
 
     public bool NeedsRecipe => Item.HasRecipe && recipe is null;
 

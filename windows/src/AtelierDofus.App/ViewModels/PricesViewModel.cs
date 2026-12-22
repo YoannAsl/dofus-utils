@@ -26,11 +26,13 @@ public sealed partial class PricesViewModel : ObservableObject
     private readonly CraftListStore crafts;
     private readonly Notifications notifications;
     private readonly PriceBook book;
+    private readonly TradeLog log;
+    private readonly Action<GameItem> openShatter;
     private readonly DispatcherTimer passingTime = new() { Interval = TimeSpan.FromMinutes(1) };
     private IReadOnlyList<ItemType> itemTypes = [];
     private CancellationTokenSource? loading;
 
-    public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, CraftListStore crafts, Notifications notifications)
+    public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, CraftListStore crafts, Notifications notifications, TradeLog log, Action<GameItem> openShatter)
     {
         this.catalog = catalog;
         this.prices = prices;
@@ -38,12 +40,15 @@ public sealed partial class PricesViewModel : ObservableObject
         this.transfer = transfer;
         this.crafts = crafts;
         this.notifications = notifications;
+        this.log = log;
+        this.openShatter = openShatter;
         book = new(prices, knownItems);
         Category = Categories[0];
         TypeChoices = [AllTypes];
         SelectedType = AllTypes;
         prices.Changed += OnPricesChanged;
-        passingTime.Tick += (_, _) => { foreach (var row in Rows) row.RefreshAge(); };
+        log.Changed += () => Detail?.Refresh();
+        passingTime.Tick += (_, _) => { foreach (var row in Rows) row.RefreshAge(); Detail?.Refresh(); };
         passingTime.Start();
         Reload();
     }
@@ -152,6 +157,9 @@ public sealed partial class PricesViewModel : ObservableObject
     private void CloseDetail() => Detail = null;
 
     [RelayCommand]
+    private void OpenShatter(GameItem item) => openShatter(item);
+
+    [RelayCommand]
     private void AddToCraftList(GameItem item)
     {
         crafts.Add(item);
@@ -160,8 +168,8 @@ public sealed partial class PricesViewModel : ObservableObject
 
     public void ShowDetail(GameItem item, string typeName = "")
     {
-        Detail = new(book, item, typeName);
-        _ = Detail.LoadRecipeAsync(catalog);
+        Detail = new(book, log, catalog, item, typeName);
+        _ = Detail.LoadAsync();
     }
 
     public void Import(string path)

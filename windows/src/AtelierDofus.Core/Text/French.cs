@@ -4,6 +4,8 @@ namespace AtelierDofus.Core.Text;
 
 public static class French
 {
+    private const int NamedPrices = 3;
+
     public static CultureInfo Culture { get; } = CultureInfo.GetCultureInfo("fr-FR");
     public static StringComparer Alphabetical { get; } = StringComparer.Create(Culture, ignoreCase: true);
 
@@ -32,4 +34,6 @@ public static class French
     public static string Plural(long count, string singular, string? plural = null) => count == 1 ? singular : plural ?? singular + "s";
 
     public static string MissingPrices(int count) => $"{Number(count)} prix {Plural(count, "manquant")}";
+
+    public static string? MissingPrices(IReadOnlyList<string> names) => names.Count == 0 ? null : $"{MissingPrices(names.Count)} : {string.Join(", ", names.Take(NamedPrices))}{(names.Count > NamedPrices ? "…" : "")}";
 }

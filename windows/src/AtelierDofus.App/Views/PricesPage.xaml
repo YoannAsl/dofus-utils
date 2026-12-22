@@ -48,11 +48,12 @@
                 <TextBlock MinHeight="32" Padding="0,8,0,0" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Status}" />
             </DockPanel>
 
-            <Border DockPanel.Dock="Top" Margin="0,0,0,12" MaxHeight="340" DataContext="{Binding Detail}" Style="{StaticResource Panel}" Visibility="{Binding Converter={StaticResource VisibleWhenPresent}}">
+            <Border DockPanel.Dock="Top" Margin="0,0,0,12" DataContext="{Binding Detail}" Style="{StaticResource Panel}" Visibility="{Binding Converter={StaticResource VisibleWhenPresent}}">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top">
                         <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DataContext.CloseDetailCommand, ElementName=Page}" Content="Fermer" />
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.AddToCraftListCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Ajouter à la liste de craft" Visibility="{Binding Item.HasRecipe, Converter={StaticResource VisibleWhenTrue}}" />
+                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.OpenShatterCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Calculer le brisage" Visibility="{Binding CanShatter, Converter={StaticResource VisibleWhenTrue}}" />
                         <Image Width="40" Height="40" Margin="0,0,12,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
                         <StackPanel>
                             <Button Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
@@ -61,12 +62,92 @@
                             <TextBlock Style="{StaticResource Secondary}" Text="{Binding Description}" />
                         </StackPanel>
                     </DockPanel>
-                    <StackPanel DockPanel.Dock="Top" Margin="0,12,0,0" Orientation="Horizontal">
-                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Text="Prix HDV (k/u)" />
-                        <views:PriceBox Width="150" AutomationProperties.Name="Prix HDV (k/u)" Price="{Binding Price}" />
-                        <TextBlock Margin="16,0,0,0" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="{Binding RecipeStatus}" />
-                    </StackPanel>
-                    <ScrollViewer Margin="0,12,0,0" VerticalScrollBarVisibility="Auto">
+                    <UniformGrid DockPanel.Dock="Top" Margin="0,12,-8,0" Columns="3">
+                        <UniformGrid.Resources>
+                            <Style x:Key="Choice" TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Setter Property="CornerRadius" Value="6" />
+                                <Setter Property="Padding" Value="12,8" />
+                            </Style>
+                        </UniformGrid.Resources>
+                        <Border Margin="0,0,8,0" AutomationProperties.Name="Vendre">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource Choice}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSaleBest}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Text="Le mieux" Visibility="{Binding IsSaleBest, Converter={StaticResource VisibleWhenTrue}}" />
+                                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Vendre au prix HDV (k/u)" />
+                                </DockPanel>
+                                <DockPanel MinHeight="34">
+                                    <views:PriceBox DockPanel.Dock="Right" Width="104" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Prix HDV (k/u)" Price="{Binding Price}" ToolTip="Prix HDV (k/u)" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding SaleText}" />
+                                </DockPanel>
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SaleNote}" Visibility="{Binding SaleNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SaleAge}" Visibility="{Binding SaleAge, Converter={StaticResource VisibleWhenPresent}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Margin="0,0,8,0" AutomationProperties.Name="Briser" Visibility="{Binding CanShatter, Converter={StaticResource VisibleWhenTrue}}">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource Choice}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsShatterBest}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorSuccessBrush}" Text="Le mieux" Visibility="{Binding IsShatterBest, Converter={StaticResource VisibleWhenTrue}}" />
+                                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Briser au coefficient" />
+                                </DockPanel>
+                                <DockPanel MinHeight="34">
+                                    <TextBlock DockPanel.Dock="Right" Margin="4,0,0,0" VerticalAlignment="Center" Text="%" />
+                                    <TextBox DockPanel.Dock="Right" Width="64" MinWidth="0" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Coefficient de brisage (%)" Text="{Binding CoefficientText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right" ToolTip="Coefficient de brisage (%)" views:OnLeave.Command="{Binding RememberCoefficientCommand}" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding ShatterText}" />
+                                </DockPanel>
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ShatterNote}" Visibility="{Binding ShatterNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding MissingRunes}" Visibility="{Binding MissingRunes, Converter={StaticResource VisibleWhenPresent}}" />
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ShatterAge}" Visibility="{Binding ShatterAge, Converter={StaticResource VisibleWhenPresent}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Margin="0,0,8,0" AutomationProperties.Name="Crafter" Style="{StaticResource Choice}" Visibility="{Binding Item.HasRecipe, Converter={StaticResource VisibleWhenTrue}}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Coût de craft" />
+                                </DockPanel>
+                                <DockPanel MinHeight="34">
+                                    <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding CraftText}" />
+                                </DockPanel>
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CraftNote}" Visibility="{Binding CraftNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CraftAge}" Visibility="{Binding CraftAge, Converter={StaticResource VisibleWhenPresent}}" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,8,0,0" Style="{StaticResource Secondary}" Text="{Binding ShatterStatus}" Visibility="{Binding ShatterStatus, Converter={StaticResource VisibleWhenPresent}}" />
+                    <Grid DockPanel.Dock="Top">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Margin="0,8,16,0" Style="{StaticResource Secondary}" Text="Si tu l’as déjà" Visibility="{Binding OwnedAnswer, Converter={StaticResource VisibleWhenPresent}}" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" FontWeight="SemiBold" Text="{Binding OwnedAnswer}" TextWrapping="Wrap" Visibility="{Binding OwnedAnswer, Converter={StaticResource VisibleWhenPresent}}" />
+                        <TextBlock Grid.Row="1" Margin="0,8,16,0" Style="{StaticResource Secondary}" Text="Si tu le craftes" Visibility="{Binding CraftAnswer, Converter={StaticResource VisibleWhenPresent}}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" FontWeight="SemiBold" Text="{Binding CraftAnswer}" TextWrapping="Wrap" Visibility="{Binding CraftAnswer, Converter={StaticResource VisibleWhenPresent}}" />
+                    </Grid>
+                    <ScrollViewer MaxHeight="190" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto">
                         <ItemsControl Margin="0,0,20,0" AutomationProperties.Name="Ingrédients de la recette" ItemsSource="{Binding Ingredients}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

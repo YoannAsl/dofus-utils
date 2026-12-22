@@ -21,7 +21,6 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
 {
     private const double UsualCoefficient = 100;
     private const int RankedOptions = 3;
-    private const int NamedRunes = 3;
     private const int UpscaleBelowWidth = 2400;
     private static readonly int[] CaptureUpscales = [3, 2];
 
@@ -51,6 +50,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
         Picker = new(items.EquipmentAsync, "Objet à briser", "Aucun équipement trouvé.");
         Picker.Picked += item => _ = SelectAsync(item, pendingCapture);
         prices.Changed += Refresh;
+        log.Changed += ShowSavedCoefficient;
     }
 
     public event Action? SearchRequested;
@@ -106,7 +106,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
         : IsIncomplete ? "À confirmer avec les prix manquants."
         : "Le coefficient actuel n’est pas rentable.";
     public ShatterLineViewModel? FirstUnpriced => Lines.FirstOrDefault(IsUnpriced);
-    public string? MissingText => Lines.Where(IsUnpriced).Select(line => line.Rune!.ShortName).ToList() is { Count: > 0 } runes ? $"{French.MissingPrices(runes.Count)} : {string.Join(", ", runes.Take(NamedRunes))}{(runes.Count > NamedRunes ? "…" : "")}" : null;
+    public string? MissingText => French.MissingPrices([.. Lines.Where(IsUnpriced).Select(line => line.Rune!.ShortName)]);
     public string TotalText => Forecast switch
     {
         null => "Coefficient requis",
@@ -121,6 +121,12 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
     private double? Coefficient => FormNumbers.Coefficient(CoefficientText);
     private double? BreakEven => Forecast?.BestKnown is { } best && Cost is { } cost && Coefficient is { } coefficient ? ShatterForecast.BreakEvenCoefficient(cost, coefficient, best.Value) : null;
     private List<ShatterLineViewModel> ActiveLines => [.. Lines.Where(line => line.HasRune)];
+
+    public void Open(GameItem item)
+    {
+        Picker.Fill(item);
+        _ = SelectAsync(item, capture: null);
+    }
 
     public async Task ReadImageAsync(PixelImage image)
     {
@@ -242,9 +248,16 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
         Lines.Clear();
         foreach (var (index, line) in read.Lines.Index()) Lines.Add(NewLine(line, read.Unread.Contains(index)));
         Item = item;
-        CoefficientText = (log.CoefficientOf(item.Id) ?? UsualCoefficient).ToString(CultureInfo.InvariantCulture).Replace('.', ',');
+        CoefficientText = FormNumbers.CoefficientText(log.CoefficientOf(item.Id) ?? UsualCoefficient);
         isCoefficientEdited = false;
         Refresh();
+    }
+
+    private void ShowSavedCoefficient()
+    {
+        if (isCoefficientEdited || Item is not { } item || log.CoefficientOf(item.Id) is not { } saved || saved == Coefficient) return;
+        CoefficientText = FormNumbers.CoefficientText(saved);
+        isCoefficientEdited = false;
     }
 
     private ShatterLineViewModel NewLine(ShatterLine line, bool isUnread) => new(line, isUnread, book, Refresh);
@@ -254,7 +267,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
         if (isRefreshing) return;
         isRefreshing = true;
         var active = ActiveLines;
-        Forecast = Item is { } item && Coefficient is { } coefficient ? ShatterForecast.Of(item.Level is > 0 and var level ? level : 1, coefficient, [.. active.Select(line => line.Input)]) : null;
+        Forecast = Item is { } item && Coefficient is { } coefficient ? ShatterForecast.Of(item, coefficient, active.Select(line => line.Line), book.Get) : null;
         var used = active.Select(line => line.Rune!).ToHashSet();
         foreach (var line in Lines)
         {

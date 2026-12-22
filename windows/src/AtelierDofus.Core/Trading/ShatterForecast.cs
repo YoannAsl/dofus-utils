@@ -1,3 +1,4 @@
+using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Text;
 
 namespace AtelierDofus.Core.Trading;
@@ -19,6 +20,9 @@ public sealed record ShatterForecast(IReadOnlyList<ShatterRow> Rows, int Missing
     public double? KnownWithoutFocus => TotalWithoutFocus ?? (Rows.Any(row => row.WithoutFocus.Kamas is not null) ? Rows.Sum(row => row.WithoutFocus.Kamas ?? 0) : null);
 
     public ShatterOption? BestKnown => Best ?? (KnownWithoutFocus is not { } known ? null : Ranked(Rows, known)[0]);
+
+    public static ShatterForecast Of(GameItem item, double coefficient, IEnumerable<ShatterLine> lines, Func<long, long?> readPrice) =>
+        Of(item.Level is > 0 and var level ? level : 1, coefficient, [.. lines.Select(line => line.InputAt(readPrice))]);
 
     public static ShatterForecast Of(int level, double coefficient, IReadOnlyList<ShatterInput> lines)
     {

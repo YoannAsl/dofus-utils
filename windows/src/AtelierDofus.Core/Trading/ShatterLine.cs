@@ -11,6 +11,10 @@ public sealed record ShatterLine(Rune? Rune, long? From, long? To, long Jet, boo
 
     public static ShatterLine Exo(Rune? rune = null, long jet = 1) => new(rune, null, null, jet, IsMalus: false, IsExo: true);
 
+    public bool GivesRune => Rune is not null && !IsMalus;
+
+    public ShatterInput InputAt(Func<long, long?> readPrice) => new(Math.Max(0, Jet), Rune!.Effect!.Weight, Rune.Value, IsMalus, IsExo, IsMalus ? null : readPrice(Rune.Id));
+
     public ShatterLine WithJet(ShatterJet jet) => IsExo || From is not { } from || To is not { } to ? this : this with
     {
         Jet = jet switch { ShatterJet.Min => from, ShatterJet.Max => to, _ => Middle(from, to) },

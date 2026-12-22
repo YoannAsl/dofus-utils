@@ -30,7 +30,7 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
         if (Regex.Match(request.RequestUri.AbsolutePath, @"^/items/(\d+)$") is { Success: true } one)
         {
             var id = int.Parse(one.Groups[1].Value);
-            return Reply(new { id, name = new { fr = items.First(item => item.Id == id).Name }, level = 60, effects = Effects.GetValueOrDefault(id) ?? [] });
+            return Reply(new { id, name = new { fr = items.First(item => item.Id == id).Name }, level = 60, typeId = Types.GetValueOrDefault(id), effects = Effects.GetValueOrDefault(id) ?? [] });
         }
         if (request.RequestUri.AbsolutePath == "/recipes")
         {
