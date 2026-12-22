@@ -4,7 +4,8 @@
              xmlns:views="clr-namespace:AtelierDofus.App.Views">
     <views:PageScroller>
         <views:PagePanel>
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="Trouver un item pour XP" />
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="Items FM" />
+            <TextBlock DockPanel.Dock="Top" Margin="0,2,0,0" Style="{StaticResource Secondary}" Text="Trouve un item à forgemager pour gagner de l’XP avec une rune." />
             <TextBlock DockPanel.Dock="Top" Margin="0,2,0,12" MinHeight="16" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Status}" />
 
             <Grid DockPanel.Dock="Top">
@@ -105,7 +106,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="96" Header="Runes" views:Table.HoldsNumbers="True">
+                        <DataGridTemplateColumn Width="110" Header="Runes" views:Table.HoldsNumbers="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="4,4,12,4" VerticalAlignment="Center">
@@ -122,20 +123,13 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="140" Header="Coût / 1 000 dens." views:Table.HoldsNumbers="True">
+                        <DataGridTemplateColumn Width="150" Header="Coût / 1 000 dens." views:Table.HoldsNumbers="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel Margin="4,4,12,4" VerticalAlignment="Center">
+                                    <StackPanel Margin="4,4,12,4" VerticalAlignment="Center" ToolTip="{Binding Explanation}">
                                         <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding CostText}" />
                                         <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CostNote}" />
                                     </StackPanel>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="250" Header="Détail">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Margin="8,4" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Explanation}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
