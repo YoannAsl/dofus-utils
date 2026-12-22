@@ -23,7 +23,7 @@ import { fetchCraftCost } from "@/lib/craft-cost";
 import { cn } from "@/lib/utils";
 import { draftRune, fillDraft, saveCoefficient, useBrisageStore } from "@/stores/brisage";
 import { setImagePasteHandler } from "@/stores/ocr";
-import { getPrice, setMissingPrice, usePrice, usePriceReader } from "@/stores/prices";
+import { getPrice, usePrice, usePriceReader } from "@/stores/prices";
 
 interface Line {
   key: string;
@@ -118,13 +118,16 @@ export function ShatterCalculator() {
   const coefficientEdited = useRef(false);
   const coefficients = useBrisageStore((state) => state.coefficients);
   const readPrice = usePriceReader();
-  const cost = usePrice(item?.id);
+  const itemPrice = usePrice(item?.id);
+  const [craftCost, setCraftCost] = useState<number | null>(null);
+  const cost = itemPrice ?? craftCost;
   const queryClient = useQueryClient();
 
   async function selectItem(summary: DofusItem, capture = pendingCapture) {
     const token = ++loadToken.current;
     setStatus("Chargement des caractéristiques…");
     setItem(null);
+    setCraftCost(null);
     setPendingCapture(null);
     try {
       const loaded = await fetchItemWithEffects(summary.id);
@@ -140,8 +143,8 @@ export function ShatterCalculator() {
       if (!built.length) setStatus("Cet objet n’a aucune caractéristique qui donne des runes.");
       else setStatus(capture ? captureSummary(read.lines, read.unread) : "");
       if (getPrice(loaded.id) !== null) return;
-      const craftCost = await fetchCraftCost(queryClient, summary);
-      if (craftCost !== null && token === loadToken.current && getPrice(loaded.id) === null) setMissingPrice(loaded.id, craftCost);
+      const fetchedCost = await fetchCraftCost(queryClient, summary);
+      if (token === loadToken.current) setCraftCost(fetchedCost);
     } catch {
       if (token === loadToken.current) setStatus("Objet indisponible sur DofusDB. Réessaie.");
     }
@@ -348,7 +351,7 @@ export function ShatterCalculator() {
               <Metric
                 label="Bénéfice"
                 value={best && cost !== null ? <Gain value={best.value - cost} /> : "–"}
-                meta={cost === null ? "Renseigne le prix de l’objet." : undefined}
+                meta={cost === null ? "Renseigne le prix de l’objet." : itemPrice === null ? `Par rapport au coût de craft : ${formatMoney(cost)} k.` : undefined}
               />
               <Metric
                 label="Seuil de rentabilité"

@@ -99,14 +99,6 @@ export function setPrice(id: string | number, price: number | null) {
   replace({ [group]: next }, [{ kind: "price", id: String(id), price, at: new Date().toISOString() }]);
 }
 
-export function setMissingPrice(id: string | number, price: number) {
-  if (getPrice(id) !== null) return;
-  const group = groupForItem(id);
-  replace({ [group]: { ...usePriceStore.getState().values[group], [String(id)]: price } }, [
-    { kind: "price", id: String(id), price, at: new Date().toISOString(), onlyIfMissing: true },
-  ]);
-}
-
 export function mergePrices(payload: Record<string, unknown>) {
   const { values } = usePriceStore.getState();
   const incoming: PriceValues = {

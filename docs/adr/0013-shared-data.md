@@ -18,7 +18,7 @@ The site kept prices, the shatter log, shatter coefficients and trades in `local
 ### Writing
 
 - The site sends one change per entry, never a collection, so a page open since the morning only writes what the user changes in it. Filling in missing rune prices is its own change: it only fills gaps and cannot bring back a deleted shatter.
-- Each price change carries the time it was made. A write or deletion older than the saved price is ignored. A price the site works out itself (a craft cost) is only used where there is none.
+- Each price change carries the time it was made. A write or deletion older than the saved price is ignored. A craft cost the site works out is never saved as a price.
 - Shatters, trades and coefficients have no modification date: for the same entry, the last write received wins.
 - Changes wait in `dofus-shared-outbox-v1` until the server confirms them, so a stopped server or a reload loses nothing. The last state read is kept in `dofus-shared-snapshot-v1`: a linked site never falls back to its old copy, which would show outdated prices.
 - The site asks for a backup before an import, and the server makes one before clearing prices or merging. They share the Windows app's folder and its limit of 30.
