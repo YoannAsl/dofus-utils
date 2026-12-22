@@ -17,7 +17,6 @@ namespace AtelierDofus.App;
 
 public partial class App : Application
 {
-    private const string DataDirectoryOption = "--data-dir";
 
     private readonly Stack<IDisposable> resources = new();
 
@@ -28,7 +27,7 @@ public partial class App : Application
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = French.Culture;
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(French.Culture.IetfLanguageTag)));
 
-        var directory = DirectoryFrom(e.Args);
+        var directory = StartupData.DirectoryFrom(e.Args);
         if (SingleInstance.TryStart(directory.Path, () => Dispatcher.InvokeAsync(() => (MainWindow as MainWindow)?.BringToFront())) is not { } instance)
         {
             Shutdown();
@@ -52,12 +51,6 @@ public partial class App : Application
     {
         while (resources.TryPop(out var resource)) resource.Dispose();
         base.OnExit(e);
-    }
-
-    private static DataDirectory DirectoryFrom(string[] arguments)
-    {
-        var option = Array.IndexOf(arguments, DataDirectoryOption);
-        return option >= 0 && option + 1 < arguments.Length ? new(System.IO.Path.GetFullPath(arguments[option + 1])) : DataDirectory.Default;
     }
 
     private T Own<T>(T resource) where T : IDisposable
