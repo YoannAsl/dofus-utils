@@ -163,7 +163,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 - About 7,200 generated plans were identical, up to 400 names each, before the page was built. The later comparisons ran on the committed set and on three larger ones.
 - `BirthScreenTests` reads the server's birth screenshots, with recorded OCR and with Windows OCR. `StableStoreTests` covers changes made by the site to another field. `StablePageTests` covers the page.
 - A plan written by the app was read back with the server's and the site's own code.
-- Screens looked at in the real app with a temporary database: Étable and Reproductions in both themes, Couples and Carburants in the light one.
+- Screens looked at in the real app with a temporary database: all four tabs in both themes.
 - Not checked: a real stable capture, a real birth, and Ctrl+V and F8 pressed in a window in front. Only the choice of keys and what follows them are tested.
 
 ### Open points

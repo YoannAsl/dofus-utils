@@ -9,7 +9,7 @@
         </DockPanel>
         <DataGrid AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MinRowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" views:Table.AlignsNumbers="True" AutomationProperties.Name="Comparaison des carburants d’élevage" ItemsSource="{Binding Fuels}">
             <DataGrid.Columns>
-                <DataGridTemplateColumn Width="*" MinWidth="170" Header="Carburant">
+                <DataGridTemplateColumn Width="*" MinWidth="120" Header="Carburant">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <DockPanel Margin="8,4">
@@ -21,32 +21,24 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="86" Header="Recharge" views:Table.HoldsNumbers="True">
+                <DataGridTemplateColumn Width="116" Header="Recharge (pts)" views:Table.HoldsNumbers="True">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Margin="4,2,12,2" VerticalAlignment="Center">
                                 <TextBlock HorizontalAlignment="Right" Text="{Binding RechargeText}" />
+                                <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CapText}" />
                             </StackPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="126" Header="Plafond" views:Table.HoldsNumbers="True">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="4,2,12,2" VerticalAlignment="Center">
-                                <TextBlock HorizontalAlignment="Right" Text="{Binding CapText}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="140" Header="Prix HDV (k/u)">
+                <DataGridTemplateColumn Width="116" Header="Prix HDV (k/u)">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <views:PriceBox Margin="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding Item.Name, StringFormat='Prix HDV · {0}'}" Price="{Binding Price}" />
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="160" Header="Coût / 10 000 pts" views:Table.HoldsNumbers="True">
+                <DataGridTemplateColumn Width="140" Header="Coût / 10 000 pts" views:Table.HoldsNumbers="True">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Margin="4,2,12,2" VerticalAlignment="Center">
@@ -56,7 +48,7 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="130" Header="Coût du palier" views:Table.HoldsNumbers="True">
+                <DataGridTemplateColumn Width="116" Header="Coût du palier" views:Table.HoldsNumbers="True">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Margin="4,2,12,2" VerticalAlignment="Center">

@@ -13,7 +13,7 @@ public sealed class FuelViewModel(FuelCost cost, PriceBook book) : ObservableObj
     public GameItem Item { get; } = cost.Fuel.ToItem();
     public int Id => cost.Fuel.Id;
     public string RechargeText => French.Number(cost.Fuel.Recharge);
-    public string CapText => cost.Fuel.Cap is { } cap ? French.Number(cap) : "Max. de la jauge";
+    public string CapText => cost.Fuel.Cap is { } cap ? $"jusqu’à {French.Number(cap)}" : "jusqu’au max.";
     public string CostText => cost.PerTenThousand is { } kamas ? French.Money(kamas) : "–";
     public string TierText => cost.Tier is { } kamas ? French.Money(kamas) : "–";
     public string? BestText => !cost.IsBestOfTier ? null : cost.Fuel.Cap is null ? "Meilleur jusqu’au max." : "Meilleur du palier";
