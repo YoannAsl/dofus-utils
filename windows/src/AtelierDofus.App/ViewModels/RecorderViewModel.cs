@@ -179,6 +179,8 @@ public sealed partial class RecorderViewModel : ObservableObject, IDisposable
         ShowSessions();
     }
 
+    public event Action<string>? Reopened;
+
     public PriceBook Book { get; }
     public ItemPickerViewModel ChosenItem { get; }
     public ObservableCollection<SessionViewModel> Sessions { get; } = [];
@@ -245,10 +247,15 @@ public sealed partial class RecorderViewModel : ObservableObject, IDisposable
     {
         var session = SmithmagicSession.Of(trade);
         sessions.PutFirst(session);
+        Reopened?.Invoke(session.Id);
         return session;
     }
 
-    public void Resume(Trade trade) => Resume(sessions.Find(trade.Id) ?? Reopen(trade));
+    public void Resume(Trade trade)
+    {
+        Resume(sessions.Find(trade.Id) ?? Reopen(trade));
+        Reopened?.Invoke(trade.Id);
+    }
 
     public void Refresh()
     {

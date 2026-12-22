@@ -91,7 +91,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 - [x] Search by name or id, by category and type, 50 per page; retry when DofusDB is down.
 - [x] Price, craft cost, « ≥ » with missing prices, item detail with its recipe and editable ingredient prices.
-- [x] Saved prices alone in one list. Only in the app.
+- [x] Saved prices alone in one list. Only in the app. A search there offers to go on in the whole catalogue, for the items that have no price yet.
 - [x] Add an item to the craft list from its detail.
 - [x] Sale, brisage and craft compared in the item's detail. Only in the app.
 - [x] Copy a name from its row or its detail.

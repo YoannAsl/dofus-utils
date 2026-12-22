@@ -29,7 +29,7 @@
                         </RadioButton>
                     </StackPanel>
                     </DockPanel>
-                    <Grid MaxHeight="342" Visibility="{Binding IsNoting, Converter={StaticResource VisibleWhenTrue}}">
+                    <Grid Visibility="{Binding IsNoting, Converter={StaticResource VisibleWhenTrue}}">
                         <views:TradeForm x:Name="TradeForm" Margin="0,12,0,0" DataContext="{Binding Trade}" Visibility="{Binding DataContext.IsTrade, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
                         <views:ShatterForm x:Name="ShatterForm" Margin="0,12,0,0" DataContext="{Binding Shatter}" Visibility="{Binding DataContext.IsShatter, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
                         <views:RecorderPanel Margin="0,12,0,0" DataContext="{Binding Recorder}" Visibility="{Binding DataContext.IsSmithmagic, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />

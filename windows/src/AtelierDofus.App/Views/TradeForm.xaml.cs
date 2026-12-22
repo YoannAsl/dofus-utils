@@ -8,7 +8,7 @@ public partial class TradeForm : UserControl
     public TradeForm()
     {
         InitializeComponent();
-        FormFocus.Follow<TradeFormViewModel>(this, (form, request) => form.FocusRequested += request, (form, request) => form.FocusRequested -= request, Focus);
+        FormFocus.Follow<TradeFormViewModel, FormField>(this, (form, request) => form.FocusRequested += request, (form, request) => form.FocusRequested -= request, Focus);
     }
 
     private void Focus(FormField field)
