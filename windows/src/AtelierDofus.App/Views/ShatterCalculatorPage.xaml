@@ -62,7 +62,8 @@
                         <StackPanel>
                             <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Bénéfice" />
                             <views:GainText FontSize="16" FontWeight="SemiBold" IsAtLeast="{Binding IsIncomplete}" Value="{Binding Profit}" />
-                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ProfitNote}" />
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ProfitNote}" Visibility="{Binding ProfitNote, Converter={StaticResource VisibleWhenPresent}}" />
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Avant la taxe de vente de 2 %." Visibility="{Binding Profit, Converter={StaticResource VisibleWhenPresent}}" />
                         </StackPanel>
                     </Border>
                     <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
