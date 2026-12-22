@@ -130,8 +130,8 @@ public static class CaptureWording
     {
         CaptureProblem.PriceSuspicious when PriceDoubt.About(review.Reading) is { } doubt =>
             $"Le lot ×{French.Number(doubt.Lot.Quantity)} revient à {UnitPrice(doubt.Lot.UnitPrice)} k/u, contre {UnitPrice(doubt.Reference)} k/u {(doubt.IsAgainstDisplayedAverage ? "de prix moyen" : "pour le lot suivant")}. Il manque peut-être des chiffres.",
-        CaptureProblem.LotsToCheck when review.Reading.Warnings.Contains(AuctionWarning.PriceDigitsMissing) => "Il manque des chiffres dans au moins un prix.",
-        CaptureProblem.LotsToCheck when review.Reading.Warnings.Contains(AuctionWarning.PriceMissing) => "Le prix d’au moins un lot n’a pas été lu.",
+        _ when review.Reading.Warnings.Contains(AuctionWarning.PriceDigitsMissing) => "Il manque des chiffres dans au moins un prix. Saisis celui que tu vois sur la capture.",
+        _ when review.Reading.Warnings.Contains(AuctionWarning.PriceMissing) => "Le prix d’au moins un lot n’a pas été lu. Saisis celui que tu vois sur la capture.",
         _ => null,
     };
 
