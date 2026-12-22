@@ -36,6 +36,7 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
     private IReadOnlyList<ShatterLine> lines = [];
     private bool isCoefficientEdited;
     private bool isShowingCoefficient;
+    private bool isShatterUnknown = true;
     private CraftCost? craft;
     private ShatterForecast? forecast;
     private ItemVerdict verdict = new(null, null, null, false);
@@ -123,7 +124,7 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
             var gains = uses.Select(use => (Use: use, Gain: verdict.GainOf(use))).Where(option => option.Gain is not null).Select(option => (option.Use, Gain: option.Gain!.Value)).ToList();
             if (gains.Count == 0) return CanShatter ? "Renseigne le prix HDV ou le coefficient pour connaître le gain." : "Renseigne le prix HDV pour connaître le gain.";
             var amounts = string.Join(", ", gains.Select(option => $"{Spoken(option.Gain, French.Gain)} {(option.Use == ItemUse.Sell ? "en le vendant" : "en le brisant")}"));
-            var isWhole = !CanShatter || gains.Count == uses.Length;
+            var isWhole = !isShatterUnknown && (!CanShatter || gains.Count == uses.Length);
             var lead = verdict.Best is { } best && verdict.GainOf(best) is { IsSurelyPositive: true } ? best == ItemUse.Sell ? "Crafte-le pour le vendre : " : "Crafte-le pour le briser : "
                 : gains.Any(option => option.Gain.IsSurelyPositive) ? "Crafte-le, c’est rentable : "
                 : isWhole && gains.All(option => option.Gain.IsSurelyNegative) ? "Ne le crafte pas : "
@@ -252,14 +253,16 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
 
     private async Task LoadShatterAsync()
     {
-        if (Item.TypeId is { } known && !DofusDbClient.SmithmagicTypeIds.Contains(known)) return;
         HasShatterFailed = false;
         try
         {
-            var loaded = await catalog.GetWithEffectsAsync(Item.Id);
-            if (loaded.Item.TypeId is not { } type || !DofusDbClient.SmithmagicTypeIds.Contains(type)) return;
-            var built = ShatterLine.Of(loaded);
-            if (built.Any(line => line.GivesRune)) (shattered, lines) = (loaded.Item, built);
+            if (Item.TypeId is not { } known || IsSmithmagic(known))
+            {
+                var loaded = await catalog.GetWithEffectsAsync(Item.Id);
+                var built = ShatterLine.Of(loaded);
+                if (loaded.Item.TypeId is { } type && IsSmithmagic(type) && built.Any(line => line.GivesRune)) (shattered, lines) = (loaded.Item, built);
+            }
+            isShatterUnknown = false;
         }
         catch (HttpRequestException)
         {
@@ -267,4 +270,6 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
         }
         Compute();
     }
+
+    private static bool IsSmithmagic(int typeId) => DofusDbClient.SmithmagicTypeIds.Contains(typeId);
 }

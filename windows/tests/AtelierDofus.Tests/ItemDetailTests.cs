@@ -97,6 +97,21 @@ public sealed class ItemDetailTests : IDisposable
     }
 
     [Fact]
+    public void Never_advises_against_the_craft_while_the_shattering_is_unknown()
+    {
+        log.SaveCoefficient(7, 100);
+        prices.Set(7, 50);
+        dofusDb.FailsAfter = dofusDb.Requests + 1;
+        var detail = Open();
+        Assert.Equal((false, true), (detail.HasRecipeFailed, detail.HasShatterFailed));
+        Assert.Equal("-51 k en le vendant.", Plain(detail.CraftAnswer));
+
+        dofusDb.FailsAfter = int.MaxValue;
+        detail.RetryCommand.Execute(null);
+        Assert.StartsWith("Crafte-le pour le briser : +", Plain(detail.CraftAnswer));
+    }
+
+    [Fact]
     public void A_missing_rune_leads_to_its_price_once()
     {
         prices.Set(StrengthRune, null);
