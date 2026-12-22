@@ -115,7 +115,10 @@ public sealed partial class ReviewsViewModel : ObservableObject
     [RelayCommand]
     private void Dismiss()
     {
-        if (Review is { } review) capture.Dismiss(review);
+        if (Review is not { } review) return;
+        var image = capture.LoadImage(review);
+        capture.Dismiss(review);
+        notifications.Show($"Capture ignorée{(review.Reading.ItemName is { } name ? $" · {name}" : "")}", () => capture.PutBack(review, image));
     }
 
     private void ReduceByHand(bool? isReduced)

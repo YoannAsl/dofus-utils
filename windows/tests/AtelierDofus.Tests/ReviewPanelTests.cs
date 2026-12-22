@@ -108,6 +108,23 @@ public sealed class ReviewPanelTests : IDisposable
         Assert.True(panel.IsShown);
     }
 
+    [Fact]
+    public async Task An_ignored_capture_comes_back_with_undo()
+    {
+        await FailAsync(7000, [new(1, 288)]);
+        var notifications = new Notifications();
+        var panel = new ReviewsViewModel(capture, matcher, notifications);
+        var ignored = panel.Review!;
+
+        panel.DismissCommand.Execute(null);
+        Assert.Equal(("Capture ignorée · Blé", null, 0), (notifications.Message, panel.Review, new ReviewStore(database, new PngFiles()).All.Count));
+
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal((ignored.Reading, ignored.SeenAt), (panel.Review!.Reading, panel.Review.SeenAt));
+        Assert.NotNull(panel.Preview);
+        Assert.Single(new ReviewStore(database, new PngFiles()).All);
+    }
+
     private static void PressEnterIn(TextBox box)
     {
         Assert.Same(box, Keyboard.Focus(box));

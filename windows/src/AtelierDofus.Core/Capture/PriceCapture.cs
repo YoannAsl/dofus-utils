@@ -89,6 +89,12 @@ public sealed class PriceCapture(PriceStore prices, KnownItemStore knownItems, M
         if (reviews.Remove(review)) ReviewsChanged?.Invoke();
     }
 
+    public void PutBack(CaptureReview review, PixelImage? image)
+    {
+        settled.Remove(review.Reading);
+        if (reviews.PutBack(review, image)) ReviewsChanged?.Invoke();
+    }
+
     private static bool ShowsTheSameOffers(AuctionReading one, AuctionReading other) => one.ItemName == other.ItemName && one.Lots.SequenceEqual(other.Lots);
 
     private bool IsSuspicious(AuctionReading reading, GameItem item, long price)

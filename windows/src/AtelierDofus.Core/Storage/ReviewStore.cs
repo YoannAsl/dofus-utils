@@ -71,6 +71,15 @@ public sealed class ReviewStore
         return true;
     }
 
+    public bool PutBack(CaptureReview review, PixelImage? image)
+    {
+        if (reviews.Any(other => IsSameItem(other.Reading, review.Reading))) return false;
+        var restored = review with { ImageName = image is null ? null : SaveImage(image) };
+        Insert(restored);
+        reviews.Insert(reviews.TakeWhile(other => other.SeenAt > restored.SeenAt).Count(), restored);
+        return true;
+    }
+
     private static bool IsSameItem(AuctionReading one, AuctionReading other)
     {
         var name = ItemNameIndex.KeyOf(one.ItemName ?? "");
