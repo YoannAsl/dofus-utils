@@ -101,7 +101,7 @@ public sealed partial class SessionViewModel : ObservableObject
             var used = session.Runes.Where(rune => rune.Count > 0).Select(rune => (rune.Count, Price: rune.FrozenPrice ?? recorder.Book.Get(rune.RuneId))).ToList();
             var count = used.Sum(rune => rune.Count);
             var missing = used.Count(rune => rune.Price is null);
-            return $"{French.Number(count)} {French.Plural(count, "rune")} · {French.Money(used.Sum(rune => rune.Count * (rune.Price ?? 0)))}{(missing > 0 ? $" · {French.MissingPrices(missing)}" : "")}";
+            return $"{French.Number(count)} {French.Plural(count, "rune")} · {French.AtLeast(French.Money(used.Sum(rune => rune.Count * (rune.Price ?? 0))), missing > 0)}";
         }
     }
 

@@ -132,11 +132,11 @@ public sealed class TrackingTests : IDisposable
     {
         log.Save(ACraft("a", 500));
         var row = Assert.Single(page.Ledgers.Shown);
-        Assert.Equal("Dépensé : craft 500 k", row.DetailsText);
+        Assert.Equal($"Niv. 60{Environment.NewLine}Dépensé : craft 500 k", row.DetailsText);
         row.Details.IsOpen = true;
 
         log.Save(ACraft("b", 700));
-        Assert.Equal(("Dépensé : craft 1\u202f200 k · 600 k / u", true), (page.Ledgers.Shown[0].DetailsText, page.Ledgers.Shown[0].Details.IsOpen));
+        Assert.Equal(($"Niv. 60{Environment.NewLine}Dépensé : craft 1\u202f200 k · 600 k / u", true), (page.Ledgers.Shown[0].DetailsText, page.Ledgers.Shown[0].Details.IsOpen));
     }
 
     [Fact]

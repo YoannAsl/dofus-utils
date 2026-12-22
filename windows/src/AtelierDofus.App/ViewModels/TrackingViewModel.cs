@@ -24,9 +24,9 @@ public sealed partial class RowDetails : ObservableObject
 public sealed record LedgerRow(GameItem Item, bool IsKnown, double Crafted, double Sold, double Shattered, double Stock, double? StockValue, double? StockUnitCost, double Spent, double CraftCost, double Smithmagic, double Bought, double? UnitCost, double Income, double NetRevenue, double? UnitSale, double RuneValue, int RuneMissing, double? Margin, double UncostedSales, double Balance, RowDetails Details)
 {
     public string Name => Item.Name;
-    public string? LevelText => Item.Level is { } level ? $"Niv. {level}" : null;
     public string DetailsText => string.Join(Environment.NewLine, new[]
     {
+        Item.Level is { } level ? $"Niv. {level}" : "",
         Line("Dépensé", Crafted > 0 ? $"craft {French.Money(CraftCost)}" : "", Smithmagic > 0 ? $"FM {French.Money(Smithmagic)}" : "", Bought > 0 ? $"achat {French.Money(Bought)}" : "", UnitCost is { } cost && Crafted > 1 ? $"{French.Money(cost)} / u" : ""),
         Line("Encaissé", Sold > 0 ? $"ventes {French.Money(NetRevenue)}" : "", UnitSale is { } sale && Sold > 1 ? $"{French.Money(sale)} / u" : "", Shattered > 0 ? $"runes {French.Money(RuneValue)}" : "", RuneMissing > 0 ? French.MissingPrices(RuneMissing) : ""),
         Line("Stock", StockValue is > 0 and var value ? $"≈ {French.Money(value)} au prix HDV" : ""),

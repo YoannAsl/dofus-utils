@@ -77,22 +77,19 @@
                 <DataGrid AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MinRowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Bilan par objet" views:Table.Details="Details.IsOpen" views:Table.Rows="{Binding Ledgers}" Visibility="{Binding IsChecked, ElementName=ShowsLedgers, Converter={StaticResource VisibleWhenTrue}}">
                     <DataGrid.RowDetailsTemplate>
                         <DataTemplate>
-                            <TextBlock Margin="80,0,12,10" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding DetailsText}" />
+                            <TextBlock Margin="70,0,12,10" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding DetailsText}" />
                         </DataTemplate>
                     </DataGrid.RowDetailsTemplate>
                     <DataGrid.Columns>
                         <DataGridTemplateColumn Width="*" MinWidth="170" Header="Objet" SortMemberPath="Name">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <DockPanel Margin="4,6,8,6" VerticalAlignment="Center">
-                                        <ToggleButton Margin="0,0,6,0" AutomationProperties.Name="{Binding Name, StringFormat='Détail · {0}'}" IsChecked="{Binding Details.IsOpen}" IsEnabled="{Binding HasDetails}" Style="{StaticResource DetailsToggle}" ToolTip="Détail" />
-                                        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                        <StackPanel VerticalAlignment="Center">
-                                            <Button HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
-                                            </Button>
-                                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding LevelText}" Visibility="{Binding LevelText, Converter={StaticResource VisibleWhenPresent}}" />
-                                        </StackPanel>
+                                    <DockPanel Margin="2,6,4,6" VerticalAlignment="Center">
+                                        <ToggleButton Width="28" Margin="0,0,4,0" AutomationProperties.Name="{Binding Name, StringFormat='Détail · {0}'}" IsChecked="{Binding Details.IsOpen, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasDetails}" Style="{StaticResource DetailsToggle}" ToolTip="Détail" />
+                                        <Image Width="28" Height="28" Margin="0,0,8,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
+                                        <Button HorizontalAlignment="Left" VerticalAlignment="Center" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
+                                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                                        </Button>
                                     </DockPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
@@ -124,7 +121,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="76" MinWidth="70" Header="Stock" views:Table.HoldsNumbers="True" SortMemberPath="Stock">
+                        <DataGridTemplateColumn Width="66" MinWidth="60" Header="Stock" views:Table.HoldsNumbers="True" SortMemberPath="Stock">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
@@ -133,7 +130,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="106" MinWidth="100" Header="Dépensé" views:Table.HoldsNumbers="True" SortMemberPath="Spent">
+                        <DataGridTemplateColumn Width="100" MinWidth="96" Header="Dépensé" views:Table.HoldsNumbers="True" SortMemberPath="Spent">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
@@ -142,7 +139,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="106" MinWidth="100" Header="Encaissé" views:Table.HoldsNumbers="True" SortMemberPath="Income">
+                        <DataGridTemplateColumn Width="100" MinWidth="96" Header="Encaissé" views:Table.HoldsNumbers="True" SortMemberPath="Income">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
