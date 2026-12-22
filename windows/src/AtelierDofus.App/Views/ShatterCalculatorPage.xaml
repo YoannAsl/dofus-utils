@@ -123,11 +123,11 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="100" Header="Rune">
+                        <DataGridTemplateColumn Width="110" Header="Rune">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="4,0" VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding GivesRune, Converter={StaticResource VisibleWhenTrue}}">
-                                        <Image Width="24" Height="24" Margin="0,0,8,0" Source="{Binding Rune.Img, Converter={StaticResource ItemIcon}}" />
+                                        <Image Width="24" Height="24" Margin="0,0,4,0" Source="{Binding Rune.Img, Converter={StaticResource ItemIcon}}" />
                                         <TextBlock VerticalAlignment="Center" Text="{Binding Rune.ShortName}" />
                                     </StackPanel>
                                 </DataTemplate>
