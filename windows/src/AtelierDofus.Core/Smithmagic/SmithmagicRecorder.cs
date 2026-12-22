@@ -99,8 +99,7 @@ public sealed class SmithmagicRecorder(SmithmagicSessionStore sessions, TradeLog
         var open = sessions.Find(tracked.SessionId) ?? sessions.All.FirstOrDefault(session => tracked.Item is not null && session.Item?.Id == tracked.Item.Id);
         var session = open ?? new SmithmagicSession(Guid.NewGuid().ToString(), SiteDate.Now(clock ?? TimeProvider.System), tracked.Forge.Name, tracked.Item, []);
         foreach (var use in uses) session = session.Using(use.RuneId, session.CountOf(use.RuneId) + use.Count);
-        if (open is null) session = session with { Runes = [.. session.Runes.Where(rune => rune.Count > 0)] };
-        if (session.Runes.Count == 0) return;
+        if (open is null && session.Runes.Count == 0) return;
         tracked.SessionId = session.Id;
         sessions.Save(session);
     }

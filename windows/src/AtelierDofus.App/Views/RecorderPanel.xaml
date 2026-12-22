@@ -71,7 +71,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <Image Width="24" Height="24" HorizontalAlignment="Left" Source="{Binding Rune.Img, Converter={StaticResource ItemIcon}}" />
                                                 <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Rune.ShortName}" />
-                                                <TextBox Grid.Column="2" AutomationProperties.Name="{Binding Rune.Name, StringFormat=Quantité · {0}}" Text="{Binding Count, UpdateSourceTrigger=PropertyChanged}" />
+                                                <TextBox Grid.Column="2" AutomationProperties.Name="{Binding Rune.Name, StringFormat=Quantité · {0}}" Text="{Binding Count, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.Command="{Binding FinishCountCommand}" />
                                                 <views:PriceBox Grid.Column="3" Margin="12,0" AutomationProperties.Name="{Binding Rune.Name, StringFormat=Prix unitaire · {0}}" Price="{Binding Price}" Visibility="{Binding IsFrozen, Converter={StaticResource VisibleWhenFalse}}" />
                                                 <TextBlock Grid.Column="3" Margin="12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding FrozenText}" ToolTip="Prix gardé de l’enregistrement" Visibility="{Binding IsFrozen, Converter={StaticResource VisibleWhenTrue}}" />
                                                 <TextBlock Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding CostText}" />

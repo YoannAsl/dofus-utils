@@ -10,9 +10,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AtelierDofus.App.ViewModels;
 
-public sealed class UsedRuneViewModel(RecorderViewModel recorder, string sessionId, SessionRune use) : ObservableObject
+public sealed partial class UsedRuneViewModel(RecorderViewModel recorder, string sessionId, SessionRune use) : ObservableObject
 {
     private SessionRune use = use;
+    private string? unfinishedCount;
 
     public Rune Rune { get; } = GameData.SmithmagicRune(use.RuneId)!;
     public bool IsFrozen => use.FrozenPrice is not null;
@@ -22,11 +23,12 @@ public sealed class UsedRuneViewModel(RecorderViewModel recorder, string session
 
     public string Count
     {
-        get => $"{use.Count}";
+        get => unfinishedCount ?? $"{use.Count}";
         set
         {
-            if (value.Trim() == "0") recorder.SetCount(sessionId, use.RuneId, 0);
-            else if (FormNumbers.Quantity(value) is { } count) recorder.SetCount(sessionId, use.RuneId, count);
+            var count = FormNumbers.Quantity(value);
+            unfinishedCount = count is null ? value : null;
+            if (count is not null) recorder.SetCount(sessionId, use.RuneId, count.Value);
         }
     }
 
@@ -34,6 +36,15 @@ public sealed class UsedRuneViewModel(RecorderViewModel recorder, string session
     {
         get => recorder.Book.Get(Rune.ToItem());
         set => recorder.Book.Set(Rune.ToItem(), value);
+    }
+
+    [RelayCommand]
+    private void FinishCount()
+    {
+        if (unfinishedCount is not { } typed) return;
+        unfinishedCount = null;
+        OnPropertyChanged(nameof(Count));
+        if (typed.Trim() is "" or "0") recorder.RemoveRune(sessionId, use);
     }
 
     public void Receive(SessionRune latest)
@@ -196,6 +207,17 @@ public sealed partial class RecorderViewModel : ObservableObject, IDisposable
     public void SetCount(string sessionId, long runeId, long count)
     {
         if (sessions.Find(sessionId) is { } session) sessions.Save(session.Using(runeId, count));
+    }
+
+    public void RemoveRune(string sessionId, SessionRune use)
+    {
+        SetCount(sessionId, use.RuneId, 0);
+        notifications.Show($"{GameData.SmithmagicRune(use.RuneId)!.ShortName} retirée.", () => PutBack(sessionId, use));
+    }
+
+    private void PutBack(string sessionId, SessionRune use)
+    {
+        if (sessions.Find(sessionId) is { } session) sessions.Save(session with { Runes = [.. session.Runes.Where(rune => rune.RuneId != use.RuneId), use] });
     }
 
     public void SaveAsTrade(SmithmagicSession session)
