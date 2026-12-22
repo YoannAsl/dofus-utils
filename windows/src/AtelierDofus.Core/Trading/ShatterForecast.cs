@@ -16,6 +16,10 @@ public sealed record ShatterForecast(IReadOnlyList<ShatterRow> Rows, int Missing
 
     public ShatterOption? Best => Options.Count > 0 ? Options[0] : null;
 
+    public double? KnownWithoutFocus => TotalWithoutFocus ?? (Rows.Any(row => row.WithoutFocus.Kamas is not null) ? Rows.Sum(row => row.WithoutFocus.Kamas ?? 0) : null);
+
+    public ShatterOption? BestKnown => Best ?? (KnownWithoutFocus is not { } known ? null : Ranked(Rows, known)[0]);
+
     public static ShatterForecast Of(int level, double coefficient, IReadOnlyList<ShatterInput> lines)
     {
         var factor = coefficient / 100;
@@ -33,12 +37,17 @@ public sealed record ShatterForecast(IReadOnlyList<ShatterRow> Rows, int Missing
         var missing = lines.Count(line => line is { IsMalus: false, Price: null });
         if (missing > 0) return new(rows, missing, null, []);
         var withoutFocus = rows.Sum(row => row.WithoutFocus.Kamas ?? 0);
-        var focused = rows.Index().Where(row => row.Item.WithFocus.Kamas is not null).Select(row => new ShatterOption(row.Index, row.Item.WithFocus.Kamas!.Value));
-        return new(rows, 0, withoutFocus, [.. focused.Prepend(new(null, withoutFocus)).OrderByDescending(option => option.Value)]);
+        return new(rows, 0, withoutFocus, Ranked(rows, withoutFocus));
     }
 
     public static double? BreakEvenCoefficient(long cost, double coefficient, double bestValue) =>
         cost > 0 && coefficient > 0 && bestValue > 0 ? Rounding.Whole(cost * coefficient / bestValue) : null;
+
+    private static IReadOnlyList<ShatterOption> Ranked(IReadOnlyList<ShatterRow> rows, double withoutFocus)
+    {
+        var focused = rows.Index().Where(row => row.Item.WithFocus.Kamas is not null).Select(row => new ShatterOption(row.Index, row.Item.WithFocus.Kamas!.Value));
+        return [.. focused.Prepend(new(null, withoutFocus)).OrderByDescending(option => option.Value)];
+    }
 
     private static ShatterYield Yield(double? runes, long? price) => new(runes, runes is { } count && price is { } unit ? Rounding.Whole(count * unit) : null);
 }

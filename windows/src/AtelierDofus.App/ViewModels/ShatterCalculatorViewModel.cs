@@ -21,6 +21,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
 {
     private const double UsualCoefficient = 100;
     private const int RankedOptions = 3;
+    private const int NamedRunes = 3;
     private const int UpscaleBelowWidth = 2400;
     private static readonly int[] CaptureUpscales = [3, 2];
 
@@ -88,27 +89,34 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
         }
     }
 
-    public string BestText => Forecast?.Best is { } best ? French.Money(best.Value) : "–";
+    public bool IsIncomplete => Forecast is { Missing: > 0 };
+    public string BestText => Forecast?.BestKnown is { } best ? French.AtLeast(French.Money(best.Value), IsIncomplete) : "–";
     public string BestNote => Forecast switch
     {
         null => "Renseigne le coefficient.",
-        { Best: { } best } => best.FocusedLine is { } index ? $"Focus {ActiveLines[index].Label}" : "Sans focus",
+        { BestKnown: { } best } => best.FocusedLine is { } index ? $"Focus {ActiveLines[index].Label}" : "Sans focus",
         _ => "Renseigne le prix des runes.",
     };
-    public double? Profit => Forecast?.Best is { } best && Price is { } cost ? best.Value - cost : null;
+    public double? Profit => Forecast?.BestKnown is { } best && Price is { } cost ? best.Value - cost : null;
     public string? ProfitNote => HasItem && Price is null ? "Renseigne le prix de l’objet." : null;
-    public string BreakEvenText => BreakEven is { } coefficient ? $"{French.Number((long)coefficient)} %" : "–";
-    public string? BreakEvenNote => BreakEven is not { } coefficient ? null : Coefficient >= coefficient ? "Le coefficient actuel est rentable." : "Le coefficient actuel n’est pas rentable.";
+    public string BreakEvenText => BreakEven is { } coefficient ? $"{(IsIncomplete ? "≤ " : "")}{French.Number((long)coefficient)} %" : "–";
+    public string? BreakEvenNote => BreakEven is not { } coefficient ? null
+        : Coefficient >= coefficient ? "Le coefficient actuel est rentable."
+        : IsIncomplete ? "À confirmer avec les prix manquants."
+        : "Le coefficient actuel n’est pas rentable.";
+    public ShatterLineViewModel? FirstUnpriced => Lines.FirstOrDefault(IsUnpriced);
+    public string? MissingText => Lines.Where(IsUnpriced).Select(line => line.Rune!.ShortName).ToList() is { Count: > 0 } runes ? $"{French.MissingPrices(runes.Count)} : {string.Join(", ", runes.Take(NamedRunes))}{(runes.Count > NamedRunes ? "…" : "")}" : null;
     public string TotalText => Forecast switch
     {
         null => "Coefficient requis",
         { TotalWithoutFocus: { } total } => French.Money(total),
+        { KnownWithoutFocus: { } known } => $"{French.AtLeast(French.Money(known), true)} · {French.MissingPrices(Forecast.Missing)}",
         _ => $"Prix requis · {French.MissingPrices(Forecast.Missing)}",
     };
     public int? TotalRank => RankOf(null);
 
     private double? Coefficient => FormNumbers.Coefficient(CoefficientText);
-    private double? BreakEven => Forecast?.Best is { } best && Price is { } cost && Coefficient is { } coefficient ? ShatterForecast.BreakEvenCoefficient(cost, coefficient, best.Value) : null;
+    private double? BreakEven => Forecast?.BestKnown is { } best && Price is { } cost && Coefficient is { } coefficient ? ShatterForecast.BreakEvenCoefficient(cost, coefficient, best.Value) : null;
     private List<ShatterLineViewModel> ActiveLines => [.. Lines.Where(line => line.HasRune)];
 
     public async Task ReadImageAsync(PixelImage image)
@@ -248,19 +256,21 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
             if (line.IsExo) line.OfferExos(used);
         }
         ShowFocusChoices(active);
-        foreach (var name in new[] { nameof(Price), nameof(BestText), nameof(BestNote), nameof(Profit), nameof(ProfitNote), nameof(BreakEvenText), nameof(BreakEvenNote), nameof(TotalText), nameof(TotalRank) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(Price), nameof(IsIncomplete), nameof(MissingText), nameof(BestText), nameof(BestNote), nameof(Profit), nameof(ProfitNote), nameof(BreakEvenText), nameof(BreakEvenNote), nameof(TotalText), nameof(TotalRank) }) OnPropertyChanged(name);
         isRefreshing = false;
     }
 
     private void ShowFocusChoices(List<ShatterLineViewModel> active)
     {
-        var without = new FocusChoice(null, Forecast?.TotalWithoutFocus is { } total ? $"Sans focus · {French.Money(total)}" : "Sans focus");
+        var without = new FocusChoice(null, Forecast?.KnownWithoutFocus is { } total ? $"Sans focus · {French.AtLeast(French.Money(total), IsIncomplete)}" : "Sans focus");
         var choices = new List<FocusChoice> { without };
         choices.AddRange(active.Where(line => line is { IsMalus: false, IsExo: false }).Select(line => new FocusChoice(line, $"Focus {line.Label}{(line.Row?.WithFocus.Kamas is { } kamas ? $" · {French.Money(kamas)}" : "")}")));
         FocusChoices = choices;
-        var best = Forecast?.Best?.FocusedLine is { } index ? active[index] : null;
+        var best = Forecast?.BestKnown?.FocusedLine is { } index ? active[index] : null;
         Focus = (chosenFocus is null ? null : choices.Find(choice => choice.Line == chosenFocus.Line)) ?? choices.Find(choice => choice.Line == best);
     }
+
+    private static bool IsUnpriced(ShatterLineViewModel line) => line is { GivesRune: true, Price: null };
 
     private int? RankOf(int? focusedLine)
     {

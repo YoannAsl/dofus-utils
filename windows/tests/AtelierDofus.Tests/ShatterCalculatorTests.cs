@@ -105,9 +105,29 @@ public sealed class ShatterCalculatorTests : IDisposable
         var exo = page.Lines[2];
         Assert.DoesNotContain(exo.ExoChoices, rune => rune.Id is VitalityRune or StrengthRune);
         exo.Rune = exo.ExoChoices.First(rune => rune.Effect!.Label == "PA");
-        Assert.Equal("Prix requis · 1 prix manquant", page.TotalText);
+        Assert.EndsWith(" k · 1 prix manquant", page.TotalText);
         page.RemoveExoCommand.Execute(exo);
         Assert.Equal(2, page.Lines.Count);
+    }
+
+    [Fact]
+    public void A_missing_rune_price_leaves_a_lower_bound_and_is_named()
+    {
+        prices.Set(7, 1_000_000);
+        page.Picker.PickCommand.Execute(Ring);
+        var complete = (page.Forecast!.Rows[1].WithFocus.Kamas, page.BestText);
+        Assert.Equal((false, null), (page.IsIncomplete, page.MissingText));
+
+        prices.Set(VitalityRune, null);
+        Assert.Equal((true, "1 prix manquant : Vi", page.Lines[0]), (page.IsIncomplete, page.MissingText, page.FirstUnpriced));
+        Assert.Equal(($"≥ {complete.BestText}", "Focus Force", complete.Kamas - 1_000_000), (page.BestText, page.BestNote, page.Profit));
+        Assert.StartsWith("≤ ", page.BreakEvenText);
+        Assert.Equal("À confirmer avec les prix manquants.", page.BreakEvenNote);
+        Assert.StartsWith("≥ ", page.TotalText);
+        Assert.Null(page.Lines[1].Rank);
+
+        prices.Set(StrengthRune, null);
+        Assert.Equal(("–", "Prix requis · 2 prix manquants", "2 prix manquants : Vi, Fo"), (page.BestText, page.TotalText, page.MissingText));
     }
 
     [Fact]

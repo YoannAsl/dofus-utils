@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using AtelierDofus.App.ViewModels;
 
@@ -20,6 +21,26 @@ public partial class ShatterCalculatorPage : UserControl
     private ShatterCalculatorViewModel Calculator => calculator!;
 
     private void OnExoAdded(object sender, RoutedEventArgs e) => Dispatcher.InvokeAsync(() => LineTable.ScrollIntoView(Calculator.Lines[^1]), DispatcherPriority.Background);
+
+    private void OnMissingPrice(object sender, RoutedEventArgs e)
+    {
+        if (Calculator.FirstUnpriced is not { } line) return;
+        LineTable.ScrollIntoView(line);
+        LineTable.UpdateLayout();
+        if (LineTable.ItemContainerGenerator.ContainerFromItem(line) is not DataGridRow row || PriceBoxIn(row) is not { } box) return;
+        box.BringIntoView();
+        box.Focus();
+    }
+
+    private static PriceBox? PriceBoxIn(DependencyObject parent)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if ((child as PriceBox ?? PriceBoxIn(child)) is { } box) return box;
+        }
+        return null;
+    }
 
     private void OnReadImage(object sender, RoutedEventArgs e) => this.ReadPickedImage();
 }

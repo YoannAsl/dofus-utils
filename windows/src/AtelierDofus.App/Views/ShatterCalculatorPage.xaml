@@ -52,12 +52,15 @@
                             <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Meilleur résultat" />
                             <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding BestText}" />
                             <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding BestNote}" />
+                                <Button HorizontalAlignment="Left" Click="OnMissingPrice" Style="{StaticResource LinkButton}" ToolTip="Saisir le premier prix manquant" Visibility="{Binding MissingText, Converter={StaticResource VisibleWhenPresent}}">
+                                    <TextBlock FontSize="12" Text="{Binding MissingText}" TextDecorations="Underline" TextWrapping="Wrap" />
+                                </Button>
                         </StackPanel>
                     </Border>
                     <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
                         <StackPanel>
                             <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Bénéfice" />
-                            <views:GainText FontSize="16" FontWeight="SemiBold" Value="{Binding Profit}" />
+                            <views:GainText FontSize="16" FontWeight="SemiBold" IsAtLeast="{Binding IsIncomplete}" Value="{Binding Profit}" />
                             <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ProfitNote}" />
                         </StackPanel>
                     </Border>

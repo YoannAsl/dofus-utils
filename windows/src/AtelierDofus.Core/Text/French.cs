@@ -13,6 +13,8 @@ public static class French
 
     public static string Money(double value) => $"{Number((long)Rounding.Whole(value))} k";
 
+    public static string AtLeast(string amount, bool isIncomplete) => isIncomplete ? $"≥ {amount}" : amount;
+
     public static string Gain(double value) => $"{(value > 0 ? "+" : "")}{Money(value)}";
 
     public static string Decimal(double value) => value.ToString("#,##0.##", Culture);
