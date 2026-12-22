@@ -50,7 +50,7 @@ public sealed record GameSaleMatch(IReadOnlyList<GameSale> Sales, IReadOnlyList<
                     linked.Add(noted.Id);
                     sales.Add(found with { State = GameSaleState.AlreadyNoted, TradeId = noted.Id });
                 }
-                else if (found.ToTrade(Guid.NewGuid().ToString()) is var trade && ComesFromStock(trade, [.. log.Trades, .. trades], log.Shatters))
+                else if (earlier is null && found.ToTrade(Guid.NewGuid().ToString()) is var trade && ComesFromStock(trade, [.. log.Trades, .. trades], log.Shatters))
                 {
                     trades.Add(trade);
                     sales.Add(found with { State = GameSaleState.Added, TradeId = trade.Id });

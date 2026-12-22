@@ -72,6 +72,16 @@ public sealed class GameSaleStore(AtelierDatabase database, TradeLog log) : Shar
         log.Reload();
     }
 
+    public void PutBack(GameSaleMatch match)
+    {
+        Write(() =>
+        {
+            foreach (var trade in match.Trades) TradeLog.Upsert(Database, trade);
+            foreach (var sale in match.Added) Upsert(sale);
+        });
+        log.Reload();
+    }
+
     protected override IReadOnlyList<GameSale> Read() =>
         [.. Database.Query("SELECT value FROM settings WHERE substr(name, 1, $length) = $prefix ORDER BY name", row => JsonSerializer.Deserialize<GameSale>(row.GetString(0))!, ("$length", Prefix.Length), ("$prefix", Prefix))];
 

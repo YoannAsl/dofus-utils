@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using AtelierDofus.App.ViewModels;
 
 namespace AtelierDofus.App.Views;
@@ -7,6 +8,11 @@ namespace AtelierDofus.App.Views;
 public partial class TrackingPage : UserControl
 {
     public TrackingPage() => InitializeComponent();
+
+    private void OnWaitingSaleHandled(object sender, RoutedEventArgs e) => FormFocus.WhenReady(this, () =>
+    {
+        if (!WaitingSales.MoveFocus(new(FocusNavigationDirection.First)) || !WaitingSales.IsKeyboardFocusWithin) (ShowsLedgers.IsChecked == true ? ShowsLedgers : ShowsHistory).Focus();
+    });
 
     private void OnDelete(object sender, RoutedEventArgs e)
     {

@@ -197,9 +197,13 @@ public sealed class SalesHistoryTests : IDisposable
         Assert.Equal((2, 1), (match.Added.Count, match.Waiting.Count));
         Assert.Empty(await ShowAsync(Screenshot));
 
-        Craft(Shoes, 1);
-        Assert.Single(Assert.IsType<SalesOutcome.Handled>(Assert.Single(await ShowAsync(Screenshot))).Match.Added);
-        Assert.Equal((3, 0), (GameSales().Count, sales.All.Count(sale => sale.State == GameSaleState.Waiting)));
+        sales.TakeBack(match.Added);
+        Assert.Empty(await ShowAsync(Screenshot));
+        Assert.Empty(GameSales());
+
+        NoteByHand(Shoes, match.Waiting[0].Row.Amount, "2026-12-22T16:20:00.000Z");
+        Assert.Single(Assert.IsType<SalesOutcome.Handled>(Assert.Single(await ShowAsync(Screenshot))).Match.AlreadyNoted);
+        Assert.Equal((1, 0), (GameSales().Count, sales.All.Count(sale => sale.State == GameSaleState.Waiting)));
     }
 
     [Fact]

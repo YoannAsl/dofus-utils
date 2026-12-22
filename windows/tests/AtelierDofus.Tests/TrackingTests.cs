@@ -99,8 +99,14 @@ public sealed class TrackingTests : IDisposable
         Assert.Equal((1, 0, 2440.0), Assert.Single(page.Ledgers.Shown) is var row ? (row.Sold, row.Stock, row.Balance) : default);
         Assert.Equal(["Vente", "Craft"], page.History.Shown.Select(entry => entry.KindLabel));
 
+        Assert.Equal("Lue dans le jeu · 09:00", page.History.Shown[0].Note);
+
         sales.TakeBack(match.Added);
         Assert.Equal("Craft", Assert.Single(page.History.Shown).KindLabel);
+        Assert.Empty(sales.Handle([Seen("2026-12-01T09:00", 3000)], showsWholeList: true).Sales);
+        sales.PutBack(match);
+        Assert.Equal(["Vente", "Craft"], page.History.Shown.Select(entry => entry.KindLabel));
+        Assert.Empty(sales.Handle([Seen("2026-12-01T09:00", 3000)], showsWholeList: true).Sales);
     }
 
     [Fact]
@@ -113,7 +119,7 @@ public sealed class TrackingTests : IDisposable
         Assert.Equal("1 vente déjà notée", match.Heading());
 
         var noted = page.History.Shown[0];
-        Assert.Equal((true, "Vente du jeu du 01/12 à 09:00"), (noted.WasAlreadyNoted, noted.Note));
+        Assert.Equal((true, "Déjà notée · 01/12 à 09:00"), (noted.WasAlreadyNoted, noted.Note));
         page.AddAnotherCommand.Execute(noted);
         Assert.Equal((2, false), (log.Trades.Count(trade => trade.Kind == TradeKind.Sale), page.History.Shown.Any(row => row.WasAlreadyNoted)));
 
@@ -127,7 +133,7 @@ public sealed class TrackingTests : IDisposable
         log.Save(ACraft("a", 500));
         var match = sales.Handle([Seen("2026-12-01T08:00", 3000), Seen("2026-12-01T09:00", 4000), Seen("2026-12-01T10:00", 5000)], showsWholeList: true);
         Assert.Equal(("1 vente ajoutée", "Anneau Brûlé, 3\u202f000 k · 2 à vérifier dans le suivi"), (match.Heading(), match.Details(unread: 0)));
-        Assert.Equal((2, "2 ventes du jeu sans craft en stock", "01/12 à 10:00 · 5\u202f000 k"), (page.WaitingSales.Count, page.WaitingSalesTitle, page.WaitingSales[0].Text));
+        Assert.Equal((2, "2 ventes à vérifier : plus de craft en stock", "01/12 à 10:00 · 5\u202f000 k"), (page.WaitingSales.Count, page.WaitingSalesTitle, page.WaitingSales[0].Text));
 
         page.AddWaitingCommand.Execute(page.WaitingSales[0]);
         Assert.Equal((1, 2), (page.WaitingSales.Count, log.Trades.Count(trade => trade.Kind == TradeKind.Sale)));

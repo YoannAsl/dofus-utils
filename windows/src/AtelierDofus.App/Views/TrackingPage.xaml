@@ -43,14 +43,17 @@
                         <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding WaitingSalesTitle}" />
                     </DockPanel>
                     <ScrollViewer MaxHeight="150" Margin="0,8,0,0" Focusable="False" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl AutomationProperties.Name="Ventes du jeu à vérifier" Focusable="False" ItemsSource="{Binding WaitingSales}">
+                        <ItemsControl x:Name="WaitingSales" Margin="0,0,14,0" AutomationProperties.Name="Ventes à vérifier" ButtonBase.Click="OnWaitingSaleHandled" Focusable="False" ItemsSource="{Binding WaitingSales}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="0,3">
-                                        <Button DockPanel.Dock="Right" AutomationProperties.Name="{Binding Name, StringFormat='Ignorer · {0}'}" Command="{Binding DataContext.IgnoreWaitingCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ignorer" />
-                                        <Button DockPanel.Dock="Right" Margin="12,0,8,0" AutomationProperties.Name="{Binding Name, StringFormat='Ajouter · {0}'}" Command="{Binding DataContext.AddWaitingCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ajouter" />
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button Margin="12,0,8,0" AutomationProperties.Name="{Binding Name, StringFormat='Ajouter · {0}'}" Command="{Binding DataContext.AddWaitingCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ajouter" />
+                                            <Button AutomationProperties.Name="{Binding Name, StringFormat='Ignorer · {0}'}" Command="{Binding DataContext.IgnoreWaitingCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ignorer" />
+                                        </StackPanel>
                                         <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding IconUrl, Converter={StaticResource ItemIcon}}" />
-                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run FontWeight="SemiBold" Text="{Binding Name, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Text, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Text="{Binding Text}" />
+                                        <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                                     </DockPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

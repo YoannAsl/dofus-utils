@@ -35,6 +35,7 @@ public sealed class CaptureCoordinator : IDisposable
 
     public event Action<SavedPrice>? Saved;
     public event Action<GameSaleMatch>? SalesHandled;
+    public event Action<GameSaleMatch>? SalesTakenBack;
     public event Action<string>? Failed;
     public event Action? ImageReadingStarted;
     public event Action? ImageNeedsReview;
@@ -105,6 +106,7 @@ public sealed class CaptureCoordinator : IDisposable
     {
         sales.TakeBack(match.Added);
         overlay.Hide();
+        SalesTakenBack?.Invoke(match);
     }
 
     public void Dispose() => Watch.Dispose();
@@ -127,6 +129,8 @@ public sealed class CaptureCoordinator : IDisposable
         }
         return Task.CompletedTask;
     }
+
+    public void PutBack(GameSaleMatch match) => sales.PutBack(match);
 
     private void HandleSales(SalesHistoryReading reading, PixelRect gameArea, PixelRect windowInGame)
     {
@@ -195,6 +199,8 @@ public static class CaptureWording
         : match.Waiting.Count > 0 ? $"{Sales(match.Waiting.Count)} à vérifier"
         : "Vente mal lue";
 
+    public static string TakenBack(this GameSaleMatch match) => $"{Sales(match.Added.Count)} {French.Plural(match.Added.Count, "annulée")}";
+
     public static string Details(this GameSaleMatch match, int unread)
     {
         var main = match.Added.Count > 0 ? match.Added : match.AlreadyNoted.Count > 0 ? match.AlreadyNoted : match.Waiting;
@@ -203,7 +209,7 @@ public static class CaptureWording
             main.Count == 0 ? "" : main is [var only] ? $"{only.Item.Name}, {French.Money(only.Row.Amount)}" : French.Money(main.Sum(sale => sale.Row.Amount)),
             match.Added.Count > 0 && match.AlreadyNoted.Count > 0 ? $"{French.Number(match.AlreadyNoted.Count)} déjà {French.Plural(match.AlreadyNoted.Count, "notée")}" : "",
             match.Waiting.Count > 0 && main != match.Waiting ? $"{French.Number(match.Waiting.Count)} à vérifier dans le suivi" : "",
-            match.Waiting.Count > 0 && main == match.Waiting ? "plus de stock, à vérifier dans le suivi" : "",
+            match.Waiting.Count > 0 && main == match.Waiting ? "plus de craft en stock, à voir dans le suivi" : "",
             unread > 0 ? $"{French.Number(unread)} {French.Plural(unread, "ligne")} mal {French.Plural(unread, "lue")}, non {French.Plural(unread, "ajoutée")}" : "",
         }.Where(part => part.Length > 0));
     }

@@ -85,6 +85,7 @@ public partial class App : Application
         var coordinator = Own(new CaptureCoordinator(reader, capture, new SalesCapture(gameSales, log, names.Catalogue, settings), gameSales, overlay, Dispatcher));
         coordinator.Saved += saved => notifications.Show(saved.Summary(), () => coordinator.Undo(saved));
         coordinator.SalesHandled += match => notifications.Show(match.Heading(), match.Added.Count > 0 ? () => coordinator.Undo(match) : null);
+        coordinator.SalesTakenBack += match => notifications.Show(match.TakenBack(), () => coordinator.PutBack(match));
         coordinator.Failed += message => notifications.Show(message);
         hotkey.Pressed += () => _ = coordinator.CaptureGameAsync();
 

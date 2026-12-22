@@ -41,6 +41,7 @@ internal sealed class SalesHistoryFollower(IScreenTextReader reader, TimeProvide
         var rough = await reader.ReadAsync(frame, open.Region, 1, cancellation).ConfigureAwait(false);
         if (SalesHistoryParser.FindTable(rough) is not { } table || !RegionOf(table, rough).Intersect(frame.Bounds).IsNearly(open.Region)) return Close();
         var reading = await ReadAsync(frame, open.Region, cancellation).ConfigureAwait(false);
+        reader.ReleaseBuffers();
         var ended = clock.GetUtcNow();
         nextRead = ended + TimeSpan.FromTicks(Math.Clamp((ended - started).Ticks * PauseFactor, ShortestPause.Ticks, LongestPause.Ticks));
         open.IsRead = true;
