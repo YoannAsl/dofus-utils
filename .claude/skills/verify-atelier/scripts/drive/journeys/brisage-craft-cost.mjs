@@ -70,21 +70,31 @@ export default async function ({ page, base, step, shot, aria, storage, save, ch
   check(!(await storage(PRICES_KEY))?.[itemId], "the log form does not save a price for the item");
   await shot("log-prefilled");
 
-  step(`Pick "${ITEM}" in the calculator: its price fills with the craft cost and is saved`);
+  step(`Pick "${ITEM}" in the calculator: the profit is counted against the craft cost, and no price is saved`);
   await page.goto(`${base}/brisage`);
   await pickEquipment(page, "Objet à briser");
-  await page.waitForFunction((value) => document.querySelector("#shatterPrice")?.value === value, String(craftCost), { timeout: 20_000 });
-  check((await page.locator("#shatterPrice").inputValue()) === String(craftCost), `#shatterPrice is ${craftCost}`);
-  await shot("calculator-prefilled");
+  const runes = page.getByRole("table", { name: "Runes par caractéristique" });
+  const runePrices = runes.getByRole("textbox", { name: /^Prix HDV .* \(kamas par unité\)$/ });
+  await runePrices.first().waitFor({ timeout: 20_000 });
+  const runeCount = await runePrices.count();
+  for (let index = 0; index < runeCount; index++) {
+    await runePrices.nth(index).fill("100");
+    await runePrices.nth(index).press("Tab");
+  }
+  const basis = page.getByText(/^Par rapport au coût de craft : /);
+  await basis.waitFor({ timeout: 20_000 });
+  const basisText = (await basis.textContent()) ?? "";
+  check(Number(basisText.replace(/[^\d]/g, "")) === craftCost, `the profit reads "${basisText.trim()}"`);
+  check((await page.locator("#shatterPrice").inputValue()) === "", "#shatterPrice stays empty");
+  check(!(await storage(PRICES_KEY))?.[itemId], "the calculator does not save a price for the item");
+  await shot("calculator-craft-cost");
 
-  step("Reload: the saved price survives and shows again");
-  await page.reload();
-  await page.getByLabel("Objet à briser").waitFor();
+  step("Type a price: it is saved and replaces the craft cost");
+  await page.locator("#shatterPrice").fill("1234");
+  await page.locator("#shatterPrice").press("Tab");
+  await basis.waitFor({ state: "hidden" });
   const prices = await storage(PRICES_KEY);
   await save("item-prices.json", prices);
-  check(prices?.[itemId] === craftCost, `${PRICES_KEY}[${itemId}] is ${craftCost} after reload`);
-  await pickEquipment(page, "Objet à briser");
-  await page.waitForFunction((value) => document.querySelector("#shatterPrice")?.value === value, String(craftCost), { timeout: 20_000 });
-  check(true, `after reload, picking the item again shows ${craftCost} in #shatterPrice`);
-  await shot("after-reload");
+  check(prices?.[itemId] === 1234, `${PRICES_KEY}[${itemId}] is 1234`);
+  await shot("calculator-typed-price");
 }
