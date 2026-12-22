@@ -18,7 +18,7 @@
             <TextBlock Margin="0,2,0,8" Style="{StaticResource Secondary}" Text="Une sauvegarde est faite chaque jour, et avant chaque import ou effacement." />
             <Button Command="{Binding OpenDataFolderCommand}" Content="Ouvrir le dossier" />
 
-            <TextBlock Margin="0,32,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="Données issues de DofusDB. Utilisation soumise à la LPNC-IA 1.0. Les calculs excluent les taxes HDV." />
+            <TextBlock Margin="0,32,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="Données issues de DofusDB. Utilisation soumise à la LPNC-IA 1.0. Le calcul et le suivi des brisages ne retirent pas la taxe HDV de 2 %." />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

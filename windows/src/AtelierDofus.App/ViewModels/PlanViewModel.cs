@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using AtelierDofus.Core.Breeding;
 using AtelierDofus.Core.Storage;
+using AtelierDofus.Core.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -205,7 +206,7 @@ public sealed partial class PlanViewModel : ObservableObject
         if (plan.Unmatched > 0) cards.Add(new PlanRemark($"{BreedingText.Counted(plan.Unmatched, "tentative")} du plan sans monture libre pour la faire : recalcule après les naissances."));
         if (plan.Rebalance.Count > 0 || plan.RebalanceNote is not null)
         {
-            cards.Add(new AddedG1s(plan.RebalanceNote, [.. plan.Rebalance.Select(line => new AddedG1(family.Colour(line.NodeId)?.Label ?? line.NodeId, CountText(line.Females), CountText(line.Males), line.Why))]));
+            cards.Add(new AddedG1s(plan.RebalanceNote is { } note ? French.WithCurlyApostrophes(note) : null, [.. plan.Rebalance.Select(line => new AddedG1(family.Colour(line.NodeId)?.Label ?? line.NodeId, CountText(line.Females), CountText(line.Males), French.WithCurlyApostrophes(line.Why)))]));
         }
         if (plan.Impures.Count > 0) cards.Add(new ImpureG1s($"G1 impures au repos ({plan.Impures.Count})", [.. plan.Impures.Select(impure => MountNameViewModel.Of(impure.Code, family))]));
         notes = cards;

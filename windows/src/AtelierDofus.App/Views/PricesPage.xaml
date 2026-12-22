@@ -19,7 +19,7 @@
                 </Button>
                 <StackPanel>
                     <TextBlock Style="{StaticResource PageTitle}" Text="Prix" />
-                    <TextBlock Margin="0,2,0,0" Style="{StaticResource Secondary}" Text="Clique sur un nom pour voir la recette." />
+                    <TextBlock Margin="0,2,0,0" Style="{StaticResource Secondary}" Text="Clique sur un nom pour voir sa recette et comparer vente, craft et brisage." />
                 </StackPanel>
             </DockPanel>
 

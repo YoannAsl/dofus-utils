@@ -17,8 +17,8 @@
                         <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Craft (dépense)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Craft}}">
                             <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE90F;" /><TextBlock Text="Craft (dépense)" /></StackPanel>
                         </RadioButton>
-                        <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Vente (recette)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Sale}}">
-                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BF;" /><TextBlock Text="Vente (recette)" /></StackPanel>
+                        <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Vente (revenu)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Sale}}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BF;" /><TextBlock Text="Vente (revenu)" /></StackPanel>
                         </RadioButton>
                         <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Brisage (runes)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Shatter}}">
                             <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8FD;" /><TextBlock Text="Brisage (runes)" /></StackPanel>
