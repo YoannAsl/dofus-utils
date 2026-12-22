@@ -94,8 +94,9 @@ public sealed partial class ShatterFormViewModel : ObservableObject
             var runes = ReadRunes([]);
             if (runes.Count == 0) return "Ajoute les runes obtenues pour voir le résultat.";
             var outcome = ShatterOutcome.Of(FormNumbers.Amount(UnitCost) ?? 0, FormNumbers.Quantity(Quantity) ?? 0, runes);
-            var missing = outcome.Missing > 0 ? $" ({French.MissingPrices(outcome.Missing)})" : "";
-            return $"Coût {French.Money(outcome.Cost)} · Runes {French.Money(outcome.Value)}{missing} · Bénéfice {French.Gain(outcome.Profit)}";
+            var isPartial = outcome.Missing > 0;
+            var missing = isPartial ? $" ({French.MissingPrices(outcome.Missing)})" : "";
+            return $"Coût {French.Money(outcome.Cost)} · Runes {French.AtLeast(French.Money(outcome.Value), isPartial)}{missing} · Bénéfice {French.AtLeast(French.Gain(outcome.Profit), isPartial)}";
         }
     }
 

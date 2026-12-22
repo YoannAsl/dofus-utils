@@ -65,6 +65,17 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public void A_shatter_with_an_unpriced_rune_shows_a_lower_bound()
+    {
+        prices.Set(VitalityRune, 10);
+        page.NoteShatter(Ring, 1, 100, null, [(GameData.SmithmagicRune(VitalityRune)!, 5), (GameData.SmithmagicRune(StrengthRune)!, 2)]);
+        Assert.Equal("Coût 100 k · Runes ≥ 50 k (1 prix manquant) · Bénéfice ≥ -50 k", page.Shatter.ResultText);
+
+        prices.Set(StrengthRune, 20);
+        Assert.Equal("Coût 100 k · Runes 90 k · Bénéfice -10 k", page.Shatter.ResultText);
+    }
+
+    [Fact]
     public void Explains_what_is_missing_and_saves_nothing()
     {
         page.Trade.Quantity = "0";

@@ -48,6 +48,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 - The two tables share one place, switched by « Bilan par objet » and « Historique ».
 - The form is closed until a kind is chosen under « Noter », and « Fermer » closes it.
 - Each item has one amount per column. The parts of an amount, the level and the sales without a noted craft open under the row. An income with unpriced runes starts with « ≥ ».
+- A brisage being noted with an unpriced rune shows its runes and its profit with « ≥ ».
 - Craft, sale and brisage say what was saved and can be undone.
 - A smithmagic that cannot be saved says why.
 - « Compléter les prix » opens the item in the Prix page.
