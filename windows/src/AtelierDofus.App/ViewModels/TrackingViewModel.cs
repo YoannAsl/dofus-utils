@@ -51,7 +51,7 @@ public sealed record HistoryRow(string Id, EntryKind Kind, string Date, GameItem
     public string KindLabel => Kind switch { EntryKind.Craft => "Craft", EntryKind.Smithmagic => "FM", EntryKind.Shatter => "Brisage", _ => "Vente" };
     public bool IsSmithmagic => Kind == EntryKind.Smithmagic;
     public string QuantityText => IsSmithmagic ? "–" : French.Number(Quantity);
-    public string AmountNote => Fees > 0 ? $"dont {French.Money(Fees)} de taxe" : RuneMissing > 0 ? French.MissingPrices(RuneMissing) : "";
+    public string AmountNote => Fees > 0 ? $"taxe {French.Money(Fees)}" : RuneMissing > 0 ? French.MissingPrices(RuneMissing) : "";
     public double? Unit => IsSmithmagic ? null : Math.Abs(Net) / Quantity;
     public string UnitText => Unit is { } unit ? French.Money(unit) : "–";
 

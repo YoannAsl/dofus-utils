@@ -23,6 +23,6 @@ public sealed class PageLayoutTests
 
         Assert.Equal(tableHeight, table.ActualHeight);
         Assert.Equal(scrolls, page.ActualHeight + 32 > height);
-        Assert.InRange(page.ActualWidth, 1, 1280);
+        Assert.InRange(page.ActualWidth, 1, 1120);
     });
 }

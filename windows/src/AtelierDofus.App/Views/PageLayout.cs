@@ -44,7 +44,7 @@ public sealed class PageScroller : ScrollViewer
 
 public sealed class PagePanel : DockPanel
 {
-    private const double LargestWidth = 1280;
+    private const double LargestWidth = 1120;
 
     public static readonly DependencyProperty ViewportHeightProperty = DependencyProperty.Register(nameof(ViewportHeight), typeof(double), typeof(PagePanel), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
