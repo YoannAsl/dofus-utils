@@ -78,6 +78,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 - With a rune price missing, the site shows no result. The app shows what is known with « ≥ » (« ≤ » for the break-even coefficient), names the missing runes, and ranks nothing until every price is there.
 - For an item without a price, the site saves its craft cost as its HDV price. The app only counts with it, says so next to the profit, and saves nothing: a craft cost is not a market price.
+- The coefficient is saved only when it was typed. The site also saves the default 100 when the field is left without a change.
 - A malus shows its sign in its value and its range, lowest first (-20 to -16). The site shows « 18 » between « -16 » and « -20 ». Both count a malus as giving no rune.
 
 ### Open points

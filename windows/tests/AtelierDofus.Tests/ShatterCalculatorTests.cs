@@ -73,6 +73,20 @@ public sealed class ShatterCalculatorTests : IDisposable
     }
 
     [Fact]
+    public void Only_a_typed_coefficient_is_saved_even_when_it_is_the_default()
+    {
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("100", page.CoefficientText);
+        page.RememberCoefficientCommand.Execute(null);
+        Assert.Null(log.CoefficientOf(7));
+
+        page.CoefficientText = "10";
+        page.CoefficientText = "100";
+        page.RememberCoefficientCommand.Execute(null);
+        Assert.Equal(100, log.CoefficientOf(7));
+    }
+
+    [Fact]
     public void Counts_the_craft_cost_of_an_unpriced_item_without_saving_it_as_its_price()
     {
         prices.Set(300, 40);

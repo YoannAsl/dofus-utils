@@ -187,7 +187,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
     [RelayCommand]
     private void RememberCoefficient()
     {
-        if (Item is not { } item || Coefficient is not { } coefficient || (!isCoefficientEdited && log.CoefficientOf(item.Id) is not null)) return;
+        if (Item is not { } item || Coefficient is not { } coefficient || !isCoefficientEdited) return;
         isCoefficientEdited = false;
         log.SaveCoefficient(item.Id, coefficient);
     }
