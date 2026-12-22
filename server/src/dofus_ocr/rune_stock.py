@@ -15,6 +15,7 @@ MIN_GLYPH_MARGIN = 0.03
 MAX_WORN_GLYPH_DISTANCE = 0.4
 MIN_WORN_GLYPH_MARGIN = 0.08
 FLAT_CELL_CONTRAST = 60
+MIN_OPAQUE_CONTRAST = 215
 
 DIGIT_HEIGHT = 0.0245
 FIRST_DIGIT_X = (0.272, 0.394, 0.515)
@@ -76,8 +77,27 @@ class _Blob:
 
 
 def read_stocks(image: Image.Image, geometry: TableGeometry, row_centers: list[float]) -> list[tuple[int | None, ...]]:
+    if row_centers and _is_faded(image, geometry, row_centers):
+        return [(None,) * len(FIRST_DIGIT_X) for _ in row_centers]
     aligned = _align_to_digits(image, geometry, row_centers)
     return [tuple(_read_cell(image, aligned, column, center) for column in range(len(FIRST_DIGIT_X))) for center in row_centers]
+
+
+def _is_faded(image: Image.Image, geometry: TableGeometry, row_centers: list[float]) -> bool:
+    span = geometry.span
+    left = max(0, round(geometry.modif_x + (FIRST_DIGIT_X[0] + CELL_LEFT) * span))
+    right = min(image.width, round(geometry.modif_x + TABLE_RIGHT * span))
+    top = max(0, round(min(row_centers) - CELL_HALF_HEIGHT * span))
+    bottom = min(image.height, round(max(row_centers) + CELL_HALF_HEIGHT * span))
+    if left >= right or top >= bottom:
+        return True
+    darkest, brightest = _least_channel(image.crop((left, top, right, bottom))).getextrema()
+    return brightest - darkest < MIN_OPAQUE_CONTRAST
+
+
+def _least_channel(image: Image.Image) -> Image.Image:
+    red, green, blue = image.convert("RGB").split()
+    return ImageChops.darker(ImageChops.darker(red, green), blue)
 
 
 def _align_to_digits(image: Image.Image, geometry: TableGeometry, row_centers: list[float]) -> TableGeometry:
@@ -134,8 +154,7 @@ def _digits_on_line(number: Image.Image, span: float) -> list[_Blob]:
 
 
 def _white_blobs(image: Image.Image) -> list[_Blob]:
-    red, green, blue = image.convert("RGB").split()
-    levels = ImageChops.darker(ImageChops.darker(red, green), blue)
+    levels = _least_channel(image)
     width = levels.width
     unseen = {index for index, level in enumerate(levels.tobytes()) if level >= WHITE_LEVEL and 0 < index % width < width - 1}
     blobs = []
