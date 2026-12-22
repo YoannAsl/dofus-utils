@@ -14,6 +14,23 @@
             </StackPanel>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type viewModels:G1Shopping}">
+            <Expander Margin="0,12,0,0" Header="{Binding Title}" IsExpanded="{Binding IsOpen}">
+                <ItemsControl AutomationProperties.Name="{Binding Title}" Focusable="False" ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock MinWidth="150" Margin="0,2,20,2"><Run FontWeight="SemiBold" Text="{Binding Colour, Mode=OneTime}" />  <Run FontFamily="Segoe UI Variable Text, Segoe UI Symbol" Text="{Binding Count, Mode=OneTime}" /></TextBlock>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Expander>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type viewModels:PlanRemark}">
             <TextBlock Margin="0,8" Style="{StaticResource Secondary}" Text="{Binding Text}" />
         </DataTemplate>
@@ -154,6 +171,15 @@
 
     <Grid>
         <DockPanel Visibility="{Binding HasPlan, Converter={StaticResource VisibleWhenTrue}}">
+            <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="16,8" Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" CornerRadius="8" Visibility="{Binding IsOutdated, Converter={StaticResource VisibleWhenTrue}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Command="{Binding Stable.ComputeCommand}" Content="{Binding Stable.RecomputeText}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock AutomationProperties.LiveSetting="Polite" Text="L’étable ou l’objectif a changé depuis ce calcul." TextWrapping="Wrap" />
+                        <TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Stable.Problem}" TextWrapping="Wrap" Visibility="{Binding Stable.Problem, Converter={StaticResource VisibleWhenPresent}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
             <DockPanel DockPanel.Dock="Top">
                 <CheckBox DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Content="Masquer les faits" IsChecked="{Binding HidesDone}" Visibility="{Binding HasPairings, Converter={StaticResource VisibleWhenTrue}}" />
                 <TextBlock VerticalAlignment="Center" Text="{Binding Summary}" TextWrapping="Wrap" />

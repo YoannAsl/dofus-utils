@@ -29,7 +29,11 @@ public sealed partial class BreedingViewModel : ObservableObject, IReadsSeveralI
         Names = new(new(stables, copy), watch, notifications);
         Names.PropertyChanged += (_, _) => ShowQueued();
         Fuels = new(prices, book);
-        pages = MountFamily.All.ToDictionary(family => family, family => new FamilyPages(new(family, stables, reader, notifications, () => ShowPlanOf(family)), new(family, stables), new(family)));
+        pages = MountFamily.All.ToDictionary(family => family, family =>
+        {
+            var stable = new StableViewModel(family, stables, reader, notifications, () => ShowPlanOf(family));
+            return new FamilyPages(stable, new(family, stables, stable), new(family));
+        });
         Family = MountFamily.Dragodinde;
     }
 

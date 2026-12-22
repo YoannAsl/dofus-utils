@@ -2,14 +2,27 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AtelierDofus.Core.Breeding;
+using AtelierDofus.Core.Text;
 
 namespace AtelierDofus.Core.Storage;
 
-public sealed record Stable(string Draft, BreedingObjective Objective, bool AvoidsObtained, IReadOnlyList<string> Obtained, StablePlan? Plan, IReadOnlyList<int> Done)
+public sealed record Stable(string Draft, BreedingObjective Objective, bool AvoidsObtained, IReadOnlyList<string> Obtained, StablePlan? Plan, IReadOnlyList<int> Done, string? PlanRequest = null)
 {
     public static Stable Empty { get; } = new("", BreedingObjective.Genetons, true, [], null, []);
 
     public IEnumerable<MountColour> MissingIn(MountFamily family) => family.Colours.Where(colour => colour.Generation >= 2 && !Obtained.Contains(colour.Id));
+
+    public StableRequest RequestFor(MountFamily family) =>
+        new(family, MountNames.ReadDraft(Draft, family).Codes, Objective, Objective == BreedingObjective.Success ? MissingIn(family).ToHashSet() : null, AvoidsObtained);
+
+    public bool IsPlanOutdated(MountFamily family)
+    {
+        if (Plan is not { } plan) return false;
+        var request = RequestFor(family);
+        if (PlanRequest is { } planned) return planned != request.Fingerprint();
+        var present = request.Names.CountBy(name => name).ToDictionary();
+        return plan.Pairings.SelectMany(pairing => pairing.Pair).CountBy(name => name).Any(name => present.GetValueOrDefault(name.Key) < name.Value);
+    }
 }
 
 public sealed class StableStore(AtelierDatabase database) : SharedTables<IReadOnlyDictionary<string, Stable>>(database)
@@ -41,7 +54,11 @@ public sealed class StableStore(AtelierDatabase database) : SharedTables<IReadOn
     public void SetDone(MountFamily family, int pairing, bool isDone) =>
         WriteField(family, "done", stable => JsonSerializer.Serialize(isDone ? stable.Done.Union([pairing]) : stable.Done.Except([pairing])));
 
-    public void SetPlan(MountFamily family, StablePlan plan) => Write(() => WritePlan(family, plan, []));
+    public void SetPlan(MountFamily family, StablePlan plan, StableRequest? request = null) => Write(() =>
+    {
+        WritePlan(family, plan, []);
+        if (request is not null) new SettingsStore(Database).Write(RequestSetting(family.Id), $"{TextHash.Of(TextOf(plan))} {request.Fingerprint()}");
+    });
 
     public void Clear(MountFamily family) => Write(() =>
     {
@@ -62,7 +79,8 @@ public sealed class StableStore(AtelierDatabase database) : SharedTables<IReadOn
             row.GetInt64(3) != 0,
             ListIn<string>(row.GetString(4)),
             row.IsDBNull(5) ? null : PlanIn(row.GetString(0), row.GetString(5)),
-            ListIn<int>(row.GetString(6))))).ToDictionary(row => row.Family, row => row.Stable);
+            ListIn<int>(row.GetString(6)),
+            row.IsDBNull(5) ? null : RequestOf(row.GetString(0), row.GetString(5))))).ToDictionary(row => row.Family, row => row.Stable);
 
     private StablePlan? PlanIn(string family, string text)
     {
@@ -71,6 +89,13 @@ public sealed class StableStore(AtelierDatabase database) : SharedTables<IReadOn
         plansRead[family] = (text, plan);
         return plan;
     }
+
+    private string? RequestOf(string family, string planText) =>
+        new SettingsStore(Database).Read(RequestSetting(family))?.Split(' ') is [var plan, var request] && plan == TextHash.Of(planText) ? request : null;
+
+    private static string RequestSetting(string family) => $"plan-request-{family}";
+
+    private static string TextOf(StablePlan plan) => JsonSerializer.Serialize(plan, Json);
 
     private static StablePlan? ParsePlan(string text)
     {
@@ -102,7 +127,7 @@ public sealed class StableStore(AtelierDatabase database) : SharedTables<IReadOn
 
     private void WritePlan(MountFamily family, StablePlan? plan, IReadOnlyList<int> done)
     {
-        Update(family, "plan", plan is null ? null : JsonSerializer.Serialize(plan, Json));
+        Update(family, "plan", plan is null ? null : TextOf(plan));
         Update(family, "done", JsonSerializer.Serialize(done));
     }
 

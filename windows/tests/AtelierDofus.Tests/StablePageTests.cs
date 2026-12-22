@@ -116,9 +116,9 @@ public sealed class StablePageTests : IDisposable
         await page.Stable.ComputeCommand.ExecuteAsync(null);
 
         Assert.Equal(BreedingTab.Plan, page.Tab);
-        var section = Assert.IsType<PlanSectionViewModel>(page.Plan.Rows[0]);
+        var section = page.Plan.Rows.OfType<PlanSectionViewModel>().Single();
         Assert.Equal(("0/2", "2 Orchidée-Pourpre"), (section.Progress, section.Targets));
-        var pairing = Assert.IsType<PairingViewModel>(page.Plan.Rows[1]);
+        var pairing = page.Plan.Rows.OfType<PairingViewModel>().First();
         Assert.Equal(("Orchidée-Pourpre", "42 %"), (pairing.Target, pairing.Chance));
         Assert.Equal("Mâle · Pourpre · capturé — cliquer pour copier", section.Pairings.First(row => row.Male.Name == "MPOPOSAUVSAUV").Male.ToolTip);
 
@@ -127,9 +127,52 @@ public sealed class StablePageTests : IDisposable
         page.Plan.HidesDone = true;
         Assert.DoesNotContain(pairing, page.Plan.Rows);
         section.Pairings[1].IsDone = true;
-        Assert.Equal([section, section.AllDone], page.Plan.Rows.Take(2));
+        Assert.Equal([section, section.AllDone], page.Plan.Rows.SkipWhile(row => row is G1Shopping).Take(2));
         page.Plan.HidesDone = false;
-        Assert.Equal([section, .. section.Pairings], page.Plan.Rows.Take(3));
+        Assert.Equal([section, .. section.Pairings], page.Plan.Rows.SkipWhile(row => row is G1Shopping).Take(3));
+    }
+
+    [Fact]
+    public async Task Says_when_the_stable_or_the_aim_changed_since_the_plan()
+    {
+        page.Stable.Draft = "MPOPOSAUVSAUV FORORSAUVSAUV MORORSAUVSAUV FPOPOSAUVSAUV";
+        await page.Stable.ComputeCommand.ExecuteAsync(null);
+        page.Plan.Rows.OfType<PairingViewModel>().First().IsDone = true;
+        page.Stable.Draft = "FPOPOSAUVSAUV\nMPOPOSAUVSAUV\nFORORSAUVSAUV\nMORORSAUVSAUV";
+        Assert.False(page.Plan.IsOutdated);
+
+        page.Stable.Draft += "\nFORPOPOPOOROR";
+        Assert.True(page.Plan.IsOutdated);
+        await page.Plan.Stable.ComputeCommand.ExecuteAsync(null);
+        Assert.False(page.Plan.IsOutdated);
+
+        page.Stable.IsForSuccess = true;
+        Assert.True(page.Plan.IsOutdated);
+        page.Stable.IsForGenetons = true;
+        Assert.False(page.Plan.IsOutdated);
+    }
+
+    [Fact]
+    public void A_plan_made_by_the_site_is_outdated_once_a_mount_of_it_is_gone()
+    {
+        page.Stable.Draft = "MPOPOSAUVSAUV FORORSAUVSAUV MAMAMSAUVSAUV";
+        stables.SetPlan(MountFamily.Dragodinde, StablePlanner.Plan(new(MountFamily.Dragodinde, ["MPOPOSAUVSAUV", "FORORSAUVSAUV"])));
+        Assert.False(page.Plan.IsOutdated);
+
+        page.Stable.Draft = "MPOPOSAUVSAUV MAMAMSAUVSAUV";
+        Assert.True(page.Plan.IsOutdated);
+    }
+
+    [Fact]
+    public async Task The_mounts_to_capture_are_counted_before_the_pairings()
+    {
+        page.Stable.Draft = "MPOPOSAUVSAUV MPOPOSAUVSAUV MPOPOSAUVSAUV FORORSAUVSAUV";
+        await page.Stable.ComputeCommand.ExecuteAsync(null);
+
+        var wanted = stables.Of(MountFamily.Dragodinde).Plan!.Rebalance;
+        Assert.NotEmpty(wanted);
+        var shopping = Assert.IsType<G1Shopping>(page.Plan.Rows[0]);
+        Assert.Equal($"{wanted.Sum(line => line.Females + line.Males)} G1 à capturer", shopping.Title);
     }
 
     [Fact]

@@ -82,7 +82,7 @@ public sealed partial class StableViewModel : ObservableObject
     public partial MountListReading Reading { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ComputeText))]
+    [NotifyPropertyChangedFor(nameof(ComputeText), nameof(RecomputeText))]
     public partial bool IsComputing { get; private set; }
 
     [ObservableProperty]
@@ -131,6 +131,7 @@ public sealed partial class StableViewModel : ObservableObject
     }
 
     public bool HasNames => Reading.Codes.Count > 0;
+    public string RecomputeText => IsComputing ? "Calcul en cours…" : "Recalculer";
     public string ComputeText => IsComputing ? "Calcul en cours…" : "Calculer les reproductions";
     public string MissingText => stable.MissingIn(family).Count() is var missing ? $"Naissances déjà obtenues · {BreedingText.Counted(missing, "couleur")} à faire naître" : "";
     public string? ReadText => HasNames ? $"{BreedingText.Counted(Reading.Codes.Count, "monture lue", "montures lues")}, {BreedingText.Counted(Inventory.Sum(generation => generation.Colours.Count), "couleur")}" : null;
@@ -196,14 +197,14 @@ public sealed partial class StableViewModel : ObservableObject
     {
         planning?.Cancel();
         var current = planning = new();
-        var request = new StableRequest(family, Reading.Codes, stable.Objective, stable.Objective == BreedingObjective.Success ? stable.MissingIn(family).ToHashSet() : null, stable.AvoidsObtained);
+        var request = stable.RequestFor(family);
         IsComputing = true;
         Problem = null;
         try
         {
             var plan = await Task.Run(() => StablePlanner.Plan(request, current.Token), current.Token);
             if (current.IsCancellationRequested) return;
-            store.SetPlan(family, plan);
+            store.SetPlan(family, plan, request);
             planReady();
         }
         catch (OperationCanceledException)

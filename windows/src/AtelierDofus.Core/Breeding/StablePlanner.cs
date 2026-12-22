@@ -2,7 +2,14 @@ using AtelierDofus.Core.Text;
 
 namespace AtelierDofus.Core.Breeding;
 
-public sealed record StableRequest(MountFamily Family, IReadOnlyList<string> Names, BreedingObjective Objective = BreedingObjective.Genetons, IReadOnlySet<MountColour>? Missing = null, bool AvoidsObtained = true);
+public sealed record StableRequest(MountFamily Family, IReadOnlyList<string> Names, BreedingObjective Objective = BreedingObjective.Genetons, IReadOnlySet<MountColour>? Missing = null, bool AvoidsObtained = true)
+{
+    public string Fingerprint()
+    {
+        var aim = Objective == BreedingObjective.Success ? $"{AvoidsObtained} {string.Join(' ', (Missing ?? new HashSet<MountColour>()).Select(colour => colour.Id).Order(StringComparer.Ordinal))}" : "";
+        return TextHash.Of($"{Objective}|{aim}|{string.Join(' ', Names.Order(StringComparer.Ordinal))}");
+    }
+}
 
 public sealed class UnplannableStableException(string message) : Exception(message);
 

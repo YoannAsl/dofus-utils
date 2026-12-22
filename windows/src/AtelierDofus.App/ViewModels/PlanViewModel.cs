@@ -100,6 +100,17 @@ public sealed record AddedG1(string Colour, string Females, string Males, string
 
 public sealed record AddedG1s(string? Note, IReadOnlyList<AddedG1> Lines);
 
+public sealed record CapturedG1(string Colour, string Count);
+
+public sealed partial class G1Shopping(string title, IReadOnlyList<CapturedG1> lines) : ObservableObject
+{
+    public string Title => title;
+    public IReadOnlyList<CapturedG1> Lines => lines;
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+}
+
 public sealed record ImpureG1s(string Title, IReadOnlyList<MountNameViewModel> Names);
 
 public sealed partial class PlanViewModel : ObservableObject
@@ -110,19 +121,26 @@ public sealed partial class PlanViewModel : ObservableObject
     private QueuedName? queued;
     private IReadOnlyList<PlanSectionViewModel> sections = [];
     private IReadOnlyList<object> notes = [];
+    private G1Shopping? shopping;
 
-    public PlanViewModel(MountFamily family, StableStore store)
+    public PlanViewModel(MountFamily family, StableStore store, StableViewModel stable)
     {
         this.family = family;
         this.store = store;
+        Stable = stable;
         store.Changed += Refresh;
         Refresh();
     }
+
+    public StableViewModel Stable { get; }
 
     public ObservableCollection<object> Rows { get; } = [];
 
     [ObservableProperty]
     public partial bool HidesDone { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsOutdated { get; private set; }
 
     public bool HasPlan => plan is not null;
     public bool HasPairings => plan is { Pairings.Count: > 0 };
@@ -156,6 +174,7 @@ public sealed partial class PlanViewModel : ObservableObject
             Rows.Clear();
             Arrange();
         }
+        IsOutdated = stable.IsPlanOutdated(family);
         var done = stable.Done.ToHashSet();
         foreach (var section in sections)
         {
@@ -169,7 +188,7 @@ public sealed partial class PlanViewModel : ObservableObject
 
     private void Arrange()
     {
-        (sections, notes) = ([], []);
+        (sections, notes, shopping) = ([], [], null);
         if (plan is null) return;
         var order = PlanOrder.Of(plan, family);
         PlanSectionViewModel Section(string title, string? targets, IReadOnlyList<PlanStep> steps) =>
@@ -180,6 +199,7 @@ public sealed partial class PlanViewModel : ObservableObject
             .. order.FinalSteps.Count > 0 ? [Section("Dernier accouplement, puis brisage des deux parents", null, order.FinalSteps)] : Array.Empty<PlanSectionViewModel>(),
         ];
 
+        shopping = ShoppingOf(plan.Rebalance);
         List<object> cards = [];
         if (plan.Pairings.Count == 0) cards.Add(new PlanRemark("Aucune reproduction utile avec cette étable pour l’instant."));
         if (plan.Unmatched > 0) cards.Add(new PlanRemark($"{BreedingText.Counted(plan.Unmatched, "tentative")} du plan sans monture libre pour la faire : recalcule après les naissances."));
@@ -193,7 +213,7 @@ public sealed partial class PlanViewModel : ObservableObject
 
     private void ShowRows()
     {
-        List<object> shown = [];
+        List<object> shown = shopping is null ? [] : [shopping];
         foreach (var section in sections)
         {
             shown.Add(section);
@@ -203,6 +223,12 @@ public sealed partial class PlanViewModel : ObservableObject
         }
         shown.AddRange(notes);
         KeyedRows.Match(Rows, shown, RowIdentity.Of, RowIdentity.Of, row => row, (_, _) => { });
+    }
+
+    private G1Shopping? ShoppingOf(IReadOnlyList<G1ToAdd> wanted)
+    {
+        if (wanted.Sum(line => line.Females + line.Males) is not (> 0 and var total)) return null;
+        return new($"{total} G1 à capturer", [.. wanted.Where(line => line.Females + line.Males > 0).Select(line => new CapturedG1(family.Colour(line.NodeId)?.Label ?? line.NodeId, string.Join("  ", new[] { (Count: line.Females, Sign: "♀"), (Count: line.Males, Sign: "♂") }.Where(sex => sex.Count > 0).Select(sex => $"{sex.Count} {sex.Sign}"))))]);
     }
 
     private static string CountText(int count) => count > 0 ? $"{count}" : "–";
