@@ -1,0 +1,143 @@
+<UserControl x:Class="AtelierDofus.App.Views.CouplesPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:AtelierDofus.App.Views">
+    <UserControl.Resources>
+        <DataTemplate x:Key="ColourChoice">
+            <TextBlock><Run Text="{Binding Label, Mode=OneTime}" /> <Run FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Generation, Mode=OneTime, StringFormat=G{0}}" /></TextBlock>
+        </DataTemplate>
+    </UserControl.Resources>
+    <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,12,0">
+            <Border Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="Calculer un accouplement" />
+                    <TextBlock Margin="0,2,0,10" Style="{StaticResource Secondary}" Text="Chances pour deux parents au niveau 40." />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                        <TextBlock x:Name="FatherLabel" Style="{StaticResource FieldLabel}" Text="Père (mâle)" />
+                        <Grid>
+                            <TextBox AutomationProperties.LabeledBy="{Binding ElementName=FatherLabel}" CharacterCasing="Upper" FontFamily="Cascadia Mono, Consolas" Text="{Binding Father.Text, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Margin="12,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" IsHitTestVisible="False" Style="{StaticResource Secondary}" Text="MPOPOSAUVSAUV" Visibility="{Binding Father.Text.Length, Converter={StaticResource VisibleWhenZero}}" />
+                        </Grid>
+                        <TextBlock Margin="0,4,0,0" FontSize="12" Text="{Binding Father.Note}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Father.IsWrong}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                        <TextBlock x:Name="MotherLabel" Style="{StaticResource FieldLabel}" Text="Mère (femelle)" />
+                        <Grid>
+                            <TextBox AutomationProperties.LabeledBy="{Binding ElementName=MotherLabel}" CharacterCasing="Upper" FontFamily="Cascadia Mono, Consolas" Text="{Binding Mother.Text, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Margin="12,0" VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas" IsHitTestVisible="False" Style="{StaticResource Secondary}" Text="FORORSAUVSAUV" Visibility="{Binding Mother.Text.Length, Converter={StaticResource VisibleWhenZero}}" />
+                        </Grid>
+                        <TextBlock Margin="0,4,0,0" FontSize="12" Text="{Binding Mother.Note}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Secondary}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Mother.IsWrong}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                    </Grid>
+                    <ItemsControl Margin="0,10,0,0" AutomationProperties.Name="Naissances possibles" Focusable="False" ItemsSource="{Binding Outcomes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Padding="0,6" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="60" />
+                                            <ColumnDefinition />
+                                            <ColumnDefinition Width="290" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Chance}" />
+                                        <TextBlock Grid.Column="1" TextWrapping="Wrap"><Run Text="{Binding Colour, Mode=OneTime}" /> <Run FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Details, Mode=OneTime}" /></TextBlock>
+                                        <WrapPanel Grid.Column="2">
+                                        <StackPanel Margin="0,0,12,0" Orientation="Horizontal">
+                                            <TextBlock Margin="0,0,4,0" FontSize="12" Style="{StaticResource SexSymbol}" Text="♂" />
+                                            <views:MountNameLink DataContext="{Binding Male}" FontSize="12" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,12,0" Orientation="Horizontal">
+                                            <TextBlock Margin="0,0,4,0" FontSize="12" Style="{StaticResource SexSymbol}" Text="♀" />
+                                            <views:MountNameLink DataContext="{Binding Female}" FontSize="12" />
+                                        </StackPanel>
+                                        </WrapPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Margin="0,12,0,0" Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="Renommer une monture" />
+                    <TextBlock Margin="0,2,0,10" Style="{StaticResource Secondary}" Text="Le nom de 13 lettres à donner en jeu." />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Sexe" />
+                            <RadioButton MinWidth="0" Content="Femelle" GroupName="BuiltSex" IsChecked="{Binding IsFemale}" />
+                            <RadioButton MinWidth="0" Content="Mâle" GroupName="BuiltSex" IsChecked="{Binding IsMale}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Couleur" />
+                        <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Couleur" ItemTemplate="{StaticResource ColourChoice}" ItemsSource="{Binding Colours}" SelectedItem="{Binding Colour}" TextSearch.TextPath="Label" />
+                    </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="0,0,12,0" IsEnabled="{Binding HasParents}">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="1er parent" />
+                        <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="1er parent" ItemTemplate="{StaticResource ColourChoice}" ItemsSource="{Binding Colours}" SelectedItem="{Binding FirstParent}" TextSearch.TextPath="Label" />
+                    </StackPanel>
+                        <StackPanel Grid.Column="3" Margin="0,0,12,0" IsEnabled="{Binding HasParents}">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="2e parent" />
+                        <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="2e parent" ItemTemplate="{StaticResource ColourChoice}" ItemsSource="{Binding Colours}" SelectedItem="{Binding SecondParent}" TextSearch.TextPath="Label" />
+                    </StackPanel>
+                    </Grid>
+                    <CheckBox Margin="0,8,0,0" Content="Monture capturée (parents inconnus : SAUVSAUV)" IsChecked="{Binding IsWild}" />
+                    <WrapPanel Margin="0,10,0,0" DataContext="{Binding BuiltName}">
+                        <views:MountNameLink Margin="0,0,12,0" FontSize="18" />
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource Secondary}"><Run Text="{Binding Colour, Mode=OneTime}" /> · <Run Text="{Binding Origin, Mode=OneTime}" /></TextBlock>
+                    </WrapPanel>
+                    <Expander Margin="0,12,0,0" Header="{Binding CodesTitle}">
+                        <StackPanel>
+                            <ItemsControl Focusable="False" ItemsSource="{Binding Codes}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="3" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Margin="0,2"><Run FontFamily="Cascadia Mono, Consolas" FontWeight="SemiBold" Text="{Binding Code, Mode=OneTime}" /> <Run Text="{Binding Colour, Mode=OneTime}" /></TextBlock>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Margin="0,8,0,0" Style="{StaticResource Secondary}" Text="Couleur unie : son code doublé. Bicolore : ses deux codes, dans l’ordre que tu veux. Capturée : SAUVSAUV à la place des parents." />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -31,12 +31,12 @@
                         </Grid.ColumnDefinitions>
                         <CheckBox MinWidth="0" VerticalAlignment="Top" AutomationProperties.Name="{Binding DoneLabel}" IsChecked="{Binding IsDone}" ToolTip="Accouplement fait" />
                         <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                            <views:MountNameLink DataContext="{Binding Male}" />
+                            <views:MountNameLink x:Name="MaleName" DataContext="{Binding Male}" />
                             <TextBlock FontSize="12" Text="{Binding Male.Colour}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Male.Colour}" />
                             <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Male.Origin}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Male.Origin}" />
                         </StackPanel>
                         <StackPanel Grid.Column="2" Margin="0,0,12,0">
-                            <views:MountNameLink DataContext="{Binding Female}" />
+                            <views:MountNameLink x:Name="FemaleName" DataContext="{Binding Female}" />
                             <TextBlock FontSize="12" Text="{Binding Female.Colour}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Female.Colour}" />
                             <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Female.Origin}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Female.Origin}" />
                         </StackPanel>
@@ -88,6 +88,15 @@
                 </StackPanel>
             </Border>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsQueued}" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsMaleQueued}" Value="True">
+                    <Setter TargetName="MaleName" Property="IsQueued" Value="True" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsFemaleQueued}" Value="True">
+                    <Setter TargetName="FemaleName" Property="IsQueued" Value="True" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsDone}" Value="True">
                     <Setter TargetName="Couple" Property="Opacity" Value="0.5" />
                 </DataTrigger>

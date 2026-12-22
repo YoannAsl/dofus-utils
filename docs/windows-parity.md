@@ -132,32 +132,55 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 ## 6. Élevage (`/elevage`)
 
-Not started. The tables exist and the site already uses them ([ADR 14](adr/0014-shared-work-in-progress.md)), but the app has no store for them yet. `CraftListStore` is a short example of one, and `parity/crafts.mjs` of a comparison that replays edits. The name queue follows [ADR 7](adr/0007-breeding-name-queue.md), the births [ADR 5](adr/0005-local-ocr-server-and-birth-watcher.md). The site's planner runs in a worker, and the app needs the same: planning must not block the window.
-
 ### Étable
 
-- [ ] Three families, each with its own stable, plan and settings.
-- [ ] Names typed or pasted (words, JSON list, `mounts`/`illisibles`), cut names completed, refused names listed.
-- [ ] Stable captures, several at once, picked, pasted or dropped: names repaired, corrections and unreadable rows listed.
-- [ ] Inventory by generation and colour, males and females.
-- [ ] Objective génétons or succès; obtained colours by generation; only aim at missing colours.
-- [ ] Plan without blocking the window, cancelled by a newer one.
-- [ ] Pairings by generation of the baby, last pairings apart, done boxes, progress, hide done ones.
-- [ ] Parents, target, chance, potion and its reason, names of the baby, off-target warning, other births possible.
-- [ ] G1 to capture and why, impure G1 to leave aside, rejected and unmatched counts.
-- [ ] Clear the stable.
+- [x] Three families, each with its own stable, plan and settings.
+- [x] Names typed or pasted (words, JSON list, `mounts`/`illisibles`), cut names completed, refused names listed.
+- [x] Stable captures, several at once, picked, pasted or dropped: names repaired, corrections and unreadable rows listed.
+- [x] Inventory by generation and colour, males and females.
+- [x] Objective génétons or succès; obtained colours by generation; only aim at missing colours.
+- [x] Plan without blocking the window, cancelled by a newer one.
+- [x] Pairings by generation of the baby, last pairings apart, done boxes, progress, hide done ones.
+- [x] Parents, target, chance, potion and its reason, names of the baby, off-target warning, other births possible.
+- [x] G1 to capture and why, impure G1 to leave aside, rejected and unmatched counts.
+- [x] Clear the stable.
 
 ### Noms à coller
 
-- [ ] Clipboard follows the plan: male, female, baby; Ctrl+V in Dofus moves on, F8 and Shift+F8 step.
-- [ ] Births read on screen: name copied, pairing ticked, log of the last 8, twins one after the other, late sex, errors.
-- [ ] Clicking a name anywhere copies it and moves the queue there.
+- [x] Clipboard follows the plan: male, female, baby; Ctrl+V in Dofus moves on, F8 and Shift+F8 step.
+- [x] Births read on screen: name copied, pairing ticked, log of the last 8, twins one after the other, late sex, errors.
+- [x] Clicking a name anywhere copies it and moves the queue there.
 
 ### Couples and Carburants
 
-- [ ] Births possible for two parents, chances and names; checks on the name and sex.
-- [ ] 13-letter name builder, captured mounts, colour codes of the family.
-- [ ] Fuels by category: recharge, cap, ×1 price, kamas per 10 000 points, cost of the tier, best per tier.
+- [x] Births possible for two parents, chances and names; checks on the name and sex.
+- [x] 13-letter name builder, captured mounts, colour codes of the family.
+- [x] Fuels by category: recharge, cap, ×1 price, kamas per 10 000 points, cost of the tier, best per tier.
+
+### How it was checked
+
+- `BreedingParityTests` compares with the site, on random stables of the three families: plans with both objectives and their potions, the order of the pairings, the births of a couple, built names, typed lists, repaired names, stable captures, births read on a card and fuel costs. It also replays whole listening sessions (births, twins, late sexes, pastes, F8, copied names, ticked rows, busy clipboard) and compares the clipboard, the queue, the ticked rows and the log after each event.
+- About 7,200 generated plans were identical, up to 400 names each, before the page was built. The later comparisons ran on the committed set and on three larger ones.
+- `BirthScreenTests` reads the server's birth screenshots, with recorded OCR and with Windows OCR. `StableStoreTests` covers changes made by the site to another field. `StablePageTests` covers the page.
+- A plan written by the app was read back with the server's and the site's own code.
+- Screens looked at in the real app with a temporary database: Étable and Reproductions in both themes, Couples and Carburants in the light one.
+- Not checked: a real stable capture, a real birth, and Ctrl+V and F8 pressed in a window in front. Only the choice of keys and what follows them are tested.
+
+### Open points
+
+- A small birth card in a 2560 px wide window can be missed, on the site as in the app: at that width the picture is only enlarged twice before Windows reads it.
+
+### Differences
+
+- The pairings and « Noms à coller » have their own tab, « Reproductions », opened after the calculation.
+- The report of a capture belongs to its family and covers every capture read together. On the site it stays on screen when the family changes, and only shows the last capture.
+- The rows marked `illisibles` in a pasted list are shown. The site reads them and says nothing.
+- Clearing the stable can be undone.
+- A new plan or another family restarts the names at the first male. The site keeps the old row highlighted and gives it to the next birth.
+- Every name of the page moves the queue. On the site, those of the baby in a pairing row, of the impure G1 and of Couples are only copied.
+- When a second reading picks another row, the first one is always unticked. The site switches its box, so it ticks a row the player had already unticked.
+- If the clipboard is busy when a twin's name should follow, the app keeps the name and says so. The site loses it and says it was copied.
+- The fuel page has no link to DofusDB.
 
 ## 7. Shared tools
 

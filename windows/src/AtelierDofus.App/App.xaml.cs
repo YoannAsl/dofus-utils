@@ -118,8 +118,7 @@ public partial class App : Application
 
         var smithmagicPage = new SmithmagicSearchViewModel(new EquipmentCatalogue(catalog, database.Directory.EquipmentFolder), prices, book);
 
-        var breedingPage = new BreedingViewModel(stables, reader, notifications);
-        breedingPage.CopyRequested += Names.Copy.Execute;
+        var breedingPage = Own(new BreedingViewModel(stables, prices, book, reader, notifications, new BirthWatchService(reader, Dispatcher), Names.TryCopy));
 
         pricesSection = new("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);

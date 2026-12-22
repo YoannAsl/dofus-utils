@@ -13,14 +13,19 @@ public static class Names
     private static void CopyToClipboard(string? name)
     {
         if (string.IsNullOrEmpty(name)) return;
+        Notify(TryCopy(name) ? $"Nom copié · {name}" : "Le presse-papiers est occupé, réessaie.");
+    }
+
+    public static bool TryCopy(string name)
+    {
         try
         {
             Clipboard.SetText(name);
-            Notify($"Nom copié · {name}");
+            return true;
         }
         catch (ExternalException)
         {
-            Notify("Le presse-papiers est occupé, réessaie.");
+            return false;
         }
     }
 

@@ -16,13 +16,16 @@ public sealed record MountNameViewModel(string Name, string? Colour, string? Ori
     }
 }
 
-public sealed record BirthOutcomeViewModel(string Colour, string Labels, string Chance, bool IsTarget, MountNameViewModel Male, MountNameViewModel Female)
+public sealed record BirthOutcomeViewModel(string Colour, string Labels, string Chance, bool IsTarget, MountNameViewModel Male, MountNameViewModel Female, int Generation)
 {
+    public string Details => $"G{Generation} · {Labels}";
+
     public static BirthOutcomeViewModel Of(BirthOutcome outcome, MountFamily family, bool isTarget) => new(
         outcome.Colour.Label,
         string.Join(", ", outcome.Labels),
         BreedingText.Chance(outcome.Probability),
         isTarget,
         MountNameViewModel.Of(outcome.NameOf(Sex.Male), family),
-        MountNameViewModel.Of(outcome.NameOf(Sex.Female), family));
+        MountNameViewModel.Of(outcome.NameOf(Sex.Female), family),
+        outcome.Colour.Generation);
 }

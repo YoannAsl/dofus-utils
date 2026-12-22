@@ -75,5 +75,14 @@ export function misreaderOf({ integer, pick, chance, many }) {
     return `${JSON.stringify(words)}\n${names.join("\n")}`;
   };
 
-  return { misread, capture, typed };
+  const misreadColour = (label) => {
+    let read = label;
+    for (let count = pick([0, 0, 1, 1, 2, 4]); count > 0; count -= 1) {
+      const at = integer(0, read.length - 1);
+      read = read.slice(0, at) + pick(["", "", "i", "l", "0", "é", "o", " "]) + read.slice(at + 1);
+    }
+    return chance(0.1) ? read.toUpperCase() : read;
+  };
+
+  return { misread, misreadColour, capture, typed };
 }

@@ -1,3 +1,5 @@
+using AtelierDofus.App.Capture;
+using AtelierDofus.App.Platform;
 using AtelierDofus.App.ViewModels;
 using AtelierDofus.Core.Breeding;
 using AtelierDofus.Core.Imaging;
@@ -14,13 +16,22 @@ public sealed class StablePageTests : IDisposable
     private readonly StableStore stables;
     private readonly WrittenText screen = new();
     private readonly Notifications notifications = new();
+    private readonly BirthWatchByHand watch = new();
+    private readonly PriceStore prices;
     private readonly BreedingViewModel page;
+    private string clipboard = "";
+    private bool isClipboardBusy;
 
     public StablePageTests()
     {
         database = data.Open();
         stables = new(database);
-        page = new(stables, screen, notifications);
+        prices = new(database);
+        page = new(stables, prices, new(prices, new KnownItemStore(database)), screen, notifications, watch, name =>
+        {
+            if (!isClipboardBusy) clipboard = name;
+            return !isClipboardBusy;
+        });
     }
 
     public void Dispose()
@@ -164,10 +175,148 @@ public sealed class StablePageTests : IDisposable
     [Fact]
     public void Names_are_copied_as_the_game_expects_them()
     {
-        var copied = "";
-        page.CopyRequested += name => copied = name;
         page.CopyNameCommand.Execute(MountNameViewModel.Of("FORORSAUVSAUV", MountFamily.Dragodinde));
+        Assert.Equal(("FORORSAUVSAUV", "Nom copié · FORORSAUVSAUV"), (clipboard, notifications.Message));
 
-        Assert.Equal("FORORSAUVSAUV", copied);
+        isClipboardBusy = true;
+        page.CopyNameCommand.Execute(MountNameViewModel.Of("MPOPOSAUVSAUV", MountFamily.Dragodinde));
+        Assert.Equal("Le presse-papiers est occupé, réessaie.", notifications.Message);
+    }
+
+    [Fact]
+    public async Task The_clipboard_follows_the_plan_from_the_male_to_the_baby()
+    {
+        await ListenToOneCouple();
+        var pairing = page.Plan.Rows.OfType<PairingViewModel>().Single();
+        Assert.Equal(("MPOPOSAUVSAUV", "le mâle à chercher", true, false), (clipboard, page.Names.QueuedRole, pairing.IsMaleQueued, pairing.IsFemaleQueued));
+
+        page.Names.NotePaste("MPOPOSAUVSAUV");
+        Assert.Equal(("FORORSAUVSAUV", true), (clipboard, pairing.IsFemaleQueued));
+        page.Names.NotePaste("FORORSAUVSAUV");
+        Assert.Equal("FORORSAUVSAUV", clipboard);
+
+        page.Names.NoteBirth(new("Orchidée et Pourpre", 6, "Pourpre", "Orchidée", Sex.Female, ParentSide.Left, Card: 2, Litter: 1));
+        Assert.Equal(("FORPOPOPOOROR", "le nom du petit", true, false), (clipboard, page.Names.QueuedRole, pairing.IsDone, pairing.IsQueued));
+        var birth = Assert.Single(page.Names.Births);
+        Assert.Equal(("Orchidée-Pourpre ♀", "de Pourpre × Orchidée", clipboard, null), (birth.Colour, birth.Parents, birth.Copied?.Name, birth.Male));
+
+        page.Names.NotePaste(clipboard);
+        Assert.Equal("Tous les accouplements du plan sont faits.", AfterStep());
+
+        string? AfterStep()
+        {
+            page.Names.Step(1);
+            return notifications.Message;
+        }
+    }
+
+    [Fact]
+    public async Task A_new_plan_restarts_the_names_from_its_first_couple()
+    {
+        await ListenToOneCouple();
+        page.Names.Step(1);
+        Assert.Equal("FORORSAUVSAUV", clipboard);
+
+        page.Stable.Draft = "MAMAMSAUVSAUV FDODOSAUVSAUV";
+        await page.Stable.ComputeCommand.ExecuteAsync(null);
+
+        Assert.Equal(("MAMAMSAUVSAUV", 0), (clipboard, page.Names.Queued?.Pairing));
+        page.Stable.ClearCommand.Execute(null);
+        Assert.Null(page.Names.Queued);
+    }
+
+    [Fact]
+    public async Task Another_family_leaves_the_names_of_the_first_one()
+    {
+        await ListenToOneCouple();
+        page.Family = MountFamily.Muldo;
+
+        Assert.Null(page.Names.Queued);
+        Assert.True(page.Names.IsListening);
+        page.Names.ToggleCommand.Execute(null);
+        Assert.Equal((false, false), (page.Names.IsListening, watch.IsRunning));
+        page.Names.NotePaste("MPOPOSAUVSAUV");
+        Assert.Null(page.Names.Queued);
+    }
+
+    [Fact]
+    public async Task A_birth_whose_sex_is_unreadable_offers_both_names()
+    {
+        await ListenToOneCouple();
+        page.Names.NoteBirth(new("Pourpre", 5, "Pourpre", "Orchidée", null, null, Card: 2, Litter: 1));
+        var birth = page.Names.Births.Single();
+        Assert.Equal((null, "MPOPOPOPOOROR", "FPOPOPOPOOROR", "Sexe du petit illisible : choisis le nom ci-dessous."), (birth.Copied, birth.Male?.Name, birth.Female?.Name, birth.Remark));
+
+        page.CopyNameCommand.Execute(birth.Female!);
+        Assert.Equal(("FPOPOPOPOOROR", NameRole.Baby), (clipboard, page.Names.Queued?.Role));
+        page.Names.NoteBirth(new("??", null, "Pourpre", "Orchidée", null, null, Card: 4, Litter: 3));
+        Assert.Equal("Naissance vue, mais couleur du petit illisible (« ?? »).", page.Names.Births[0].Remark);
+    }
+
+    [Fact]
+    public void Says_why_a_couple_cannot_be_computed()
+    {
+        page.Couples.Father.Text = "MPOPOSAUVSAUV";
+        Assert.Equal(("Mâle · Pourpre · capturé", "Nom de 13 lettres de la monture.", 0), (page.Couples.Father.Note, page.Couples.Mother.Note, page.Couples.Outcomes.Count));
+        page.Couples.Mother.Text = "MORORSAUVSAUV";
+        Assert.Equal(("Mâle · Orchidée · capturé — ce n’est pas une femelle.", true), (page.Couples.Mother.Note, page.Couples.Mother.IsWrong));
+        page.Couples.Mother.Text = "FORORSAUVSAUV";
+        Assert.Equal([("Orchidée-Pourpre", "42 %", "G6 · Réussie"), ("Pourpre", "29 %", "G5 · Comme le père"), ("Orchidée", "29 %", "G5 · Comme la mère")], page.Couples.Outcomes.Select(outcome => (outcome.Colour, outcome.Chance, outcome.Details)));
+    }
+
+    [Fact]
+    public void Builds_the_name_of_a_mount()
+    {
+        var couples = page.Couples;
+        Assert.Equal(13, couples.BuiltName.Name.Length);
+        couples.Colour = MountFamily.Dragodinde.ColourOfType("ORPO");
+        couples.IsMale = true;
+        Assert.Equal("MORPOORORPOPO", couples.BuiltName.Name);
+        couples.FirstParent = null;
+        Assert.Equal("MORPOORORPOPO", couples.BuiltName.Name);
+        couples.Colour = MountFamily.Dragodinde.ColourOfType("AMAM");
+        Assert.Equal(("MAMAMSAUVSAUV", false), (couples.BuiltName.Name, couples.HasParents));
+    }
+
+    [Fact]
+    public void A_fuel_price_updates_the_comparison_and_is_shared()
+    {
+        var fuels = page.Fuels;
+        Assert.Equal($"0 / {fuels.Fuels.Count} prix renseignés", fuels.PricedText);
+        fuels.Fuels[0].Price = 100;
+        Assert.Equal(("500 k", "4 000 k", "Meilleur du palier"), (fuels.Fuels[0].CostText.Replace('\u202f', ' '), fuels.Fuels[0].TierText.Replace('\u202f', ' '), fuels.Fuels[0].BestText));
+        fuels.Fuels[1].Price = 100;
+        Assert.Equal((null, "Meilleur du palier", 100), (fuels.Fuels[0].BestText, fuels.Fuels[1].BestText, prices.Get(fuels.Fuels[1].Id)));
+        fuels.Gauge = fuels.Gauges[1];
+        Assert.StartsWith("0 / ", fuels.PricedText);
+    }
+
+    [Theory]
+    [InlineData(0x56, true, false, false, GameKey.Paste)]
+    [InlineData(0x56, false, false, false, null)]
+    [InlineData(0x56, true, true, false, null)]
+    [InlineData(0x77, false, false, false, GameKey.NextName)]
+    [InlineData(0x77, false, true, false, GameKey.PreviousName)]
+    [InlineData(0x77, false, false, true, null)]
+    [InlineData(0x77, true, false, false, null)]
+    public void Only_the_queue_keys_are_followed(int key, bool control, bool shift, bool alt, GameKey? expected) => Assert.Equal(expected, GameKeyboard.ActionOf(key, control, shift, alt));
+
+    private async Task ListenToOneCouple()
+    {
+        page.Stable.Draft = "MPOPOSAUVSAUV FORORSAUVSAUV";
+        await page.Stable.ComputeCommand.ExecuteAsync(null);
+        page.Names.ToggleCommand.Execute(null);
+        Assert.True(watch.IsRunning);
+    }
+
+    private sealed class BirthWatchByHand : IBirthWatch
+    {
+        public bool IsRunning { get; private set; }
+
+        public void Start(IBirthWatchListener listener) => IsRunning = true;
+
+        public void Stop() => IsRunning = false;
+
+        public void Dispose() => Stop();
     }
 }

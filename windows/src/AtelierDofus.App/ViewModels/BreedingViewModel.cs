@@ -1,3 +1,4 @@
+using AtelierDofus.App.Capture;
 using AtelierDofus.Core.Breeding;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
@@ -15,20 +16,25 @@ public enum BreedingTab
     Fuels,
 }
 
-public sealed partial class BreedingViewModel : ObservableObject, IReadsSeveralImages
+public sealed partial class BreedingViewModel : ObservableObject, IReadsSeveralImages, IDisposable
 {
     private readonly Dictionary<MountFamily, FamilyPages> pages;
+    private readonly Notifications notifications;
+    private readonly Func<string, bool> copy;
 
-    public BreedingViewModel(StableStore stables, IScreenTextReader reader, Notifications notifications)
+    public BreedingViewModel(StableStore stables, PriceStore prices, PriceBook book, IScreenTextReader reader, Notifications notifications, IBirthWatch watch, Func<string, bool> copy)
     {
-        pages = MountFamily.All.ToDictionary(family => family, family => new FamilyPages(new(family, stables, reader, notifications, () => ShowPlanOf(family)), new(family, stables)));
+        this.notifications = notifications;
+        this.copy = copy;
+        Names = new(new(stables, copy), watch, notifications);
+        Names.PropertyChanged += (_, _) => ShowQueued();
+        Fuels = new(prices, book);
+        pages = MountFamily.All.ToDictionary(family => family, family => new FamilyPages(new(family, stables, reader, notifications, () => ShowPlanOf(family)), new(family, stables), new(family)));
         Family = MountFamily.Dragodinde;
     }
 
-    public event Action<string>? CopyRequested;
-
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Stable), nameof(Plan))]
+    [NotifyPropertyChangedFor(nameof(Stable), nameof(Plan), nameof(Couples))]
     public partial MountFamily Family { get; set; }
 
     [ObservableProperty]
@@ -37,6 +43,9 @@ public sealed partial class BreedingViewModel : ObservableObject, IReadsSeveralI
 
     public StableViewModel Stable => pages[Family].Stable;
     public PlanViewModel Plan => pages[Family].Plan;
+    public CouplesViewModel Couples => pages[Family].Couples;
+    public NamesToPasteViewModel Names { get; }
+    public FuelsViewModel Fuels { get; }
     public bool ReadsImagesNow => Tab is BreedingTab.Stable or BreedingTab.Plan;
 
     public string Description => Tab switch
@@ -54,12 +63,30 @@ public sealed partial class BreedingViewModel : ObservableObject, IReadsSeveralI
     }
 
     [RelayCommand]
-    private void CopyName(MountNameViewModel name) => CopyRequested?.Invoke(name.Name);
+    private void CopyName(MountNameViewModel name)
+    {
+        var isCopied = copy(name.Name);
+        notifications.Show(isCopied ? $"Nom copié · {name.Name}" : "Le presse-papiers est occupé, réessaie.");
+        if (isCopied) Names.Follow(name);
+    }
+
+    public void Dispose() => Names.Dispose();
+
+    partial void OnFamilyChanged(MountFamily value)
+    {
+        Names.Use(value);
+        ShowQueued();
+    }
+
+    private void ShowQueued()
+    {
+        foreach (var (family, page) in pages) page.Plan.Show(family == Family ? Names.Queued : null);
+    }
 
     private void ShowPlanOf(MountFamily family)
     {
         if (Family == family && Tab == BreedingTab.Stable) Tab = BreedingTab.Plan;
     }
 
-    private sealed record FamilyPages(StableViewModel Stable, PlanViewModel Plan);
+    private sealed record FamilyPages(StableViewModel Stable, PlanViewModel Plan, CouplesViewModel Couples);
 }

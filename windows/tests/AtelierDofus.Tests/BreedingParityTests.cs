@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using AtelierDofus.Core.Breeding;
+using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Ocr;
+using AtelierDofus.Core.Storage;
 
 namespace AtelierDofus.Tests;
 
@@ -88,6 +90,98 @@ public sealed class BreedingParityTests
     public void Typed_names_match_the_site()
     {
         foreach (var entry in SiteParity.Cases("breeding", "drafts")) SiteParity.AssertSame(entry["expected"], MountNames.ReadDraft(entry.Read<string>("draft"), FamilyOf(entry)), entry);
+    }
+
+    [Fact]
+    public void Births_read_on_screen_match_the_site()
+    {
+        foreach (var entry in SiteParity.Cases("breeding", "births"))
+        {
+            object? actual;
+            try
+            {
+                actual = Described(BirthReading.Of(BirthIn(entry), FamilyOf(entry), entry.Read<List<Pairing>>("pairings"), entry.Read<HashSet<int>>("done"), entry.Read<int?>("active")));
+            }
+            catch (UnreadableBirthException unreadable)
+            {
+                actual = new { Error = unreadable.Message };
+            }
+            SiteParity.AssertSame(entry["expected"], actual, entry);
+        }
+    }
+
+    [Fact]
+    public void Names_to_paste_match_the_site()
+    {
+        foreach (var entry in SiteParity.Cases("breeding", "names"))
+        {
+            using var data = new TemporaryData();
+            using var database = data.Open();
+            var family = FamilyOf(entry);
+            var stables = new StableStore(database);
+            stables.SetPlan(family, entry.Read<StablePlan>("plan"));
+            foreach (var pairing in entry.Read<List<int>>("ticked")) stables.SetDone(family, pairing, true);
+            List<string> copied = [];
+            var isBusy = false;
+            var names = new BirthNames(stables, name =>
+            {
+                if (!isBusy) copied.Add(name);
+                return !isBusy;
+            });
+
+            foreach (var step in entry["steps"]!.AsArray().Select(step => step!))
+            {
+                isBusy = step["busy"]?.GetValue<bool>() ?? false;
+                switch (step.Read<string>("op"))
+                {
+                    case "start": names.Listen(family); break;
+                    case "birth": names.Note(BirthIn(step)); break;
+                    case "paste": names.NotePaste(step.Read<string>("text")); break;
+                    case "next": names.Step(1); break;
+                    case "previous": names.Step(-1); break;
+                    case "copy": names.Follow(step.Read<string>("name"), step["pairing"]?.GetValue<int>(), step["role"]?.GetValue<string>() switch { "male" => Sex.Male, "female" => Sex.Female, _ => null }); break;
+                    case "tick": stables.SetDone(family, step.Read<int>("pairing"), step.Read<bool>("isDone")); break;
+                    default: throw new NotSupportedException();
+                }
+                var actual = new
+                {
+                    Queued = names.Queued is { } queued ? new { Role = queued.Role.ToString().ToLowerInvariant(), queued.Name, PairingIndex = queued.Pairing } : null,
+                    stables.Of(family).Done,
+                    Copied = copied.ToList(),
+                    Log = names.Log.Select(birth => new { Reading = Described(birth.Reading), Error = birth.Remark, birth.Copied }),
+                };
+                SiteParity.AssertSame(step["expected"], actual, step);
+                copied.Clear();
+            }
+        }
+    }
+
+    [Fact]
+    public void Fuel_costs_match_the_site()
+    {
+        foreach (var entry in SiteParity.Cases("breeding", "fuels"))
+        {
+            var prices = entry.Read<Dictionary<long, long>>("prices");
+            var costs = FuelCost.Compare([.. GameData.BreedingFuels.Where(fuel => fuel.Gauge == entry.Read<string>("gauge"))], id => prices.TryGetValue(id, out var price) ? price : null);
+            SiteParity.AssertSame(entry["expected"], costs.Select(cost => new { cost.Fuel.Id, cost.PerTenThousand, cost.Tier, cost.IsBestOfTier }), entry);
+        }
+    }
+
+    private static object? Described(BirthReading? reading) => reading is null ? null : new
+    {
+        ChildId = reading.Child.Id,
+        reading.Sex,
+        FatherId = reading.Father.Id,
+        MotherId = reading.Mother.Id,
+        Names = new { M = reading.NameOf(Sex.Male), F = reading.NameOf(Sex.Female) },
+        PairingIndex = reading.Pairing,
+    };
+
+    private static BirthSighting BirthIn(JsonNode entry)
+    {
+        var birth = entry["birth"]!;
+        ParentSide? father = birth.Read<string?>("father") switch { "left" => ParentSide.Left, "right" => ParentSide.Right, _ => null };
+        return new(birth.Read<string>("child"), birth.Read<int?>("generation"), birth.Read<string>("left_parent"), birth.Read<string>("right_parent"), birth.Read<Sex?>("sex"), father, int.Parse(birth["card"]?.GetValue<string>() ?? "0"), int.Parse(birth["litter"]?.GetValue<string>() ?? "0"));
     }
 
     private static MountFamily FamilyOf(JsonNode entry) => MountFamily.Find(entry.Read<string>("family"))!;

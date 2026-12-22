@@ -1,3 +1,4 @@
+import { birthSessions, fuelCosts } from "./births.mjs";
 import { load } from "./site.mjs";
 import { misreaderOf } from "./misreadings.mjs";
 import { stableMaker } from "./stables.mjs";
@@ -71,7 +72,7 @@ export async function breeding(random, scale) {
     return { family: family.id, child, first, second, sex, wild, expected: mountName(family, { colourId: child, sex, parentIds: wild ? [] : [first, second], keepOrder: true }) };
   });
 
-  const { misread, capture, typed } = misreaderOf(random);
+  const { misread, misreadColour, capture, typed } = misreaderOf(random);
   const { repairMountName, readStableCapture } = await load("lib/mounts/stable-ocr.ts");
   const { readStableDraft } = await load("stores/stable.ts");
   const someName = (family) => nameOf(family, colour(family));
@@ -94,5 +95,8 @@ export async function breeding(random, scale) {
     return { family: family.id, draft, expected: readStableDraft(draft, family.id) };
   });
 
-  return { families, plans, couples, builtNames, repairs, captures, drafts };
+  const { births, names } = await birthSessions(random, scale, { stable, misreadColour });
+  const fuels = await fuelCosts(random, scale);
+
+  return { families, plans, couples, builtNames, repairs, captures, drafts, births, names, fuels };
 }

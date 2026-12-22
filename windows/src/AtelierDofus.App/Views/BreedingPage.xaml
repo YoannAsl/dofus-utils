@@ -26,7 +26,12 @@
 
         <Grid>
             <views:StablePanel DataContext="{Binding Stable}" Visibility="{Binding IsChecked, ElementName=ShowsStable, Converter={StaticResource VisibleWhenTrue}}" />
-            <views:PlanPanel DataContext="{Binding Plan}" Visibility="{Binding IsChecked, ElementName=ShowsPlan, Converter={StaticResource VisibleWhenTrue}}" />
+            <DockPanel Visibility="{Binding IsChecked, ElementName=ShowsPlan, Converter={StaticResource VisibleWhenTrue}}">
+                <views:NamesToPastePanel DockPanel.Dock="Top" Margin="0,0,0,12" DataContext="{Binding Names}" />
+                <views:PlanPanel DataContext="{Binding Plan}" />
+            </DockPanel>
+            <views:CouplesPanel DataContext="{Binding Couples}" Visibility="{Binding IsChecked, ElementName=ShowsCouples, Converter={StaticResource VisibleWhenTrue}}" />
+            <views:FuelsPanel DataContext="{Binding Fuels}" Visibility="{Binding IsChecked, ElementName=ShowsFuels, Converter={StaticResource VisibleWhenTrue}}" />
         </Grid>
     </DockPanel>
 </UserControl>

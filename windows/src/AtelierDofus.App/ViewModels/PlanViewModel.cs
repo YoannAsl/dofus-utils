@@ -48,6 +48,14 @@ public sealed partial class PairingViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Outcomes))]
     public partial bool IsOpen { get; set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMaleQueued), nameof(IsFemaleQueued), nameof(IsQueued))]
+    public partial NameRole? QueuedRole { get; private set; }
+
+    public bool IsMaleQueued => QueuedRole == NameRole.Male;
+    public bool IsFemaleQueued => QueuedRole == NameRole.Female;
+    public bool IsQueued => QueuedRole is not null;
+
     public bool IsDone
     {
         get => isDone;
@@ -65,6 +73,8 @@ public sealed partial class PairingViewModel : ObservableObject
         isDone = done;
         OnPropertyChanged(nameof(IsDone));
     }
+
+    public void Show(QueuedName? queued) => QueuedRole = queued is { Role: NameRole.Male or NameRole.Female } && queued.Pairing == Index ? queued.Role : null;
 
     private MountNameViewModel? BabyOf(Sex sex) => TargetOutcome is { } outcome ? MountNameViewModel.Of(outcome.NameOf(sex), family) : null;
 
@@ -97,6 +107,7 @@ public sealed partial class PlanViewModel : ObservableObject
     private readonly MountFamily family;
     private readonly StableStore store;
     private StablePlan? plan;
+    private QueuedName? queued;
     private IReadOnlyList<PlanSectionViewModel> sections = [];
     private IReadOnlyList<object> notes = [];
 
@@ -128,6 +139,12 @@ public sealed partial class PlanViewModel : ObservableObject
         }
     }
 
+    public void Show(QueuedName? latest)
+    {
+        queued = latest;
+        foreach (var pairing in sections.SelectMany(section => section.Pairings)) pairing.Show(queued);
+    }
+
     partial void OnHidesDoneChanged(bool value) => ShowRows();
 
     private void Refresh()
@@ -145,6 +162,7 @@ public sealed partial class PlanViewModel : ObservableObject
             foreach (var pairing in section.Pairings) pairing.Show(done.Contains(pairing.Index));
             section.Refresh();
         }
+        Show(queued);
         ShowRows();
         OnPropertyChanged(string.Empty);
     }

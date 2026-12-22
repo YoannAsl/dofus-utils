@@ -8,6 +8,7 @@ const { createServer } = await import(pathToFileURL(createRequire(path.join(fron
 const INTERNALS = {
   "shatter-calculator.tsx": ["buildLines", "clampJet", "applyCapture", "parseCoefficient"],
   "items-fm.tsx": ["buildCandidate", "SORTERS"],
+  "births.ts": ["handleEvent"],
 };
 const exposeInternals = {
   name: "expose-internals",
