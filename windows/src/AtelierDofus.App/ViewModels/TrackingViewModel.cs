@@ -15,23 +15,33 @@ public enum EntryKind
     Smithmagic,
 }
 
-public sealed record LedgerRow(GameItem Item, bool IsKnown, double Crafted, double Sold, double Shattered, double Stock, double? StockValue, double? StockUnitCost, double Spent, double CraftCost, double Smithmagic, double Bought, double? UnitCost, double Income, double NetRevenue, double? UnitSale, double RuneValue, int RuneMissing, double? Margin, double UncostedSales, double Balance)
+public sealed partial class RowDetails : ObservableObject
+{
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+}
+
+public sealed record LedgerRow(GameItem Item, bool IsKnown, double Crafted, double Sold, double Shattered, double Stock, double? StockValue, double? StockUnitCost, double Spent, double CraftCost, double Smithmagic, double Bought, double? UnitCost, double Income, double NetRevenue, double? UnitSale, double RuneValue, int RuneMissing, double? Margin, double UncostedSales, double Balance, RowDetails Details)
 {
     public string Name => Item.Name;
     public string? LevelText => Item.Level is { } level ? $"Niv. {level}" : null;
-    public string StockNote => StockValue is > 0 and var value ? $"≈ {French.Money(value)}" : "";
+    public string DetailsText => string.Join(Environment.NewLine, new[]
+    {
+        Line("Dépensé", Crafted > 0 ? $"craft {French.Money(CraftCost)}" : "", Smithmagic > 0 ? $"FM {French.Money(Smithmagic)}" : "", Bought > 0 ? $"achat {French.Money(Bought)}" : "", UnitCost is { } cost && Crafted > 1 ? $"{French.Money(cost)} / u" : ""),
+        Line("Encaissé", Sold > 0 ? $"ventes {French.Money(NetRevenue)}" : "", UnitSale is { } sale && Sold > 1 ? $"{French.Money(sale)} / u" : "", Shattered > 0 ? $"runes {French.Money(RuneValue)}" : "", RuneMissing > 0 ? French.MissingPrices(RuneMissing) : ""),
+        Line("Stock", StockValue is > 0 and var value ? $"≈ {French.Money(value)} au prix HDV" : ""),
+        Line("Marge", UncostedSales > 0 ? $"{French.Number((long)UncostedSales)} {French.Plural((long)UncostedSales, "vente")} sans craft noté" : ""),
+    }.Where(line => line.Length > 0));
+    public bool HasDetails => DetailsText.Length > 0;
     public string SpentText => Spent > 0 ? French.Money(Spent) : "–";
-    public string SpentNote => Lines(Crafted > 0 ? $"Craft {French.Money(CraftCost)}" : "", Smithmagic > 0 ? $"FM {French.Money(Smithmagic)}" : "", Bought > 0 ? $"Achat {French.Money(Bought)}" : "", UnitCost is { } unit && Crafted > 1 ? $"{French.Money(unit)} / u" : "");
     public bool HasIncome => Sold > 0 || Shattered > 0;
-    public string IncomeText => HasIncome ? French.Money(Income) : "–";
-    public string IncomeNote => Lines(Sold > 0 ? $"Ventes {French.Money(NetRevenue)}" : "", UnitSale is { } unit && Sold > 1 ? $"{French.Money(unit)} / u" : "", Shattered > 0 ? $"Runes {French.Money(RuneValue)}{(RuneMissing > 0 ? $" · {French.MissingPrices(RuneMissing)}" : "")}" : "");
-    public string MarginNote => UncostedSales > 0 ? $"{French.Number((long)UncostedSales)} {French.Plural((long)UncostedSales, "vente")} sans craft noté" : "";
+    public string IncomeText => HasIncome ? French.AtLeast(French.Money(Income), RuneMissing > 0) : "–";
 
-    public static LedgerRow Of(ItemLedger ledger, long? price) => new(
+    public static LedgerRow Of(ItemLedger ledger, long? price, RowDetails details) => new(
         Items.Of(ledger), ledger.ItemId is not null, ledger.Crafted, ledger.Sold, ledger.Shattered, ledger.Stock, price * ledger.Stock, ledger.StockUnitCost, ledger.Spent, ledger.CraftCost, ledger.Smithmagic, ledger.Bought,
-        ledger.UnitCost, ledger.Income, ledger.NetRevenue, ledger.UnitSale, ledger.RuneValue, ledger.RuneMissing, ledger.Margin, ledger.UncostedSales, ledger.Balance);
+        ledger.UnitCost, ledger.Income, ledger.NetRevenue, ledger.UnitSale, ledger.RuneValue, ledger.RuneMissing, ledger.Margin, ledger.UncostedSales, ledger.Balance, details);
 
-    private static string Lines(params string[] lines) => string.Join(Environment.NewLine, lines.Where(line => line.Length > 0));
+    private static string Line(string title, params string[] parts) => parts.Where(part => part.Length > 0).ToList() is { Count: > 0 } known ? $"{title} : {string.Join(" · ", known)}" : "";
 }
 
 public sealed record HistoryRow(string Id, EntryKind Kind, string Date, GameItem Item, string Runes, long Quantity, double Net, long Fees, int RuneMissing, bool IsEditing)
@@ -65,6 +75,7 @@ public sealed partial class TrackingViewModel : ObservableObject
 {
     private readonly TradeLog log;
     private readonly PriceBook book;
+    private readonly Dictionary<string, RowDetails> details = [];
 
     public TrackingViewModel(TradeLog log, PriceStore prices, PriceBook book, TradeFormViewModel trade, ShatterFormViewModel shatter, RecorderViewModel recorder)
     {
@@ -87,8 +98,8 @@ public sealed partial class TrackingViewModel : ObservableObject
     public SortableRows<HistoryRow> History { get; } = new(HistoryValue, "Date", isDescending: true);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTrade), nameof(IsShatter), nameof(IsSmithmagic))]
-    public partial EntryKind Kind { get; set; }
+    [NotifyPropertyChangedFor(nameof(IsTrade), nameof(IsShatter), nameof(IsSmithmagic), nameof(IsNoting))]
+    public partial EntryKind? Kind { get; set; }
 
     [ObservableProperty]
     public partial LedgerTotals Totals { get; private set; } = LedgerTotals.Of([], _ => null);
@@ -96,6 +107,7 @@ public sealed partial class TrackingViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasEntries { get; private set; }
 
+    public bool IsNoting => Kind is not null;
     public bool IsTrade => Kind is EntryKind.Craft or EntryKind.Sale;
     public bool IsShatter => Kind == EntryKind.Shatter;
     public bool IsSmithmagic => Kind == EntryKind.Smithmagic;
@@ -133,9 +145,17 @@ public sealed partial class TrackingViewModel : ObservableObject
         Shatter.Start(item, quantity, unitCost, coefficient, runes);
     }
 
-    partial void OnKindChanged(EntryKind oldValue, EntryKind newValue)
+    partial void OnKindChanged(EntryKind? oldValue, EntryKind? newValue)
     {
         if (newValue is EntryKind.Craft or EntryKind.Sale) Trade.Use(newValue == EntryKind.Sale ? TradeKind.Sale : TradeKind.Craft);
+    }
+
+    [RelayCommand]
+    private void Close()
+    {
+        if (Trade.IsEditing) Trade.ClearCommand.Execute(null);
+        if (Shatter.IsEditing) Shatter.ClearCommand.Execute(null);
+        Kind = null;
     }
 
     [RelayCommand]
@@ -178,13 +198,15 @@ public sealed partial class TrackingViewModel : ObservableObject
         var ledgers = ItemLedger.Summarize(log.Trades, log.Shatters);
         Totals = LedgerTotals.Of(ledgers, book.Get);
         HasEntries = log.Trades.Count + log.Shatters.Count > 0;
-        Ledgers.Show([.. ledgers.Select(ledger => LedgerRow.Of(ledger, ledger.ItemId is { } id ? book.Get(id) : null))]);
+        Ledgers.Show([.. ledgers.Select(ledger => LedgerRow.Of(ledger, ledger.ItemId is { } id ? book.Get(id) : null, DetailsOf(ledger.Key)))]);
         ShowHistory();
         foreach (var name in new[] { nameof(SpentText), nameof(SpentNote), nameof(IncomeText), nameof(IncomeNote), nameof(Balance), nameof(StockText), nameof(StockNote), nameof(EmptyMessage) }) OnPropertyChanged(name);
         Trade.Refresh();
         Shatter.Refresh();
         Recorder.Refresh();
     }
+
+    private RowDetails DetailsOf(string key) => details.TryGetValue(key, out var known) ? known : details[key] = new();
 
     private void ShowHistory() => History.Show([.. log.Trades.Select(trade => HistoryRow.Of(trade, trade.Id == Trade.Editing?.Id))
         .Concat(log.Shatters.Select(shatter => HistoryRow.Of(shatter, shatter.Id == Shatter.Editing?.Id)))]);

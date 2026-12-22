@@ -24,7 +24,7 @@
             </StackPanel>
             <StackPanel Width="160" Margin="0,0,12,0">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Coût unitaire (k)" />
-                <TextBox AutomationProperties.Name="Coût unitaire (k)" Text="{Binding UnitCost, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox AutomationProperties.Name="Coût unitaire (k)" Text="{Binding UnitCost, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
                 <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CostNote}" Visibility="{Binding CostNote, Converter={StaticResource VisibleWhenPresent}}" />
             </StackPanel>
             <StackPanel Width="130" Margin="0,0,12,0">

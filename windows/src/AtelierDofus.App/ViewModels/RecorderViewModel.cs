@@ -81,6 +81,19 @@ public sealed partial class SessionViewModel : ObservableObject
     public bool CanResume => !recorder.IsRecording;
     public bool CanSave => session.ToTrade(recorder.Book.Get) is not null;
 
+    public string? BlockedText
+    {
+        get
+        {
+            var used = session.Runes.Where(rune => rune.Count > 0).ToList();
+            var unpriced = used.Where(rune => (rune.FrozenPrice ?? recorder.Book.Get(rune.RuneId)) is null).Select(rune => GameData.SmithmagicRune(rune.RuneId)?.ShortName).ToList();
+            return CanSave ? null
+                : session.Item is null ? "Choisis l’objet forgemagé."
+                : used.Count == 0 ? "Ajoute les runes passées."
+                : $"{French.MissingPrices(unpriced.Count)} : {string.Join(", ", unpriced)}";
+        }
+    }
+
     public string TotalText
     {
         get

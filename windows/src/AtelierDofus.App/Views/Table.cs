@@ -16,6 +16,8 @@ public static class Table
 
     public static readonly DependencyProperty HighlightProperty = DependencyProperty.RegisterAttached("Highlight", typeof(string), typeof(Table), new(null, (target, _) => ExtendOnceLoaded((DataGrid)target)));
 
+    public static readonly DependencyProperty DetailsProperty = DependencyProperty.RegisterAttached("Details", typeof(string), typeof(Table), new(null, (target, _) => ExtendOnceLoaded((DataGrid)target)));
+
     public static readonly DependencyProperty AlignsNumbersProperty = DependencyProperty.RegisterAttached("AlignsNumbers", typeof(bool), typeof(Table), new(false, (target, _) => ExtendOnceLoaded((DataGrid)target)));
 
     public static readonly DependencyProperty HiddenBelowProperty = DependencyProperty.RegisterAttached("HiddenBelow", typeof(double), typeof(Table), new(0.0));
@@ -31,6 +33,10 @@ public static class Table
     public static bool GetHoldsNumbers(DataGridColumn column) => (bool)column.GetValue(HoldsNumbersProperty);
 
     public static void SetHoldsNumbers(DataGridColumn column, bool value) => column.SetValue(HoldsNumbersProperty, value);
+
+    public static string? GetDetails(DataGrid grid) => (string?)grid.GetValue(DetailsProperty);
+
+    public static void SetDetails(DataGrid grid, string? path) => grid.SetValue(DetailsProperty, path);
 
     public static string? GetHighlight(DataGrid grid) => (string?)grid.GetValue(HighlightProperty);
 
@@ -87,6 +93,12 @@ public static class Table
             header.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Right));
             header.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(4, 0, 0, 0)));
             foreach (var column in numbers) column.HeaderStyle = header;
+        }
+        if (GetDetails(grid) is { } isOpen)
+        {
+            var details = new Style(typeof(DataGridRow), grid.RowStyle);
+            details.Setters.Add(new Setter(DataGridRow.DetailsVisibilityProperty, new Binding(isOpen) { Converter = new BooleanToVisibilityConverter() }));
+            grid.RowStyle = details;
         }
         if (GetHighlight(grid) is not { } path) return;
         var highlight = new DataTrigger { Binding = new Binding(path), Value = true };

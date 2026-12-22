@@ -38,13 +38,15 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     private readonly TradeLog log;
     private readonly PriceBook book;
     private readonly CraftCosts costs;
+    private readonly Notifications notifications;
     private readonly TimeProvider clock;
 
-    public ShatterFormViewModel(TradeLog log, PriceBook book, CraftCosts costs, ItemSuggestions items, TimeProvider? clock = null)
+    public ShatterFormViewModel(TradeLog log, PriceBook book, CraftCosts costs, ItemSuggestions items, Notifications notifications, TimeProvider? clock = null)
     {
         this.log = log;
         this.book = book;
         this.costs = costs;
+        this.notifications = notifications;
         this.clock = clock ?? TimeProvider.System;
         Picker = new(items.EquipmentAsync, "Objet brisé", "Aucun équipement trouvé.");
         Picker.Edited += OnEdited;
@@ -104,13 +106,13 @@ public sealed partial class ShatterFormViewModel : ObservableObject
 
     public void Start(GameItem item, long quantity, double? unitCost, double? coefficient = null, IEnumerable<(Rune Rune, long Quantity)>? runes = null)
     {
-        Fill(item, quantity, unitCost is { } cost ? $"{Rounding.Whole(cost)}" : "", coefficient, runes ?? []);
+        Fill(item, quantity, unitCost is { } cost ? French.Number((long)Rounding.Whole(cost)) : "", coefficient, runes ?? []);
         FocusRequested?.Invoke(FormField.Rune);
     }
 
     public void Edit(Shatter shatter)
     {
-        Fill(Items.Of(shatter), shatter.Quantity, $"{shatter.UnitCost}", shatter.Coefficient, shatter.Runes.Select(rune => (GameData.SmithmagicRune(rune.RuneId)!, rune.Quantity)));
+        Fill(Items.Of(shatter), shatter.Quantity, French.Number((long)shatter.UnitCost), shatter.Coefficient, shatter.Runes.Select(rune => (GameData.SmithmagicRune(rune.RuneId)!, rune.Quantity)));
         Editing = shatter;
         OnEdited();
         FocusRequested?.Invoke(FormField.Quantity);
@@ -142,9 +144,19 @@ public sealed partial class ShatterFormViewModel : ObservableObject
             return;
         }
         long? itemId = Editing is null ? item.Id : item.Id == (Editing.ItemId ?? 0) ? Editing.ItemId : item.Id;
-        log.Save(new Shatter(Editing?.Id ?? Guid.NewGuid().ToString(), Editing?.Date ?? SiteDate.Now(clock), itemId, item.Name, item.IconId, item.Level, quantity!.Value, unitCost!.Value, coefficient, runes));
+        var previous = Editing;
+        var saved = new Shatter(Editing?.Id ?? Guid.NewGuid().ToString(), Editing?.Date ?? SiteDate.Now(clock), itemId, item.Name, item.IconId, item.Level, quantity!.Value, unitCost!.Value, coefficient, runes);
+        log.Save(saved);
         Clear();
         FocusRequested?.Invoke(FormField.Item);
+        notifications.Show($"Brisage {(previous is null ? "enregistré" : "modifié")} · {saved.ItemName}", () => PutBack(saved, previous));
+    }
+
+    private void PutBack(Shatter saved, Shatter? previous)
+    {
+        Forget(saved.Id);
+        if (previous is not null) log.Save(previous);
+        else log.DeleteShatter(saved.Id);
     }
 
     [RelayCommand]
@@ -217,9 +229,9 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     private async Task OnItemPickedAsync(GameItem item)
     {
         var known = Stock?.UnitCost ?? book.Get(item);
-        UnitCost = known is { } cost ? $"{cost}" : "";
+        UnitCost = known is { } cost ? French.Number((long)cost) : "";
         FocusRequested?.Invoke(FormField.Quantity);
         if (known is not null) return;
-        if (await costs.KnownCostAsync(item) is { } craftCost && Picker.Item == item && UnitCost.Trim().Length == 0) UnitCost = $"{craftCost}";
+        if (await costs.KnownCostAsync(item) is { } craftCost && Picker.Item == item && UnitCost.Trim().Length == 0) UnitCost = French.Number(craftCost);
     }
 }

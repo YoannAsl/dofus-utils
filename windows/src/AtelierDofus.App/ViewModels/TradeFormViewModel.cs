@@ -21,17 +21,19 @@ public sealed partial class TradeFormViewModel : ObservableObject
     private readonly PriceBook book;
     private readonly CraftCosts costs;
     private readonly Action<GameItem> openPrices;
+    private readonly Notifications notifications;
     private readonly TimeProvider clock;
     private IReadOnlyList<RecipeIngredient>? recipe;
     private string? recipeStatus;
     private CancellationTokenSource? loadingRecipe;
 
-    public TradeFormViewModel(TradeLog log, PriceBook book, CraftCosts costs, ItemSuggestions items, Action<GameItem> openPrices, TimeProvider? clock = null)
+    public TradeFormViewModel(TradeLog log, PriceBook book, CraftCosts costs, ItemSuggestions items, Action<GameItem> openPrices, Notifications notifications, TimeProvider? clock = null)
     {
         this.log = log;
         this.book = book;
         this.costs = costs;
         this.openPrices = openPrices;
+        this.notifications = notifications;
         this.clock = clock ?? TimeProvider.System;
         Picker = new(items.CraftableAsync, "Objet", "Aucun objet craftable trouvé.");
         Picker.Edited += OnItemChanged;
@@ -113,8 +115,8 @@ public sealed partial class TradeFormViewModel : ObservableObject
     public void Edit(Trade trade)
     {
         Start(trade.Kind, Items.Of(trade), trade.Quantity);
-        Amount = $"{trade.Amount}";
-        Fees = trade.Fees == 0 ? "" : $"{trade.Fees}";
+        Amount = French.Number(trade.Amount);
+        Fees = trade.Fees == 0 ? "" : French.Number(trade.Fees);
         Editing = trade;
     }
 
@@ -139,10 +141,22 @@ public sealed partial class TradeFormViewModel : ObservableObject
             Errors = string.Join(Environment.NewLine, problems);
             return;
         }
-        log.Save(new Trade(Editing?.Id ?? Guid.NewGuid().ToString(), Editing?.Date ?? SiteDate.Now(clock), Kind, item.Id, item.Name, item.IconId, item.Level, QuantityValue!.Value, AmountValue!.Value, fees!.Value, []));
+        var previous = Editing;
+        var saved = new Trade(Editing?.Id ?? Guid.NewGuid().ToString(), Editing?.Date ?? SiteDate.Now(clock), Kind, item.Id, item.Name, item.IconId, item.Level, QuantityValue!.Value, AmountValue!.Value, fees!.Value, []);
+        log.Save(saved);
         Clear();
         FocusRequested?.Invoke(FormField.Item);
+        notifications.Show($"{(saved.Kind == TradeKind.Sale ? "Vente" : "Craft")} {Outcome(saved.Kind, previous is not null)} · {saved.ItemName} · {French.Money(saved.Amount)}", () => PutBack(saved, previous));
     }
+
+    private void PutBack(Trade saved, Trade? previous)
+    {
+        Forget(saved.Id);
+        if (previous is not null) log.Save(previous);
+        else log.DeleteTrade(saved.Id);
+    }
+
+    private static string Outcome(TradeKind kind, bool isEdit) => (isEdit ? "modifié" : "enregistré") + (kind == TradeKind.Sale ? "e" : "");
 
     [RelayCommand]
     private void Clear()
@@ -158,13 +172,13 @@ public sealed partial class TradeFormViewModel : ObservableObject
     [RelayCommand]
     private void UseSuggestion()
     {
-        if (Suggestion is var (_, unit) && QuantityValue is { } quantity) Amount = $"{unit * quantity}";
+        if (Suggestion is var (_, unit) && QuantityValue is { } quantity) Amount = French.Number(unit * quantity);
     }
 
     [RelayCommand]
     private void UseTax()
     {
-        if (AmountValue is { } amount) Fees = $"{ItemLedger.TaxOn(amount)}";
+        if (AmountValue is { } amount) Fees = French.Number(ItemLedger.TaxOn(amount));
     }
 
     [RelayCommand]

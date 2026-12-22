@@ -36,7 +36,7 @@ public sealed class TrackingTests : IDisposable
         var items = new ItemSuggestions(dofusDb, new ItemCatalogue(dofusDb, data.Directory.CatalogueFile));
         var costs = new CraftCosts(dofusDb, book);
         recorder = new(sessions, new SmithmagicRecorder(sessions, log, dofusDb, clock), book, items, notifications, _ => new NoForgeWatch());
-        page = new(log, prices, book, new(log, book, costs, items, _ => { }, clock), new(log, book, costs, items, clock), recorder);
+        page = new(log, prices, book, new(log, book, costs, items, _ => { }, notifications, clock), new(log, book, costs, items, notifications, clock), recorder);
     }
 
     public void Dispose()
@@ -91,6 +91,55 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public void What_was_just_saved_can_be_undone()
+    {
+        page.Trade.Start(TradeKind.Craft, Ring, 1);
+        page.Trade.Amount = "1 000";
+        page.Trade.SubmitCommand.Execute(null);
+        Assert.Equal("Craft enregistré · Anneau Brûlé · 1\u202f000 k", notifications.Message);
+        notifications.UndoCommand.Execute(null);
+        Assert.Empty(log.Trades);
+
+        log.Save(ACraft("a", 1500));
+        page.EditCommand.Execute(page.History.Shown[0]);
+        Assert.Equal("1\u202f500", page.Trade.Amount);
+        page.Trade.Amount = "600";
+        page.Trade.SubmitCommand.Execute(null);
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal(1500, Assert.Single(log.Trades).Amount);
+
+        page.Shatter.Start(Ring, 1, 100, runes: [(RuneOf(VitalityRune), 5)]);
+        page.Shatter.SubmitCommand.Execute(null);
+        Assert.Equal("Brisage enregistré · Anneau Brûlé", notifications.Message);
+        notifications.UndoCommand.Execute(null);
+        Assert.Empty(log.Shatters);
+    }
+
+    [Fact]
+    public void The_form_opens_to_note_or_edit_and_closing_it_drops_the_edit()
+    {
+        log.Save(ACraft("a", 500));
+        Assert.False(page.IsNoting);
+        page.EditCommand.Execute(page.History.Shown[0]);
+        Assert.Equal((true, EntryKind.Craft), (page.IsNoting, page.Kind));
+
+        page.CloseCommand.Execute(null);
+        Assert.Equal((false, false, false), (page.IsNoting, page.Trade.IsEditing, page.History.Shown[0].IsEditing));
+    }
+
+    [Fact]
+    public void The_details_of_an_item_stay_open_when_its_amounts_change()
+    {
+        log.Save(ACraft("a", 500));
+        var row = Assert.Single(page.Ledgers.Shown);
+        Assert.Equal("Dépensé : craft 500 k", row.DetailsText);
+        row.Details.IsOpen = true;
+
+        log.Save(ACraft("b", 700));
+        Assert.Equal(("Dépensé : craft 1\u202f200 k · 600 k / u", true), (page.Ledgers.Shown[0].DetailsText, page.Ledgers.Shown[0].Details.IsOpen));
+    }
+
+    [Fact]
     public void A_brisage_adds_up_repeated_runes_and_freezes_their_prices()
     {
         prices.Set(VitalityRune, 10);
@@ -134,9 +183,9 @@ public sealed class TrackingTests : IDisposable
 
         var session = Assert.Single(recorder.Sessions);
         Assert.Equal(("Anneau Brûlé", "Lecture en cours · Anneau Brûlé"), (session.Name, recorder.StatusText));
-        Assert.False(session.SaveCommand.CanExecute(null));
+        Assert.Equal((false, "1 prix manquant : Vi"), (session.SaveCommand.CanExecute(null), session.BlockedText));
         session.Runes[0].Price = 20;
-        Assert.True(session.SaveCommand.CanExecute(null));
+        Assert.Equal((true, null), (session.SaveCommand.CanExecute(null), session.BlockedText));
         session.SaveCommand.Execute(null);
 
         Assert.Empty(sessions.All);
@@ -195,7 +244,7 @@ public sealed class TrackingTests : IDisposable
         log.PickUpExternalChanges();
         sessions.PickUpExternalChanges();
 
-        Assert.Equal(("site", "ANNEAU"), (page.History.Shown[0].Id, recorder.Sessions[0].Name));
+        Assert.Equal(("site", "ANNEAU", "Choisis l’objet forgemagé."), (page.History.Shown[0].Id, recorder.Sessions[0].Name, recorder.Sessions[0].BlockedText));
     }
 
     private static Rune RuneOf(int id) => GameData.SmithmagicRune(id)!;

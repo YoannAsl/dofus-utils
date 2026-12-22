@@ -24,12 +24,12 @@
             </StackPanel>
             <StackPanel Width="170" Margin="0,0,12,0">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="{Binding AmountLabel}" />
-                <TextBox x:Name="AmountField" AutomationProperties.Name="{Binding AmountLabel}" Text="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox x:Name="AmountField" AutomationProperties.Name="{Binding AmountLabel}" Text="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
                 <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding UnitAmountText}" Visibility="{Binding UnitAmountText, Converter={StaticResource VisibleWhenPresent}}" />
             </StackPanel>
             <StackPanel Width="140" Visibility="{Binding IsSale, Converter={StaticResource VisibleWhenTrue}}">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Taxe HDV (k)" />
-                <TextBox AutomationProperties.Name="Taxe HDV (k)" Text="{Binding Fees, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox AutomationProperties.Name="Taxe HDV (k)" Text="{Binding Fees, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
                 <Button Margin="0,4,0,0" HorizontalAlignment="Left" Command="{Binding UseTaxCommand}" Style="{StaticResource LinkButton}" ToolTip="Appliquer la taxe de l’hôtel de vente" Visibility="{Binding TaxText, Converter={StaticResource VisibleWhenPresent}}">
                     <TextBlock FontSize="12" Text="{Binding TaxText}" TextDecorations="Underline" />
                 </Button>
