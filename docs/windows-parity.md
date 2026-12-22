@@ -46,6 +46,10 @@ Everything the site does, read from its code, and where it stands in the Windows
 ### Differences
 
 - The two tables share one place, switched by « Bilan par objet » and « Historique ».
+- The form is closed until a kind is chosen under « Noter », and « Fermer » closes it.
+- Each item has one amount per column. The parts of an amount, the level and the sales without a noted craft open under the row. An income with unpriced runes starts with « ≥ ».
+- Craft, sale and brisage say what was saved and can be undone.
+- A smithmagic that cannot be saved says why.
 - « Compléter les prix » opens the item in the Prix page.
 - The app looks for the forge every second instead of every 0.35 s, and reads at the same pace as the site once it is found.
 - A loss under half a kama reads « 0 k »; the site shows « -0 k ».
@@ -70,6 +74,10 @@ Everything the site does, read from its code, and where it stands in the Windows
 - `ShatterCalculatorTests` covers the page: focus, coefficient, craft cost, exos, captures, and the form it fills.
 - In the real app, on a temporary database: real items, a drawn tooltip read by Windows OCR, both themes.
 
+### Differences
+
+- With a rune price missing, the site shows no result. The app shows what is known with « ≥ » (« ≤ » for the break-even coefficient), names the missing runes, and ranks nothing until every price is there.
+
 ### Open points
 
 - The site also reads a ShareX capture of the item. In the app, Win+Shift+S then Ctrl+V does it. The app's own capture key still reads the auction house only: finding a tooltip in the whole game window needs real screenshots to be reliable.
@@ -90,6 +98,8 @@ Everything the site does, read from its code, and where it stands in the Windows
 ### Differences
 
 - The two pages of the site are one page, with a category.
+- Each price says when it was seen, in a sortable column. A price older than 7 days is greyed.
+- A search that finds no saved price offers to search the whole catalogue.
 
 ## 4. Liste de craft (`/crafts`)
 
@@ -127,6 +137,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 ### Differences
 
 - The site downloads the items again in each session. The app keeps them by type in `equipements`, and downloads a type again only when DofusDB's game version or item count changes. Without a connection it uses the saved ones.
+- The explanation is the tooltip of the cost, not a column.
 - Changing the rune shows its items at once when the trade is already loaded.
 - The site keeps the filters in the page's address. The app forgets them when it closes.
 
@@ -173,6 +184,8 @@ Everything the site does, read from its code, and where it stands in the Windows
 ### Differences
 
 - The pairings and « Noms à coller » have their own tab, « Reproductions », opened after the calculation.
+- The plan says when the stable or the objective changed since it was made, and offers to compute it again. The app keeps a fingerprint of the request in `settings`. For a plan made by the site, it only sees that a mount of a pairing is gone.
+- The G1 to capture are also counted above the pairings.
 - The report of a capture belongs to its family and covers every capture read together. On the site it stays on screen when the family changes, and only shows the last capture.
 - The rows marked `illisibles` in a pasted list are shown. The site reads them and says nothing.
 - Clearing the stable can be undone.
@@ -196,6 +209,8 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 ### Differences
 
+- In a window under 1500 px, the capture to check opens over the page, from its button in the menu. Under 1100 px the menu only shows icons, and tables leave out some columns: type in Prix, runes and kamas without focus in Calcul de brisage (still in a tooltip), and crafted, sold and shattered counts in Suivi.
+- An ignored capture can be put back.
 - The site shows one capture at a time. The app keeps every capture to check, the latest first, even after a restart.
 - An import that is not valid changes nothing in the app and says why.
 - As on the site, the export leaves out the craft list, smithmagic sessions and stables. The daily backups hold everything.
