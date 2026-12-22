@@ -19,6 +19,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
     private readonly MarketItemMatcher matcher;
     private readonly Notifications notifications;
     private CancellationTokenSource? search;
+    private bool? isReducedByHand;
 
     public ReviewsViewModel(PriceCapture capture, MarketItemMatcher matcher, Notifications notifications)
     {
@@ -36,7 +37,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsShown), nameof(IsWaiting))]
-    public partial bool IsReduced { get; private set; }
+    public partial bool CoversPage { get; set; }
 
     [ObservableProperty]
     public partial BitmapSource? Preview { get; private set; }
@@ -62,6 +63,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
 
     public bool IsShown => Review is not null && !IsReduced;
     public bool IsWaiting => Review is not null && IsReduced;
+    public int Count => capture.Reviews.Count;
     public string? Title => Review?.Problem.Title();
     public string? Explanation => Review?.Explanation();
     public string? ReadName => Review is { } review ? review.Reading.ItemName ?? "Nom illisible sur la capture." : null;
@@ -74,7 +76,10 @@ public sealed partial class ReviewsViewModel : ObservableObject
 
     private long? OfferedPrice => Review is not { Reading: { HasUnreadPrices: false } reading } ? null : PriceRules.FromReading(reading, SelectedItem?.Id ?? 0);
     private bool IsConfirmingADoubt => Review?.Problem == CaptureProblem.PriceSuspicious && OfferedPrice is { } offered && PriceRules.Parse(PriceText) == offered;
+    private bool IsReduced => isReducedByHand ?? CoversPage;
     private bool CanSave => SelectedItem is not null && PriceRules.Parse(PriceText) is not null;
+
+    partial void OnCoversPageChanged(bool value) => ForgetAnOpeningByHand();
 
     partial void OnSelectedItemChanged(GameItem? value)
     {
@@ -102,10 +107,10 @@ public sealed partial class ReviewsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Reduce() => IsReduced = true;
+    private void Reduce() => ReduceByHand(true);
 
     [RelayCommand]
-    private void Expand() => IsReduced = false;
+    private void Expand() => ReduceByHand(false);
 
     [RelayCommand]
     private void Dismiss()
@@ -113,14 +118,27 @@ public sealed partial class ReviewsViewModel : ObservableObject
         if (Review is { } review) capture.Dismiss(review);
     }
 
+    private void ReduceByHand(bool? isReduced)
+    {
+        isReducedByHand = isReduced;
+        foreach (var name in new[] { nameof(IsShown), nameof(IsWaiting) }) OnPropertyChanged(name);
+    }
+
+    private void ForgetAnOpeningByHand()
+    {
+        if (isReducedByHand == false) ReduceByHand(null);
+    }
+
     private void ShowNext()
     {
         var next = capture.Reviews.Count > 0 ? capture.Reviews[0] : null;
+        OnPropertyChanged(nameof(Count));
         if (next == Review)
         {
             OnPropertyChanged(nameof(Remaining));
             return;
         }
+        if (next is null) ForgetAnOpeningByHand();
         search?.Cancel();
         Review = next;
         SearchStatus = null;

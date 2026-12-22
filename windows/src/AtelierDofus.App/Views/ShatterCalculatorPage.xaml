@@ -4,176 +4,178 @@
              xmlns:trading="clr-namespace:AtelierDofus.Core.Trading;assembly=AtelierDofus.Core"
              xmlns:views="clr-namespace:AtelierDofus.App.Views"
              x:Name="Page">
-    <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,12" Style="{StaticResource PageTitle}" Text="Rentabilité du brisage" />
+    <views:PageScroller>
+        <views:PagePanel LeastFill="420">
+            <TextBlock DockPanel.Dock="Top" Margin="0,0,0,12" Style="{StaticResource PageTitle}" Text="Rentabilité du brisage" />
 
-        <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
-            <StackPanel>
-                <TextBlock Style="{StaticResource FieldLabel}" Text="Objet à briser" />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Margin="12,0,0,0" Click="OnReadImage" Content="Lire une capture de l’objet" ToolTip="Ou colle une capture avec Ctrl+V, ou dépose une image" />
-                    <views:ItemPicker x:Name="Search" DataContext="{Binding Picker}" Placeholder="Bottes Lunaires, Gelano…" />
-                </DockPanel>
-                <TextBlock Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Status}" Visibility="{Binding Status, Converter={StaticResource VisibleWhenPresent}}" />
-                <DockPanel Margin="0,16,0,0" Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <StackPanel Width="120" Margin="0,0,12,0">
-                            <TextBlock Style="{StaticResource FieldLabel}" Text="Coefficient (%)" />
-                            <TextBox AutomationProperties.Name="Coefficient (%)" Text="{Binding CoefficientText, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.Command="{Binding RememberCoefficientCommand}" />
+            <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Objet à briser" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Margin="12,0,0,0" Click="OnReadImage" Content="Lire une capture de l’objet" ToolTip="Ou colle une capture avec Ctrl+V, ou dépose une image" />
+                        <views:ItemPicker x:Name="Search" DataContext="{Binding Picker}" Placeholder="Bottes Lunaires, Gelano…" />
+                    </DockPanel>
+                    <TextBlock Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Status}" Visibility="{Binding Status, Converter={StaticResource VisibleWhenPresent}}" />
+                    <WrapPanel Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
+                        <StackPanel Margin="0,16,24,0" VerticalAlignment="Bottom" Orientation="Horizontal">
+                            <Image Width="40" Height="40" Margin="0,0,12,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
+                            <StackPanel VerticalAlignment="Center">
+                                <Button HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
+                                    <TextBlock MaxWidth="260" FontWeight="SemiBold" Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" />
+                                </Button>
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ItemText}" />
+                            </StackPanel>
                         </StackPanel>
-                        <StackPanel Width="140" Margin="0,0,12,0">
-                            <TextBlock Style="{StaticResource FieldLabel}" Text="Prix de l’objet (k)" />
-                            <views:PriceBox AutomationProperties.Name="Prix de l’objet (k)" Price="{Binding Price}" />
+                        <StackPanel Margin="0,16,0,0" Orientation="Horizontal">
+                            <StackPanel Width="120" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Coefficient (%)" />
+                                <TextBox AutomationProperties.Name="Coefficient (%)" Text="{Binding CoefficientText, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.Command="{Binding RememberCoefficientCommand}" />
+                            </StackPanel>
+                            <StackPanel Width="140" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Prix de l’objet (k)" />
+                                <views:PriceBox AutomationProperties.Name="Prix de l’objet (k)" Price="{Binding Price}" />
+                            </StackPanel>
+                            <StackPanel Width="210" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Focus noté" />
+                                <ComboBox AutomationProperties.Name="Focus noté" DisplayMemberPath="Label" ItemsSource="{Binding FocusChoices}" SelectedItem="{Binding Focus}" />
+                            </StackPanel>
+                            <Button VerticalAlignment="Bottom" Command="{Binding NoteCommand}" Content="Noter ce brisage" Style="{DynamicResource AccentButtonStyle}" />
                         </StackPanel>
-                        <StackPanel Width="230" Margin="0,0,12,0">
-                            <TextBlock Style="{StaticResource FieldLabel}" Text="Focus noté" />
-                            <ComboBox AutomationProperties.Name="Focus noté" DisplayMemberPath="Label" ItemsSource="{Binding FocusChoices}" SelectedItem="{Binding Focus}" />
-                        </StackPanel>
-                        <Button VerticalAlignment="Bottom" Command="{Binding NoteCommand}" Content="Noter ce brisage" Style="{DynamicResource AccentButtonStyle}" />
-                    </StackPanel>
-                    <StackPanel VerticalAlignment="Bottom" Orientation="Horizontal">
-                        <Image Width="40" Height="40" Margin="0,0,12,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                        <StackPanel VerticalAlignment="Center">
-                            <Button HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                <TextBlock MaxWidth="260" FontWeight="SemiBold" Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" />
-                            </Button>
-                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ItemText}" />
-                        </StackPanel>
-                    </StackPanel>
-                </DockPanel>
-            </StackPanel>
-        </Border>
-
-        <DockPanel Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
-            <UniformGrid DockPanel.Dock="Top" Margin="0,12,0,0" AutomationProperties.Name="Résultat du brisage" Rows="1">
-                <Border Padding="14,8" Style="{StaticResource Panel}">
-                    <StackPanel>
-                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Meilleur résultat" />
-                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding BestText}" />
-                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding BestNote}" />
-                    </StackPanel>
-                </Border>
-                <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
-                    <StackPanel>
-                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Bénéfice" />
-                        <views:GainText FontSize="16" FontWeight="SemiBold" Value="{Binding Profit}" />
-                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ProfitNote}" />
-                    </StackPanel>
-                </Border>
-                <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
-                    <StackPanel>
-                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Seuil de rentabilité" />
-                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding BreakEvenText}" />
-                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding BreakEvenNote}" />
-                    </StackPanel>
-                </Border>
-            </UniformGrid>
-
-            <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
-                <Button DockPanel.Dock="Right" Click="OnExoAdded" Command="{Binding AddExoCommand}" Content="Ajouter un exo" />
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Text="Jets" />
-                    <Button Margin="0,0,6,0" Command="{Binding UseJetsCommand}" CommandParameter="{x:Static trading:ShatterJet.Min}" Content="Min" />
-                    <Button Margin="0,0,6,0" Command="{Binding UseJetsCommand}" CommandParameter="{x:Static trading:ShatterJet.Middle}" Content="Moyen" />
-                    <Button Command="{Binding UseJetsCommand}" CommandParameter="{x:Static trading:ShatterJet.Max}" Content="Max" />
+                    </WrapPanel>
                 </StackPanel>
-            </DockPanel>
+            </Border>
 
-            <DockPanel DockPanel.Dock="Bottom" Margin="4,8,24,0">
-                <TextBlock FontWeight="SemiBold" Text="Total kamas sans focus" />
-                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                    <views:RankBadge Rank="{Binding TotalRank}" />
-                    <TextBlock FontWeight="SemiBold" Text="{Binding TotalText}" />
-                </StackPanel>
-            </DockPanel>
+            <DockPanel Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
+                <UniformGrid DockPanel.Dock="Top" Margin="0,12,0,0" AutomationProperties.Name="Résultat du brisage" Rows="1">
+                    <Border Padding="14,8" Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Meilleur résultat" />
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding BestText}" />
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding BestNote}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Bénéfice" />
+                            <views:GainText FontSize="16" FontWeight="SemiBold" Value="{Binding Profit}" />
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ProfitNote}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
+                        <StackPanel>
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Seuil de rentabilité" />
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding BreakEvenText}" />
+                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding BreakEvenNote}" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
 
-            <DataGrid x:Name="LineTable" AutoGenerateColumns="False" AutomationProperties.Name="Runes par caractéristique" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" ItemsSource="{Binding Lines}" MinRowHeight="40" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" views:Table.Highlight="IsUnread">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="*" MinWidth="150" Header="Caractéristique">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <Grid Margin="8,2">
-                                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding IsExo, Converter={StaticResource VisibleWhenFalse}}">
-                                        <TextBlock Text="{Binding Label}" />
-                                        <TextBlock Margin="8,0,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="à vérifier" Visibility="{Binding IsUnread, Converter={StaticResource VisibleWhenTrue}}" />
+                <DockPanel DockPanel.Dock="Top" Margin="0,12,0,8">
+                    <Button DockPanel.Dock="Right" Click="OnExoAdded" Command="{Binding AddExoCommand}" Content="Ajouter un exo" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Text="Jets" />
+                        <Button Margin="0,0,6,0" Command="{Binding UseJetsCommand}" CommandParameter="{x:Static trading:ShatterJet.Min}" Content="Min" />
+                        <Button Margin="0,0,6,0" Command="{Binding UseJetsCommand}" CommandParameter="{x:Static trading:ShatterJet.Middle}" Content="Moyen" />
+                        <Button Command="{Binding UseJetsCommand}" CommandParameter="{x:Static trading:ShatterJet.Max}" Content="Max" />
+                    </StackPanel>
+                </DockPanel>
+
+                <DockPanel DockPanel.Dock="Bottom" Margin="4,8,24,0">
+                    <TextBlock FontWeight="SemiBold" Text="Total kamas sans focus" />
+                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                        <views:RankBadge Rank="{Binding TotalRank}" />
+                        <TextBlock FontWeight="SemiBold" Text="{Binding TotalText}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <DataGrid x:Name="LineTable" AutoGenerateColumns="False" AutomationProperties.Name="Runes par caractéristique" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" ItemsSource="{Binding Lines}" MinRowHeight="40" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" views:Table.Highlight="IsUnread">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="*" MinWidth="150" Header="Caractéristique">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="8,2">
+                                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding IsExo, Converter={StaticResource VisibleWhenFalse}}">
+                                            <TextBlock Text="{Binding Label}" />
+                                            <TextBlock Margin="8,0,0,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="à vérifier" Visibility="{Binding IsUnread, Converter={StaticResource VisibleWhenTrue}}" />
+                                        </StackPanel>
+                                        <DockPanel Visibility="{Binding IsExo, Converter={StaticResource VisibleWhenTrue}}">
+                                            <Button AutomationProperties.Name="Retirer cet exo" Command="{Binding DataContext.RemoveExoCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE711;" Style="{StaticResource IconButton}" ToolTip="Retirer cet exo" />
+                                            <ComboBox AutomationProperties.Name="Caractéristique exo" DisplayMemberPath="Effect.Label" ItemsSource="{Binding ExoChoices}" SelectedItem="{Binding Rune, UpdateSourceTrigger=PropertyChanged}" />
+                                        </DockPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="190" Header="Jet">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding HasRune, Converter={StaticResource VisibleWhenTrue}}">
+                                        <TextBlock Width="32" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding FromText}" TextAlignment="Right" />
+                                        <Button AutomationProperties.Name="{Binding Label, StringFormat='Diminuer {0}'}" Command="{Binding DecreaseCommand}" Content="&#xE738;" Style="{StaticResource IconButton}" />
+                                        <TextBox Width="62" MinWidth="0" Padding="4,5" AutomationProperties.Name="{Binding JetLabel}" Text="{Binding JetText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center" views:OnLeave.Command="{Binding FinishJetCommand}" />
+                                        <Button AutomationProperties.Name="{Binding Label, StringFormat='Augmenter {0}'}" Command="{Binding IncreaseCommand}" Content="&#xE710;" Style="{StaticResource IconButton}" />
+                                        <TextBlock Width="32" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ToText}" />
                                     </StackPanel>
-                                    <DockPanel Visibility="{Binding IsExo, Converter={StaticResource VisibleWhenTrue}}">
-                                        <Button AutomationProperties.Name="Retirer cet exo" Command="{Binding DataContext.RemoveExoCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE711;" Style="{StaticResource IconButton}" ToolTip="Retirer cet exo" />
-                                        <ComboBox AutomationProperties.Name="Caractéristique exo" DisplayMemberPath="Effect.Label" ItemsSource="{Binding ExoChoices}" SelectedItem="{Binding Rune, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                </Grid>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="204" Header="Jet">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding HasRune, Converter={StaticResource VisibleWhenTrue}}">
-                                    <TextBlock Width="32" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding FromText}" TextAlignment="Right" />
-                                    <Button AutomationProperties.Name="{Binding Label, StringFormat='Diminuer {0}'}" Command="{Binding DecreaseCommand}" Content="&#xE738;" Style="{StaticResource IconButton}" />
-                                    <TextBox Width="62" MinWidth="0" Padding="4,5" AutomationProperties.Name="{Binding JetLabel}" Text="{Binding JetText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Center" views:OnLeave.Command="{Binding FinishJetCommand}" />
-                                    <Button AutomationProperties.Name="{Binding Label, StringFormat='Augmenter {0}'}" Command="{Binding IncreaseCommand}" Content="&#xE710;" Style="{StaticResource IconButton}" />
-                                    <TextBlock Width="32" VerticalAlignment="Center" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ToText}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="110" Header="Rune">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,0" VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding GivesRune, Converter={StaticResource VisibleWhenTrue}}">
-                                    <Image Width="24" Height="24" Margin="0,0,8,0" Source="{Binding Rune.Img, Converter={StaticResource ItemIcon}}" />
-                                    <TextBlock VerticalAlignment="Center" Text="{Binding Rune.ShortName}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="116" Header="Prix (k/u)">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <views:PriceBox MinWidth="90" Margin="0,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding Rune.Name, StringFormat='Prix HDV {0} (kamas par unité)'}" Price="{Binding Price}" Visibility="{Binding GivesRune, Converter={StaticResource VisibleWhenTrue}}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="74" Header="Runes" views:Table.HoldsNumbers="True">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
-                                    <TextBlock Text="{Binding RunesText}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="90" Header="Kamas" views:Table.HoldsNumbers="True">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
-                                    <TextBlock Text="{Binding KamasText}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="96" Header="Runes focus" views:Table.HoldsNumbers="True">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
-                                    <TextBlock Text="{Binding FocusedRunesText}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="120" Header="Kamas focus" views:Table.HoldsNumbers="True">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
-                                    <views:RankBadge Rank="{Binding Rank}" />
-                                    <TextBlock Text="{Binding FocusedKamasText}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
-        </DockPanel>
-    </DockPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="100" Header="Rune">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,0" VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding GivesRune, Converter={StaticResource VisibleWhenTrue}}">
+                                        <Image Width="24" Height="24" Margin="0,0,8,0" Source="{Binding Rune.Img, Converter={StaticResource ItemIcon}}" />
+                                        <TextBlock VerticalAlignment="Center" Text="{Binding Rune.ShortName}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="116" Header="Prix (k/u)">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <views:PriceBox MinWidth="90" Margin="0,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding Rune.Name, StringFormat='Prix HDV {0} (kamas par unité)'}" Price="{Binding Price}" Visibility="{Binding GivesRune, Converter={StaticResource VisibleWhenTrue}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="74" Header="Runes" views:Table.HiddenBelow="900" views:Table.HoldsNumbers="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+                                        <TextBlock Text="{Binding RunesText}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="90" Header="Kamas" views:Table.HiddenBelow="900" views:Table.HoldsNumbers="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+                                        <TextBlock Text="{Binding KamasText}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="96" Header="Runes focus" views:Table.HoldsNumbers="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" ToolTip="{Binding UnfocusedText}">
+                                        <TextBlock Text="{Binding FocusedRunesText}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="120" Header="Kamas focus" views:Table.HoldsNumbers="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" ToolTip="{Binding UnfocusedText}">
+                                        <views:RankBadge Rank="{Binding Rank}" />
+                                        <TextBlock Text="{Binding FocusedKamasText}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </views:PagePanel>
+    </views:PageScroller>
 </UserControl>

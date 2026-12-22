@@ -4,252 +4,254 @@
              xmlns:viewModels="clr-namespace:AtelierDofus.App.ViewModels"
              xmlns:views="clr-namespace:AtelierDofus.App.Views"
              x:Name="Page">
-    <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="Suivi des objets" />
-        <TextBlock DockPanel.Dock="Top" Margin="0,2,0,12" Style="{StaticResource Secondary}" Text="Note ce que tu dépenses pour crafter et forgemager, puis ce que l’objet te rapporte, vendu ou brisé. Le bilan se fait par objet." />
+    <views:PageScroller>
+        <views:PagePanel>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="Suivi des objets" />
+            <TextBlock DockPanel.Dock="Top" Margin="0,2,0,12" Style="{StaticResource Secondary}" Text="Note ce que tu dépenses pour crafter et forgemager, puis ce que l’objet te rapporte, vendu ou brisé. Le bilan se fait par objet." />
 
-        <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Orientation="Horizontal">
-                    <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Craft (dépense)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Craft}}">
-                        <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE90F;" /><TextBlock Text="Craft (dépense)" /></StackPanel>
-                    </RadioButton>
-                    <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Vente (recette)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Sale}}">
-                        <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BF;" /><TextBlock Text="Vente (recette)" /></StackPanel>
-                    </RadioButton>
-                    <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Brisage (runes)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Shatter}}">
-                        <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8FD;" /><TextBlock Text="Brisage (runes)" /></StackPanel>
-                    </RadioButton>
-                    <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Forgemagie" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Smithmagic}}">
-                        <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE735;" /><TextBlock Text="Forgemagie" /><Ellipse Width="8" Height="8" Margin="8,2,0,0" Fill="{DynamicResource SystemFillColorCriticalBrush}" ToolTip="Suivi en cours" Visibility="{Binding Recorder.IsRecording, Converter={StaticResource VisibleWhenTrue}}" /></StackPanel>
-                    </RadioButton>
-                </StackPanel>
-                <Grid MaxHeight="330">
-                    <views:TradeForm x:Name="TradeForm" DataContext="{Binding Trade}" Visibility="{Binding DataContext.IsTrade, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
-                    <views:ShatterForm x:Name="ShatterForm" DataContext="{Binding Shatter}" Visibility="{Binding DataContext.IsShatter, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
-                    <views:RecorderPanel DataContext="{Binding Recorder}" Visibility="{Binding DataContext.IsSmithmagic, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
-                </Grid>
-            </DockPanel>
-        </Border>
+            <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Craft (dépense)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Craft}}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE90F;" /><TextBlock Text="Craft (dépense)" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Vente (recette)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Sale}}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BF;" /><TextBlock Text="Vente (recette)" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Brisage (runes)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Shatter}}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8FD;" /><TextBlock Text="Brisage (runes)" /></StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Forgemagie" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Smithmagic}}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE735;" /><TextBlock Text="Forgemagie" /><Ellipse Width="8" Height="8" Margin="8,2,0,0" Fill="{DynamicResource SystemFillColorCriticalBrush}" ToolTip="Suivi en cours" Visibility="{Binding Recorder.IsRecording, Converter={StaticResource VisibleWhenTrue}}" /></StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                    <Grid MaxHeight="330">
+                        <views:TradeForm x:Name="TradeForm" DataContext="{Binding Trade}" Visibility="{Binding DataContext.IsTrade, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
+                        <views:ShatterForm x:Name="ShatterForm" DataContext="{Binding Shatter}" Visibility="{Binding DataContext.IsShatter, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
+                        <views:RecorderPanel DataContext="{Binding Recorder}" Visibility="{Binding DataContext.IsSmithmagic, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
+                    </Grid>
+                </DockPanel>
+            </Border>
 
-        <UniformGrid DockPanel.Dock="Top" Margin="0,12,0,0" AutomationProperties.Name="Bilan des objets" Rows="1">
-            <Border Margin="0,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
-                <StackPanel>
-                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Dépensé" />
-                    <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding SpentText}" />
-                    <TextBlock FontSize="12" MaxHeight="32" Style="{StaticResource Secondary}" Text="{Binding SpentNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SpentNote}" />
-                </StackPanel>
-            </Border>
-            <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
-                <StackPanel>
-                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Encaissé" />
-                    <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding IncomeText}" />
-                    <TextBlock FontSize="12" MaxHeight="32" Style="{StaticResource Secondary}" Text="{Binding IncomeNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding IncomeNote}" />
-                </StackPanel>
-            </Border>
-            <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
-                <StackPanel>
-                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Solde" />
-                    <views:GainText FontSize="16" FontWeight="SemiBold" Value="{Binding Balance}" />
-                    <TextBlock FontSize="12" MaxHeight="32" Style="{StaticResource Secondary}" Text="{Binding BalanceNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding BalanceNote}" />
-                </StackPanel>
-            </Border>
-            <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
-                <StackPanel>
-                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Stock" />
-                    <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding StockText}" />
-                    <TextBlock FontSize="12" MaxHeight="32" Style="{StaticResource Secondary}" Text="{Binding StockNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding StockNote}" />
-                </StackPanel>
-            </Border>
-        </UniformGrid>
+            <UniformGrid DockPanel.Dock="Top" Margin="0,12,0,0" AutomationProperties.Name="Bilan des objets" Rows="1">
+                <Border Margin="0,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Dépensé" />
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding SpentText}" />
+                        <TextBlock FontSize="12" MaxHeight="32" Style="{StaticResource Secondary}" Text="{Binding SpentNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SpentNote}" />
+                    </StackPanel>
+                </Border>
+                <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Encaissé" />
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding IncomeText}" />
+                        <TextBlock FontSize="12" MaxHeight="32" Style="{StaticResource Secondary}" Text="{Binding IncomeNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding IncomeNote}" />
+                    </StackPanel>
+                </Border>
+                <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Solde" />
+                        <views:GainText FontSize="16" FontWeight="SemiBold" Value="{Binding Balance}" />
+                        <TextBlock FontSize="12" MaxHeight="32" Style="{StaticResource Secondary}" Text="{Binding BalanceNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding BalanceNote}" />
+                    </StackPanel>
+                </Border>
+                <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Stock" />
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding StockText}" />
+                        <TextBlock FontSize="12" MaxHeight="32" Style="{StaticResource Secondary}" Text="{Binding StockNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding StockNote}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
 
-        <StackPanel DockPanel.Dock="Top" Margin="0,12,0,8" Orientation="Horizontal">
-            <RadioButton x:Name="ShowsLedgers" Content="Bilan par objet" IsChecked="True" Style="{StaticResource Segment}" />
-            <RadioButton x:Name="ShowsHistory" Content="Historique" Style="{StaticResource Segment}" />
-        </StackPanel>
+            <StackPanel DockPanel.Dock="Top" Margin="0,12,0,8" Orientation="Horizontal">
+                <RadioButton x:Name="ShowsLedgers" Content="Bilan par objet" IsChecked="True" Style="{StaticResource Segment}" />
+                <RadioButton x:Name="ShowsHistory" Content="Historique" Style="{StaticResource Segment}" />
+            </StackPanel>
 
-        <Grid>
-            <DataGrid AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MinRowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Bilan par objet" views:Table.Rows="{Binding Ledgers}" Visibility="{Binding IsChecked, ElementName=ShowsLedgers, Converter={StaticResource VisibleWhenTrue}}">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="*" MinWidth="170" Header="Objet" SortMemberPath="Name">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <DockPanel Margin="8,6" VerticalAlignment="Center">
-                                    <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <Button HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
-                                        </Button>
-                                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding LevelText}" Visibility="{Binding LevelText, Converter={StaticResource VisibleWhenPresent}}" />
+            <Grid>
+                <DataGrid AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MinRowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Bilan par objet" views:Table.Rows="{Binding Ledgers}" Visibility="{Binding IsChecked, ElementName=ShowsLedgers, Converter={StaticResource VisibleWhenTrue}}">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="*" MinWidth="170" Header="Objet" SortMemberPath="Name">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="8,6" VerticalAlignment="Center">
+                                        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <Button HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
+                                                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                                            </Button>
+                                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding LevelText}" Visibility="{Binding LevelText, Converter={StaticResource VisibleWhenPresent}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="72" MinWidth="72" Header="Craftés" views:Table.HiddenBelow="1050" views:Table.HoldsNumbers="True" SortMemberPath="Crafted">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Right" Text="{Binding Crafted, Converter={StaticResource FrenchNumber}}" />
                                     </StackPanel>
-                                </DockPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="72" MinWidth="72" Header="Craftés" views:Table.HoldsNumbers="True" SortMemberPath="Crafted">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding Crafted, Converter={StaticResource FrenchNumber}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="72" MinWidth="72" Header="Vendus" views:Table.HoldsNumbers="True" SortMemberPath="Sold">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding Sold, Converter={StaticResource FrenchNumber}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="68" MinWidth="68" Header="Brisés" views:Table.HoldsNumbers="True" SortMemberPath="Shattered">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding Shattered, Converter={StaticResource FrenchNumber}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="110" MinWidth="80" Header="Stock" views:Table.HoldsNumbers="True" SortMemberPath="Stock">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding Stock, Converter={StaticResource FrenchNumber}}" />
-                                    <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding StockNote}" TextAlignment="Right" Visibility="{Binding StockNote, Converter={StaticResource VisibleWhenPresent}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="130" MinWidth="100" Header="Dépensé" views:Table.HoldsNumbers="True" SortMemberPath="Spent">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding SpentText}" />
-                                    <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SpentNote}" TextAlignment="Right" Visibility="{Binding SpentNote, Converter={StaticResource VisibleWhenPresent}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="140" MinWidth="100" Header="Encaissé" views:Table.HoldsNumbers="True" SortMemberPath="Income">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding IncomeText}" />
-                                    <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding IncomeNote}" TextAlignment="Right" Visibility="{Binding IncomeNote, Converter={StaticResource VisibleWhenPresent}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="110" MinWidth="90" Header="Marge" views:Table.HoldsNumbers="True" SortMemberPath="Margin">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <views:GainText HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Margin}" />
-                                    <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding MarginNote}" TextAlignment="Right" Visibility="{Binding MarginNote, Converter={StaticResource VisibleWhenPresent}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="110" MinWidth="90" Header="Solde" views:Table.HoldsNumbers="True" SortMemberPath="Balance">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <views:GainText HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Balance}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="118" CanUserSort="False">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding IsKnown, Converter={StaticResource VisibleWhenTrue}}">
-                                    <Button AutomationProperties.Name="{Binding Name, StringFormat='Noter un craft · {0}'}" Command="{Binding DataContext.NoteCraftCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE90F;" Style="{StaticResource IconButton}" ToolTip="Noter un craft" />
-                                    <Button AutomationProperties.Name="{Binding Name, StringFormat='Noter une vente · {0}'}" Command="{Binding DataContext.NoteSaleCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE7BF;" Style="{StaticResource IconButton}" ToolTip="Noter une vente" />
-                                    <Button AutomationProperties.Name="{Binding Name, StringFormat='Noter un brisage · {0}'}" Command="{Binding DataContext.NoteShatterOfCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE8FD;" Style="{StaticResource IconButton}" ToolTip="Noter un brisage" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
-            <DataGrid AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MinRowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Historique des crafts, forgemagies, brisages et ventes" views:Table.Highlight="IsEditing" views:Table.Rows="{Binding History}" Visibility="{Binding IsChecked, ElementName=ShowsHistory, Converter={StaticResource VisibleWhenTrue}}">
-                <DataGrid.Columns>
-                    <DataGridTemplateColumn Width="90" MinWidth="80" Header="Date" SortMemberPath="Date">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Margin="8,0" VerticalAlignment="Center" Text="{Binding DateText}" />
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="90" MinWidth="80" Header="Type" SortMemberPath="Kind">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <Border Margin="4,0" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{DynamicResource ControlFillColorSecondaryBrush}" CornerRadius="4" Padding="8,2">
-                                    <TextBlock FontSize="12" Text="{Binding KindLabel}" />
-                                </Border>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="*" MinWidth="200" Header="Objet" SortMemberPath="Name">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <DockPanel Margin="8,6" VerticalAlignment="Center">
-                                    <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <Button HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
-                                        </Button>
-                                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Runes}" Visibility="{Binding Runes, Converter={StaticResource VisibleWhenPresent}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="72" MinWidth="72" Header="Vendus" views:Table.HiddenBelow="1050" views:Table.HoldsNumbers="True" SortMemberPath="Sold">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Right" Text="{Binding Sold, Converter={StaticResource FrenchNumber}}" />
                                     </StackPanel>
-                                </DockPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="84" MinWidth="84" Header="Quantité" views:Table.HoldsNumbers="True" SortMemberPath="Quantity">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding QuantityText}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="160" MinWidth="110" Header="Montant" views:Table.HoldsNumbers="True" SortMemberPath="Amount">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <views:GainText HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Net}" />
-                                    <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding AmountNote}" TextAlignment="Right" Visibility="{Binding AmountNote, Converter={StaticResource VisibleWhenPresent}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="120" MinWidth="90" Header="Par unité" views:Table.HoldsNumbers="True" SortMemberPath="Unit">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                    <TextBlock HorizontalAlignment="Right" Text="{Binding UnitText}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Width="118" CanUserSort="False">
-                        <DataGridTemplateColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
-                                    <Button AutomationProperties.Name="{Binding Name, StringFormat='Reprendre le suivi · {0}'}" Command="{Binding DataContext.ResumeSmithmagicCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE768;" Style="{StaticResource IconButton}" ToolTip="Reprendre le suivi" Visibility="{Binding IsSmithmagic, Converter={StaticResource VisibleWhenTrue}}" />
-                                    <Button AutomationProperties.Name="{Binding Name, StringFormat='Modifier · {0}'}" Command="{Binding DataContext.EditCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE70F;" Style="{StaticResource IconButton}" ToolTip="Modifier" />
-                                    <Button AutomationProperties.Name="{Binding Name, StringFormat='Supprimer · {0}'}" Click="OnDelete" CommandParameter="{Binding}" Content="&#xE74D;" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Style="{StaticResource IconButton}" ToolTip="Supprimer" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </DataGridTemplateColumn.CellTemplate>
-                    </DataGridTemplateColumn>
-                </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="{Binding EmptyMessage}" Visibility="{Binding EmptyMessage, Converter={StaticResource VisibleWhenPresent}}" />
-        </Grid>
-    </DockPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="68" MinWidth="68" Header="Brisés" views:Table.HiddenBelow="1050" views:Table.HoldsNumbers="True" SortMemberPath="Shattered">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Right" Text="{Binding Shattered, Converter={StaticResource FrenchNumber}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="76" MinWidth="70" Header="Stock" views:Table.HoldsNumbers="True" SortMemberPath="Stock">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Right" Text="{Binding Stock, Converter={StaticResource FrenchNumber}}" />
+                                        <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding StockNote}" TextAlignment="Right" Visibility="{Binding StockNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="106" MinWidth="100" Header="Dépensé" views:Table.HoldsNumbers="True" SortMemberPath="Spent">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Right" Text="{Binding SpentText}" />
+                                        <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SpentNote}" TextAlignment="Right" Visibility="{Binding SpentNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="106" MinWidth="100" Header="Encaissé" views:Table.HoldsNumbers="True" SortMemberPath="Income">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Right" Text="{Binding IncomeText}" />
+                                        <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding IncomeNote}" TextAlignment="Right" Visibility="{Binding IncomeNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="96" MinWidth="90" Header="Marge" views:Table.HoldsNumbers="True" SortMemberPath="Margin">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <views:GainText HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Margin}" />
+                                        <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding MarginNote}" TextAlignment="Right" Visibility="{Binding MarginNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="96" MinWidth="90" Header="Solde" views:Table.HoldsNumbers="True" SortMemberPath="Balance">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <views:GainText HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Balance}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="110" CanUserSort="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding IsKnown, Converter={StaticResource VisibleWhenTrue}}">
+                                        <Button AutomationProperties.Name="{Binding Name, StringFormat='Noter un craft · {0}'}" Command="{Binding DataContext.NoteCraftCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE90F;" Style="{StaticResource IconButton}" ToolTip="Noter un craft" />
+                                        <Button AutomationProperties.Name="{Binding Name, StringFormat='Noter une vente · {0}'}" Command="{Binding DataContext.NoteSaleCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE7BF;" Style="{StaticResource IconButton}" ToolTip="Noter une vente" />
+                                        <Button AutomationProperties.Name="{Binding Name, StringFormat='Noter un brisage · {0}'}" Command="{Binding DataContext.NoteShatterOfCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE8FD;" Style="{StaticResource IconButton}" ToolTip="Noter un brisage" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <DataGrid AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MinRowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Historique des crafts, forgemagies, brisages et ventes" views:Table.Highlight="IsEditing" views:Table.Rows="{Binding History}" Visibility="{Binding IsChecked, ElementName=ShowsHistory, Converter={StaticResource VisibleWhenTrue}}">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Width="84" MinWidth="80" Header="Date" SortMemberPath="Date">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="8,0" VerticalAlignment="Center" Text="{Binding DateText}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="96" MinWidth="80" Header="Type" SortMemberPath="Kind">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Margin="4,0" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{DynamicResource ControlFillColorSecondaryBrush}" CornerRadius="4" Padding="8,2">
+                                        <TextBlock FontSize="12" Text="{Binding KindLabel}" />
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="*" MinWidth="200" Header="Objet" SortMemberPath="Name">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="8,6" VerticalAlignment="Center">
+                                        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <Button HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
+                                                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                                            </Button>
+                                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Runes}" Visibility="{Binding Runes, Converter={StaticResource VisibleWhenPresent}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="80" MinWidth="80" Header="Quantité" views:Table.HoldsNumbers="True" SortMemberPath="Quantity">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Right" Text="{Binding QuantityText}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="124" MinWidth="110" Header="Montant" views:Table.HoldsNumbers="True" SortMemberPath="Amount">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <views:GainText HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Net}" />
+                                        <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding AmountNote}" TextAlignment="Right" Visibility="{Binding AmountNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="100" MinWidth="90" Header="Par unité" views:Table.HoldsNumbers="True" SortMemberPath="Unit">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
+                                        <TextBlock HorizontalAlignment="Right" Text="{Binding UnitText}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="110" CanUserSort="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+                                        <Button AutomationProperties.Name="{Binding Name, StringFormat='Reprendre le suivi · {0}'}" Command="{Binding DataContext.ResumeSmithmagicCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE768;" Style="{StaticResource IconButton}" ToolTip="Reprendre le suivi" Visibility="{Binding IsSmithmagic, Converter={StaticResource VisibleWhenTrue}}" />
+                                        <Button AutomationProperties.Name="{Binding Name, StringFormat='Modifier · {0}'}" Command="{Binding DataContext.EditCommand, ElementName=Page}" CommandParameter="{Binding}" Content="&#xE70F;" Style="{StaticResource IconButton}" ToolTip="Modifier" />
+                                        <Button AutomationProperties.Name="{Binding Name, StringFormat='Supprimer · {0}'}" Click="OnDelete" CommandParameter="{Binding}" Content="&#xE74D;" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Style="{StaticResource IconButton}" ToolTip="Supprimer" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="{Binding EmptyMessage}" Visibility="{Binding EmptyMessage, Converter={StaticResource VisibleWhenPresent}}" />
+            </Grid>
+        </views:PagePanel>
+    </views:PageScroller>
 </UserControl>

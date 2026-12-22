@@ -74,7 +74,7 @@ public sealed partial class ShatterLineViewModel : ObservableObject
     public partial IReadOnlyList<Rune> ExoChoices { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RunesText), nameof(KamasText), nameof(FocusedRunesText), nameof(FocusedKamasText))]
+    [NotifyPropertyChangedFor(nameof(RunesText), nameof(KamasText), nameof(FocusedRunesText), nameof(FocusedKamasText), nameof(UnfocusedText))]
     public partial ShatterRow? Row { get; private set; }
 
     [ObservableProperty]
@@ -83,6 +83,7 @@ public sealed partial class ShatterLineViewModel : ObservableObject
     public string RunesText => Count(Row?.WithoutFocus.Runes);
     public string KamasText => Kamas(Row?.WithoutFocus.Kamas);
     public string FocusedRunesText => Count(Row?.WithFocus.Runes);
+    public string? UnfocusedText => Row is null ? null : $"Sans focus : {RunesText} runes{(KamasText.Length > 0 ? $" · {KamasText}" : "")}";
     public string FocusedKamasText => Kamas(Row?.WithFocus.Kamas);
 
     public ShatterInput Input => new(Math.Max(0, line.Jet), line.Rune!.Effect!.Weight, line.Rune.Value, line.IsMalus, line.IsExo, Price);

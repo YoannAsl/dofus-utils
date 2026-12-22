@@ -18,6 +18,12 @@ public static class Table
 
     public static readonly DependencyProperty AlignsNumbersProperty = DependencyProperty.RegisterAttached("AlignsNumbers", typeof(bool), typeof(Table), new(false, (target, _) => ExtendOnceLoaded((DataGrid)target)));
 
+    public static readonly DependencyProperty HiddenBelowProperty = DependencyProperty.RegisterAttached("HiddenBelow", typeof(double), typeof(Table), new(0.0));
+
+    public static double GetHiddenBelow(DataGridColumn column) => (double)column.GetValue(HiddenBelowProperty);
+
+    public static void SetHiddenBelow(DataGridColumn column, double width) => column.SetValue(HiddenBelowProperty, width);
+
     public static bool GetAlignsNumbers(DataGrid grid) => (bool)grid.GetValue(AlignsNumbersProperty);
 
     public static void SetAlignsNumbers(DataGrid grid, bool value) => grid.SetValue(AlignsNumbersProperty, value);
@@ -59,6 +65,18 @@ public static class Table
         var grid = (DataGrid)sender;
         grid.Loaded -= OnLoaded;
         ExtendThemeStyles(grid);
+        if (!grid.Columns.Any(column => GetHiddenBelow(column) > 0)) return;
+        HideColumns(grid);
+        grid.SizeChanged += (_, _) => HideColumns(grid);
+    }
+
+    private static void HideColumns(DataGrid grid)
+    {
+        if (grid.ActualWidth <= 0) return;
+        var changed = grid.Columns.Where(column => GetHiddenBelow(column) > 0 && column.Visibility == Visibility.Visible == grid.ActualWidth < GetHiddenBelow(column)).ToList();
+        if (changed.Count == 0) return;
+        foreach (var column in changed) column.Visibility = column.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        grid.Dispatcher.InvokeAsync(() => ShareWidthAgain(grid), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private static void ExtendThemeStyles(DataGrid grid)
@@ -77,6 +95,16 @@ public static class Table
         var row = new Style(typeof(DataGridRow), grid.RowStyle);
         row.Triggers.Add(highlight);
         grid.RowStyle = row;
+    }
+
+    private static void ShareWidthAgain(DataGrid grid)
+    {
+        foreach (var column in grid.Columns.Where(column => column.Width.IsStar))
+        {
+            var width = column.Width;
+            column.Width = column.MinWidth;
+            column.Width = width;
+        }
     }
 
     private static void OnSorting(object sender, DataGridSortingEventArgs e)

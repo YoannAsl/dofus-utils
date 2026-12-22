@@ -11,6 +11,11 @@ namespace AtelierDofus.App.Views;
 
 public partial class MainWindow : Window
 {
+    private const double WidthForFullMenu = 1100;
+    private const double WidthForPanelBesidePage = 1500;
+
+    public static readonly DependencyProperty HasShortMenuProperty = DependencyProperty.Register(nameof(HasShortMenu), typeof(bool), typeof(MainWindow));
+
     private readonly CaptureCoordinator coordinator;
 
     public MainWindow(ShellViewModel shell, CaptureCoordinator coordinator)
@@ -19,6 +24,14 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = shell;
         AllowDrop = true;
+        Arrange(Width);
+        SizeChanged += (_, change) => Arrange(change.NewSize.Width);
+    }
+
+    public bool HasShortMenu
+    {
+        get => (bool)GetValue(HasShortMenuProperty);
+        private set => SetValue(HasShortMenuProperty, value);
     }
 
     public event Action? HiddenToTray;
@@ -31,6 +44,12 @@ public partial class MainWindow : Window
     }
 
     public Task ReadImageFilesAsync(IReadOnlyList<string> paths) => ReadImagesAsync(paths.Select(ImageIn).OfType<PixelImage>());
+
+    private void Arrange(double width)
+    {
+        HasShortMenu = width < WidthForFullMenu;
+        ((ShellViewModel)DataContext).Reviews.CoversPage = width < WidthForPanelBesidePage;
+    }
 
     private PixelImage? ImageIn(string path)
     {

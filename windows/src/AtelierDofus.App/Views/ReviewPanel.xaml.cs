@@ -8,8 +8,15 @@ namespace AtelierDofus.App.Views;
 public partial class ReviewPanel : UserControl
 {
     private const double LargestShare = 0.85;
+    private const double PictureShare = 0.24;
+    private const double SmallestPicture = 110;
+    private const double LargestPicture = 260;
 
-    public ReviewPanel() => InitializeComponent();
+    public ReviewPanel()
+    {
+        InitializeComponent();
+        SizeChanged += (_, change) => Picture.MaxHeight = Math.Clamp(change.NewSize.Height * PictureShare, SmallestPicture, LargestPicture);
+    }
 
     private void OnEnlarge(object sender, RoutedEventArgs e)
     {
