@@ -13,6 +13,7 @@ public sealed class PricesPageTests : IDisposable
     private readonly AtelierDatabase database;
     private readonly PriceStore prices;
     private readonly KnownItemStore knownItems;
+    private readonly FakeDofusDb dofusDb = new((289, "ble", "Blé"));
     private readonly PricesViewModel page;
 
     public PricesPageTests()
@@ -22,7 +23,7 @@ public sealed class PricesPageTests : IDisposable
         knownItems = new(database);
         knownItems.Remember([Wheat]);
         var log = new TradeLog(database, prices);
-        page = new(new FakeDofusDb((289, "ble", "Blé")).Client(), prices, knownItems, new(database, prices, log), new(database), new());
+        page = new(dofusDb.Client(), prices, knownItems, new(database, prices, log), new(database), new());
     }
 
     public void Dispose()
@@ -54,6 +55,23 @@ public sealed class PricesPageTests : IDisposable
 
         page.SearchCatalogCommand.Execute(null);
         Assert.Equal(("zzz", "Tout le catalogue", false), (page.SearchText, page.Category.Label, page.CanSearchCatalog));
+    }
+
+    [Fact]
+    public async Task Offline_another_category_does_not_keep_the_rows_of_the_previous_one()
+    {
+        prices.Set(289, 10);
+        Assert.Single(page.Rows);
+
+        dofusDb.IsOffline = true;
+        page.Category = page.Categories.Single(category => category.Label == "Équipements");
+        await WaitFor(() => page.HasFailed);
+        Assert.Empty(page.Rows);
+        Assert.Equal("La liste n’a pas pu être chargée : DofusDB ne répond pas.", page.EmptyMessage);
+
+        page.Category = page.Categories[0];
+        await WaitFor(() => page.Rows.Count == 1);
+        Assert.Null(page.EmptyMessage);
     }
 
     [Theory]

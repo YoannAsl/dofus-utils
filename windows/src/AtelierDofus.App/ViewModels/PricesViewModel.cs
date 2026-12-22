@@ -116,6 +116,7 @@ public sealed partial class PricesViewModel : ObservableObject
     {
         TypeChoices = [AllTypes];
         SelectedType = AllTypes;
+        ShowNothing(because: null);
         ReloadFromFirstPage(TimeSpan.Zero);
     }
 
@@ -243,7 +244,15 @@ public sealed partial class PricesViewModel : ObservableObject
         {
             Status = "Catalogue DofusDB indisponible.";
             HasFailed = true;
+            if (!Category.IsSavedPrices) ShowNothing(because: "La liste n’a pas pu être chargée : DofusDB ne répond pas.");
         }
+    }
+
+    private void ShowNothing(string? because)
+    {
+        Rows.Clear();
+        PageCount = 0;
+        EmptyMessage = because;
     }
 
     private async Task LoadSavedPricesAsync(CancellationToken cancellation)
