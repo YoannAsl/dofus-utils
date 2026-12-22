@@ -23,7 +23,7 @@ import { fetchCraftCost } from "@/lib/craft-cost";
 import { cn } from "@/lib/utils";
 import { draftRune, fillDraft, saveCoefficient, useBrisageStore } from "@/stores/brisage";
 import { setImagePasteHandler } from "@/stores/ocr";
-import { getPrice, setPrice, usePrice, usePriceReader } from "@/stores/prices";
+import { getPrice, usePrice, usePriceReader } from "@/stores/prices";
 
 interface Line {
   key: string;
@@ -115,15 +115,19 @@ export function ShatterCalculator() {
   const [pendingCapture, setPendingCapture] = useState<ItemCapture | null>(null);
   const loadToken = useRef(0);
   const captureInput = useRef<HTMLInputElement>(null);
+  const coefficientEdited = useRef(false);
   const coefficients = useBrisageStore((state) => state.coefficients);
   const readPrice = usePriceReader();
-  const cost = usePrice(item?.id);
+  const itemPrice = usePrice(item?.id);
+  const [craftCost, setCraftCost] = useState<number | null>(null);
+  const cost = itemPrice ?? craftCost;
   const queryClient = useQueryClient();
 
   async function selectItem(summary: DofusItem, capture = pendingCapture) {
     const token = ++loadToken.current;
     setStatus("Chargement des caractéristiques…");
     setItem(null);
+    setCraftCost(null);
     setPendingCapture(null);
     try {
       const loaded = await fetchItemWithEffects(summary.id);
@@ -134,12 +138,13 @@ export function ShatterCalculator() {
       setLines(read.lines);
       setUnreadKeys(read.unread);
       setFocusKey(null);
+      coefficientEdited.current = false;
       setCoefficientText(String(coefficients[loaded.id] ?? 100));
       if (!built.length) setStatus("Cet objet n’a aucune caractéristique qui donne des runes.");
       else setStatus(capture ? captureSummary(read.lines, read.unread) : "");
       if (getPrice(loaded.id) !== null) return;
-      const craftCost = await fetchCraftCost(queryClient, summary);
-      if (craftCost !== null && token === loadToken.current && getPrice(loaded.id) === null) setPrice(loaded.id, craftCost);
+      const fetchedCost = await fetchCraftCost(queryClient, summary);
+      if (token === loadToken.current) setCraftCost(fetchedCost);
     } catch {
       if (token === loadToken.current) setStatus("Objet indisponible sur DofusDB. Réessaie.");
     }
@@ -291,8 +296,16 @@ export function ShatterCalculator() {
                   inputMode="decimal"
                   autoComplete="off"
                   value={coefficientText}
-                  onChange={(event) => setCoefficientText(event.currentTarget.value)}
-                  onBlur={() => coefficient !== null && saveCoefficient(item.id, coefficient)}
+                  onChange={(event) => {
+                    coefficientEdited.current = true;
+                    setCoefficientText(event.currentTarget.value);
+                  }}
+                  onBlur={() => {
+                    const isRemembered = coefficients[item.id] !== undefined;
+                    if (coefficient === null || (isRemembered && !coefficientEdited.current)) return;
+                    coefficientEdited.current = false;
+                    saveCoefficient(item.id, coefficient);
+                  }}
                   onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
                 />
               </Field>
@@ -338,7 +351,7 @@ export function ShatterCalculator() {
               <Metric
                 label="Bénéfice"
                 value={best && cost !== null ? <Gain value={best.value - cost} /> : "–"}
-                meta={cost === null ? "Renseigne le prix de l’objet." : undefined}
+                meta={cost === null ? "Renseigne le prix de l’objet." : itemPrice === null ? `Par rapport au coût de craft : ${formatMoney(cost)} k.` : undefined}
               />
               <Metric
                 label="Seuil de rentabilité"

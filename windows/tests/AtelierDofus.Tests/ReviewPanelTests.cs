@@ -1,0 +1,122 @@
+using System.Runtime.ExceptionServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using AtelierDofus.App.Platform;
+using AtelierDofus.App.ViewModels;
+using AtelierDofus.App.Views;
+using AtelierDofus.Core.Capture;
+using AtelierDofus.Core.Imaging;
+using AtelierDofus.Core.Items;
+using AtelierDofus.Core.Ocr;
+using AtelierDofus.Core.Storage;
+
+namespace AtelierDofus.Tests;
+
+public sealed class ReviewPanelTests : IDisposable
+{
+    private static readonly GameItem Wheat = new(289, "Blé", 1);
+
+    private readonly TemporaryData data = new();
+    private readonly AtelierDatabase database;
+    private readonly PriceStore prices;
+    private readonly PriceCapture capture;
+    private readonly MarketItemMatcher matcher;
+
+    public ReviewPanelTests()
+    {
+        var dofusDb = new FakeDofusDb((289, "ble", "Blé")).Client();
+        database = data.Open();
+        prices = new(database);
+        matcher = new(dofusDb, new ItemCatalogue(dofusDb, data.Directory.CatalogueFile));
+        capture = new(prices, new(database), matcher, new(database, new PngFiles()));
+    }
+
+    public void Dispose()
+    {
+        database.Dispose();
+        data.Dispose();
+    }
+
+    [Theory]
+    [InlineData(AuctionWarning.PriceDigitsMissing)]
+    [InlineData(AuctionWarning.PriceMissing)]
+    public async Task No_price_is_offered_when_one_was_not_read_in_full(AuctionWarning warning)
+    {
+        await FailAsync(null, [new(1, 288), new(1, 3_442_288)], warning);
+        var panel = new ReviewsViewModel(capture, matcher, new());
+
+        panel.SelectedItem = Wheat;
+        Assert.Equal("", panel.PriceText);
+        Assert.False(panel.SaveCommand.CanExecute(null));
+
+        panel.PriceText = "3 442 288";
+        panel.SelectedItem = Wheat with { Name = "Blé bis" };
+        Assert.Equal(("3 442 288", "Enregistrer"), (panel.PriceText, panel.SaveLabel));
+        panel.SaveCommand.Execute(null);
+        Assert.Equal(3_442_288, prices.Get(289));
+    }
+
+    [Fact]
+    public async Task A_suspicious_price_is_confirmed_beside_the_saved_one()
+    {
+        prices.Set(289, 5000);
+        await FailAsync(7000, [new(1, 288)]);
+        var panel = new ReviewsViewModel(capture, matcher, new()) { SelectedItem = Wheat };
+
+        Assert.Equal(("288", "Confirmer 288 k", "Prix enregistré : 5\u202f000 k/u"), (panel.PriceText, panel.SaveLabel, panel.SavedPriceText));
+        panel.PriceText = "7288";
+        Assert.Equal("Enregistrer", panel.SaveLabel);
+    }
+
+    [Fact]
+    public async Task Enter_saves_the_price_from_its_own_box_only()
+    {
+        await FailAsync(7000, [new(1, 288)]);
+
+        OnWindowsThread(() =>
+        {
+            var app = new App.App();
+            app.InitializeComponent();
+            var panel = new ReviewPanel { DataContext = new ReviewsViewModel(capture, matcher, new()) { SelectedItem = Wheat } };
+            var elsewhere = new TextBox();
+            using var window = new HwndSource(new HwndSourceParameters("test", 400, 800) { WindowStyle = 0 }) { RootVisual = new StackPanel { Children = { elsewhere, panel } } };
+
+            PressEnterIn(elsewhere);
+            Assert.Null(prices.Get(289));
+            PressEnterIn((TextBox)panel.FindName("PriceField"));
+            Assert.Equal(288, prices.Get(289));
+            app.Shutdown();
+        });
+    }
+
+    private static void PressEnterIn(TextBox box)
+    {
+        Assert.Same(box, Keyboard.Focus(box));
+        InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box), 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+    }
+
+    private static void OnWindowsThread(Action action)
+    {
+        ExceptionDispatchInfo? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception error)
+            {
+                failure = ExceptionDispatchInfo.Capture(error);
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        failure?.Throw();
+    }
+
+    private async Task FailAsync(long? average, LotOffer[] lots, params AuctionWarning[] warnings) =>
+        Assert.IsType<CaptureOutcome.ToReview>(await capture.HandleAsync(new("Blé", average, lots, warnings, new(default, default, 1)), new PixelImage(40, 30), CaptureTrigger.Requested));
+}

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AtelierDofus.App/AtelierDofus.App.csproj" />
+    <Project Path="src/AtelierDofus.Core/AtelierDofus.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AtelierDofus.Tests/AtelierDofus.Tests.csproj" />
+  </Folder>
+</Solution>

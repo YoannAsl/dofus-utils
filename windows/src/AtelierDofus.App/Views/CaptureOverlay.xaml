@@ -1,0 +1,28 @@
+<Window x:Class="AtelierDofus.App.Views.CaptureOverlay"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Atelier Dofus, prix lu" Width="360" SizeToContent="Height" AllowsTransparency="True" Background="Transparent" ThemeMode="None"
+        Focusable="False" ResizeMode="NoResize" ShowActivated="False" ShowInTaskbar="False" Topmost="True" WindowStyle="None">
+    <Border Background="#F01D2030" BorderBrush="#3AFFFFFF" BorderThickness="1" CornerRadius="8" Padding="14,10">
+        <DockPanel>
+            <Button x:Name="UndoButton" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Click="OnUndo" Content="Annuler" Focusable="False">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Shape" Background="#26FFFFFF" CornerRadius="5" Padding="12,6">
+                            <TextBlock Foreground="White" Text="{TemplateBinding Content}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Shape" Property="Background" Value="#4DFFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="Heading" FontSize="14" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="Details" Margin="0,2,0,0" FontSize="13" Foreground="#C9CEDF" TextWrapping="Wrap" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</Window>

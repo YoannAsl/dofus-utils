@@ -1,0 +1,102 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Net.Http;
+using System.Windows;
+using System.Windows.Markup;
+using AtelierDofus.App.Capture;
+using AtelierDofus.App.Platform;
+using AtelierDofus.App.ViewModels;
+using AtelierDofus.App.Views;
+using AtelierDofus.Core.Capture;
+using AtelierDofus.Core.Items;
+using AtelierDofus.Core.Storage;
+using AtelierDofus.Core.Text;
+
+namespace AtelierDofus.App;
+
+public partial class App : Application
+{
+    private const string DataDirectoryOption = "--data-dir";
+
+    private readonly Stack<IDisposable> resources = new();
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = French.Culture;
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = French.Culture;
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(French.Culture.IetfLanguageTag)));
+
+        var directory = DirectoryFrom(e.Args);
+        if (SingleInstance.TryStart(directory.Path, () => Dispatcher.InvokeAsync(() => (MainWindow as MainWindow)?.BringToFront())) is not { } instance)
+        {
+            Shutdown();
+            return;
+        }
+        resources.Push(instance);
+
+        try
+        {
+            Compose(Own(AtelierDatabase.Open(directory)));
+        }
+        catch (Exception error) when (error is UnsupportedDatabaseException or Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceError(error.ToString());
+            MessageBox.Show($"{error.Message}\n\nTes données sont dans {directory.Path}.\nLes sauvegardes automatiques sont dans {directory.BackupsFolder}.", "Atelier Dofus ne peut pas démarrer", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        while (resources.TryPop(out var resource)) resource.Dispose();
+        base.OnExit(e);
+    }
+
+    private static DataDirectory DirectoryFrom(string[] arguments)
+    {
+        var option = Array.IndexOf(arguments, DataDirectoryOption);
+        return option >= 0 && option + 1 < arguments.Length ? new(System.IO.Path.GetFullPath(arguments[option + 1])) : DataDirectory.Default;
+    }
+
+    private T Own<T>(T resource) where T : IDisposable
+    {
+        resources.Push(resource);
+        return resource;
+    }
+
+    private void Compose(AtelierDatabase database)
+    {
+        var settings = new SettingsStore(database);
+        var prices = new PriceStore(database);
+        Own(new SharedDataWatch(prices));
+        var knownItems = new KnownItemStore(database);
+        var catalog = new DofusDbClient(Own(DofusDbClient.CreateHttpClient()));
+        var notifications = new Notifications();
+        var hotkey = Own(new GlobalHotkey());
+        var settingsPage = new SettingsViewModel(settings, hotkey, database.Directory);
+
+        var names = Own(new CatalogueRefresher(new ItemCatalogue(catalog, database.Directory.CatalogueFile)));
+        var matcher = new MarketItemMatcher(catalog, names.Catalogue);
+        names.Start();
+        var capture = new PriceCapture(prices, knownItems, matcher, new ReviewStore(database, new PngFiles()));
+        var overlay = new CaptureOverlay();
+        var coordinator = Own(new CaptureCoordinator(new UpscalingTextReader(new WindowsTextRecognizer()), capture, overlay, Dispatcher));
+        coordinator.Saved += saved => notifications.Show(saved.Summary(), () => coordinator.Undo(saved));
+        coordinator.Failed += message => notifications.Show(message);
+        hotkey.Pressed += () => _ = coordinator.CaptureGameAsync();
+
+        var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices), notifications);
+        var shell = new ShellViewModel(
+            [new("Prix", "\uE8EC", pricesPage), new("Réglages", "\uE713", settingsPage)],
+            new ReviewsViewModel(capture, matcher, notifications),
+            notifications,
+            settings,
+            coordinator.Watch);
+
+        var window = new MainWindow(shell, coordinator);
+        MainWindow = window;
+        Own(new TrayIcon(shell, window, settings, Shutdown));
+        window.Show();
+    }
+}

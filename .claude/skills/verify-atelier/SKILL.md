@@ -31,6 +31,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/verify-atelie
 - **Ready** is the line `READY http://127.0.0.1:8799/ pid=<n>`. It is printed only after `/api/health` answers `ok` and the pid that owns port 8799 descends from the process launch started.
 - `-Port <n>` picks another port. Launch refuses a port that is already in use, and refuses to start twice.
 
+The server gets an empty `--data-dir` in `.verify/run/data`, never the real database, so the site runs on `localStorage`.
+
 There is no seed data. Every drive opens a fresh browser context, so `localStorage` (where all Élevage and Brisage data lives) starts empty, and each journey creates the state it needs through the UI.
 
 ## Doctor

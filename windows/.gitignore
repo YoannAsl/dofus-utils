@@ -1,0 +1,8 @@
+bin/
+obj/
+publish*/
+TestResults/
+*.user
+.vs/
+catalogue-objets.json
+item-names.tsv

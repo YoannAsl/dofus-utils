@@ -1,0 +1,96 @@
+{
+  "exportedAt": "2026-12-21T09:00:00.000Z",
+  "source": "Atelier Dofus",
+  "prices": {
+    "1519": 25
+  },
+  "itemPrices": {
+    "289": 1234,
+    "33401": 98000
+  },
+  "brisages": [
+    {
+      "id": "b1",
+      "date": "2026-12-01T10:00:00.000Z",
+      "itemId": 44,
+      "itemName": "Épée de Boisaille",
+      "iconId": 6007,
+      "level": 7,
+      "quantity": 3,
+      "unitCost": 1500,
+      "coefficient": 87.5,
+      "runes": [
+        {
+          "id": "1519",
+          "quantity": 12,
+          "price": 25
+        },
+        {
+          "id": "1521",
+          "quantity": 2,
+          "price": null
+        }
+      ]
+    },
+    {
+      "id": "b2",
+      "date": "2026-11-30",
+      "itemId": null,
+      "itemName": "Objet libre",
+      "iconId": null,
+      "level": null,
+      "quantity": 1,
+      "unitCost": 0,
+      "coefficient": null,
+      "runes": []
+    }
+  ],
+  "brisageCoefficients": {
+    "44": 87.5
+  },
+  "trades": [
+    {
+      "id": "t3",
+      "date": "2026-12-04T10:00:00.000Z",
+      "kind": "sale",
+      "itemId": 44,
+      "itemName": "Épée de Boisaille",
+      "iconId": 6007,
+      "level": 7,
+      "quantity": 1,
+      "amount": 9000,
+      "fees": 180
+    },
+    {
+      "id": "t2",
+      "date": "2026-12-03T10:00:00.000Z",
+      "kind": "smithmagic",
+      "itemId": 44,
+      "itemName": "Épée de Boisaille",
+      "iconId": 6007,
+      "level": 7,
+      "quantity": 1,
+      "amount": 900,
+      "fees": 0,
+      "runes": [
+        {
+          "runeId": 20558,
+          "count": 3,
+          "unitPrice": 300
+        }
+      ]
+    },
+    {
+      "id": "t1",
+      "date": "2026-12-02T10:00:00.000Z",
+      "kind": "craft",
+      "itemId": 44,
+      "itemName": "Épée de Boisaille",
+      "iconId": 6007,
+      "level": 7,
+      "quantity": 2,
+      "amount": 3000,
+      "fees": 0
+    }
+  ]
+}

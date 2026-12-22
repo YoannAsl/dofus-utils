@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { parsePriceMap, type PriceMap } from "@/lib/prices";
 import { runeById } from "@/lib/runes";
-import { readStorage, writeStorage } from "@/lib/storage";
+import type { SharedChange } from "@/lib/shared-data";
+import { readStorage } from "@/lib/storage";
+import { persist, sharedSnapshot } from "@/stores/shared-outbox";
 
 const PRICE_STORAGE_KEYS = {
   prices: "dofus-rune-prices-v1",
@@ -28,23 +30,47 @@ function load(group: PriceGroup) {
   return saved && typeof saved === "object" && !Array.isArray(saved) ? parsePriceMap(saved) : {};
 }
 
-export const usePriceStore = create<PriceState>(() => ({
-  values: Object.fromEntries(GROUPS.map((group) => [group, load(group)])) as PriceValues,
-  savedAt: {},
-}));
+function byGroup(prices: PriceMap): PriceValues {
+  const values: PriceValues = { prices: {}, itemPrices: {} };
+  for (const [id, price] of Object.entries(prices)) values[groupForItem(id)][id] = price;
+  return values;
+}
 
-function replace(changes: Partial<PriceValues>) {
+export function loadStoredPrices(): PriceMap {
+  return Object.fromEntries(GROUPS.flatMap((group) => Object.entries(load(group)).filter(([id]) => groupForItem(id) === group)));
+}
+
+function initialValues() {
+  const shared = sharedSnapshot();
+  return shared ? byGroup(parsePriceMap(shared.prices)) : (Object.fromEntries(GROUPS.map((group) => [group, load(group)])) as PriceValues);
+}
+
+export const usePriceStore = create<PriceState>(() => ({ values: initialValues(), savedAt: {} }));
+
+export function replacePrices(prices: PriceMap) {
+  const values = byGroup(parsePriceMap(prices));
+  const current = usePriceStore.getState().values;
+  if (GROUPS.some((group) => !samePrices(values[group], current[group]))) usePriceStore.setState({ values });
+}
+
+function samePrices(left: PriceMap, right: PriceMap) {
+  const ids = Object.keys(left);
+  return ids.length === Object.keys(right).length && ids.every((id) => left[id] === right[id]);
+}
+
+function replace(changes: Partial<PriceValues>, shared: SharedChange[]) {
   const now = new Date();
   usePriceStore.setState((state) => {
     const values = { ...state.values };
     const savedAt = { ...state.savedAt };
     for (const [group, next] of Object.entries(changes) as [PriceGroup, PriceMap][]) {
-      writeStorage(PRICE_STORAGE_KEYS[group], next);
       values[group] = next;
       savedAt[group] = now;
     }
     return { values, savedAt };
   });
+  const groups = Object.entries(changes) as [PriceGroup, PriceMap][];
+  for (const [index, [group, next]] of groups.entries()) persist(PRICE_STORAGE_KEYS[group], next, index === 0 ? shared : []);
 }
 
 export function readPrice(values: PriceValues, id: string | number) {
@@ -70,7 +96,7 @@ export function setPrice(id: string | number, price: number | null) {
   const next = { ...usePriceStore.getState().values[group] };
   if (price === null) delete next[String(id)];
   else next[String(id)] = price;
-  replace({ [group]: next });
+  replace({ [group]: next }, [{ kind: "price", id: String(id), price, at: new Date().toISOString() }]);
 }
 
 export function mergePrices(payload: Record<string, unknown>) {
@@ -79,11 +105,16 @@ export function mergePrices(payload: Record<string, unknown>) {
     prices: parsePriceMap(payload.prices || payload),
     itemPrices: parsePriceMap(payload.itemPrices),
   };
-  replace(Object.fromEntries(GROUPS.map((group) => [group, { ...values[group], ...incoming[group] }])));
+  const at = new Date().toISOString();
+  const prices = GROUPS.flatMap((group) => Object.entries(incoming[group]).filter(([id]) => groupForItem(id) === group));
+  replace(Object.fromEntries(GROUPS.map((group) => [group, { ...values[group], ...incoming[group] }])), [
+    { kind: "backup" },
+    ...prices.map(([id, price]): SharedChange => ({ kind: "price", id, price, at })),
+  ]);
 }
 
 export function clearPrices() {
-  replace(Object.fromEntries(GROUPS.map((group) => [group, {}])));
+  replace(Object.fromEntries(GROUPS.map((group) => [group, {}])), [{ kind: "clear-prices", at: new Date().toISOString() }]);
 }
 
 export function priceSnapshot() {

@@ -1,0 +1,24 @@
+<UserControl x:Class="AtelierDofus.App.Views.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Réglages" />
+
+            <TextBlock Margin="0,24,0,4" Text="Thème" />
+            <ComboBox Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Thème" DisplayMemberPath="Label" ItemsSource="{Binding Themes}" SelectedValue="{Binding Theme}" SelectedValuePath="Value" />
+
+            <TextBlock Margin="0,24,0,4" Text="Raccourci de lecture manuelle" />
+            <ComboBox Width="220" HorizontalAlignment="Left" AutomationProperties.Name="Raccourci de lecture manuelle" DisplayMemberPath="Label" ItemsSource="{Binding Shortcuts}" SelectedValue="{Binding Shortcut}" SelectedValuePath="Value" />
+            <TextBlock Margin="0,6,0,0" Style="{StaticResource Secondary}" Text="Dans Dofus, il relit tout de suite l’objet ouvert dans l’hôtel de vente." />
+            <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding ShortcutProblem}" TextWrapping="Wrap" Visibility="{Binding ShortcutProblem, Converter={StaticResource VisibleWhenPresent}}" />
+
+            <TextBlock Margin="0,24,0,4" Text="Données" />
+            <TextBlock Style="{StaticResource Secondary}" Text="{Binding DataPath}" />
+            <TextBlock Margin="0,2,0,8" Style="{StaticResource Secondary}" Text="Une sauvegarde est faite chaque jour, et avant chaque import ou effacement." />
+            <Button Command="{Binding OpenDataFolderCommand}" Content="Ouvrir le dossier" />
+
+            <TextBlock Margin="0,32,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="Données issues de DofusDB. Utilisation soumise à la LPNC-IA 1.0. Les calculs excluent les taxes HDV." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,43 @@
+using System.Diagnostics;
+using AtelierDofus.Core.Imaging;
+
+namespace AtelierDofus.App.Platform;
+
+public sealed record DofusWindow(nint Handle, PixelRect ClientArea)
+{
+    private static (uint Id, bool IsDofus) lastProcess;
+
+    public static DofusWindow? InForeground()
+    {
+        var window = NativeMethods.GetForegroundWindow();
+        if (window == 0 || NativeMethods.IsIconic(window)) return null;
+        NativeMethods.GetWindowThreadProcessId(window, out var processId);
+        if (!IsDofus(processId) || !NativeMethods.GetClientRect(window, out var client)) return null;
+        var origin = new NativeMethods.Point();
+        NativeMethods.ClientToScreen(window, ref origin);
+        var area = new PixelRect(origin.X, origin.Y, client.Right, client.Bottom);
+        return area.IsEmpty ? null : new(window, area);
+    }
+
+    internal static bool IsDofusProcess(string name) =>
+        name.StartsWith("dofus", StringComparison.OrdinalIgnoreCase) && !name.Contains("launcher", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsDofus(uint processId)
+    {
+        if (lastProcess.Id == processId) return lastProcess.IsDofus;
+        try
+        {
+            using var process = Process.GetProcessById((int)processId);
+            lastProcess = (processId, IsDofusProcess(process.ProcessName));
+            return lastProcess.IsDofus;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+}
