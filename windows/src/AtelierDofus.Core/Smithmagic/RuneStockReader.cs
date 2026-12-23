@@ -20,6 +20,7 @@ public sealed class RuneStockReader
     private const double FarthestWornGlyph = 0.4;
     private const double LeastWornGlyphLead = 0.08;
     private const int FlatCellContrast = 60;
+    private const int LeastOpaqueContrast = 215;
 
     private const double DigitHeight = 0.0245;
     private const double CellLeft = -0.015;
@@ -38,8 +39,27 @@ public sealed class RuneStockReader
 
     public IReadOnlyList<IReadOnlyList<int?>> Read(PixelImage image, StockTable table, IReadOnlyList<double> rowCenters)
     {
+        if (IsFaded(image, table, rowCenters)) return [.. rowCenters.Select(_ => (IReadOnlyList<int?>)[.. FirstDigitX.Select(_ => (int?)null)])];
         var aligned = AlignToDigits(image, table, rowCenters);
         return [.. rowCenters.Select(center => (IReadOnlyList<int?>)[.. FirstDigitX.Select(column => ReadCell(image, aligned, column, center))])];
+    }
+
+    private static bool IsFaded(PixelImage image, StockTable table, IReadOnlyList<double> rowCenters)
+    {
+        if (rowCenters.Count == 0) return false;
+        var (left, right) = (Math.Max(0, Pixel(table.ModifX + (FirstDigitX[0] + CellLeft) * table.Span)), Math.Min(image.Width, Pixel(table.ModifX + TableRight * table.Span)));
+        var (top, bottom) = (Math.Max(0, Pixel(rowCenters.Min() - CellHalfHeight * table.Span)), Math.Min(image.Height, Pixel(rowCenters.Max() + CellHalfHeight * table.Span)));
+        var (darkest, brightest) = (255, 0);
+        for (var y = top; y < bottom; y++)
+        {
+            for (var x = left; x < right; x++)
+            {
+                var pixel = y * image.Stride + x * PixelImage.BytesPerPixel;
+                var level = Math.Min(image.Bgra[pixel], Math.Min(image.Bgra[pixel + 1], image.Bgra[pixel + 2]));
+                (darkest, brightest) = (Math.Min(darkest, level), Math.Max(brightest, level));
+            }
+        }
+        return brightest - darkest < LeastOpaqueContrast;
     }
 
     private static int UpscaleFor(double span) => (int)Math.Clamp(Math.Round(ReadDigitHeight / (DigitHeight * span)), 1, LargestUpscale);

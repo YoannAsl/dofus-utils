@@ -243,6 +243,45 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public async Task A_rune_given_back_leaves_the_session()
+    {
+        log.Save(ACraft("a", 500));
+        recorder.StartCommand.Execute(null);
+        foreach (var stock in new[] { 100, 97, 100 }) await recorder.Handle(Seen(stock));
+
+        Assert.Empty(Assert.Single(recorder.Sessions).Runes);
+        Assert.Empty(Assert.Single(sessions.All).Runes);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("0")]
+    public void A_quantity_can_be_emptied_and_leaving_it_removes_the_rune(string typed)
+    {
+        sessions.Save(new("one", "2026-12-01T10:00:00.000Z", "", null, [new(VitalityRune, 13)]));
+        var rune = recorder.Sessions[0].Runes[0];
+        rune.Count = typed;
+        Assert.Equal((typed, 13L), (rune.Count, sessions.All[0].Runes[0].Count));
+
+        rune.FinishCountCommand.Execute(null);
+        Assert.Empty(recorder.Sessions[0].Runes);
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal("13", recorder.Sessions[0].Runes[0].Count);
+    }
+
+    [Fact]
+    public void An_emptied_quantity_can_be_typed_again()
+    {
+        sessions.Save(new("one", "2026-12-01T10:00:00.000Z", "", null, [new(VitalityRune, 13)]));
+        var rune = recorder.Sessions[0].Runes[0];
+        rune.Count = "";
+        rune.Count = "7";
+        rune.FinishCountCommand.Execute(null);
+
+        Assert.Equal(("7", 7L), (rune.Count, sessions.All[0].Runes[0].Count));
+    }
+
+    [Fact]
     public void Changing_a_quantity_keeps_the_order_of_the_sessions()
     {
         sessions.Save(new("old", "2026-12-01T10:00:00.000Z", "", null, [new(VitalityRune, 3)]));

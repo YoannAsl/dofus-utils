@@ -122,7 +122,6 @@ public sealed partial class TrackingViewModel : ObservableObject
         Totals.NetRevenue != 0 || Totals.Fees > 0 ? $"Ventes {French.Money(Totals.NetRevenue)}{(Totals.Fees > 0 ? $" net de {French.Money(Totals.Fees)} de taxes" : "")}" : "",
         Totals.RuneValue > 0 || Totals.RuneMissing > 0 ? $"Runes {French.Money(Totals.RuneValue)}{(Totals.RuneMissing > 0 ? $" · {French.MissingPrices(Totals.RuneMissing)}" : "")}" : "");
     public double? Balance => HasEntries ? Totals.Balance : null;
-    public string BalanceNote => "Encaissé moins dépensé.";
     public string? EmptyMessage => HasEntries ? null : "Aucun objet suivi.";
     public string StockText => $"{French.Number((long)Totals.Stock)} {French.Plural((long)Totals.Stock, "objet")}";
     public string? StockNote => Totals.Stock > 0 ? $"≈ {French.Money(Totals.StockValue)} au prix HDV{(Totals.Unpriced > 0 ? $" · {French.MissingPrices(Totals.Unpriced)}" : "")}" : null;

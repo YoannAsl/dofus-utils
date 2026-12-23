@@ -35,6 +35,14 @@ public sealed class CraftListTests : IDisposable
     }
 
     [Fact]
+    public void Counts_the_recipes_once_there_are_some()
+    {
+        Assert.Equal("", page.RecipesNote);
+        Add(Ring, Ring, Hat);
+        Assert.Equal("2 recettes", page.RecipesNote);
+    }
+
+    [Fact]
     public void Adds_up_ingredients_shared_by_several_items()
     {
         Add(Ring, Ring, Hat);

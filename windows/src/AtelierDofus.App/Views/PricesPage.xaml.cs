@@ -21,6 +21,12 @@ public partial class PricesPage : UserControl
         ManageButton.ContextMenu.IsOpen = true;
     }
 
+    private void OnDetailChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        var panel = (FrameworkElement)sender;
+        if (e.NewValue is ItemDetailViewModel) FormFocus.WhenReady(panel, () => FormFocus.ShowTopOf(panel));
+    }
+
     private void OnReadImage(object sender, RoutedEventArgs e) => this.ReadPickedImage();
 
     private void OnImport(object sender, RoutedEventArgs e)

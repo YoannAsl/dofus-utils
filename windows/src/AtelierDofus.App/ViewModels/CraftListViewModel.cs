@@ -168,10 +168,10 @@ public sealed partial class CraftListViewModel : ObservableObject
     {
         { PendingRecipes: > 0 } => HasFailed ? "Recettes indisponibles" : "Chargement des recettes…",
         { MissingPrices: > 0 } => $"Incomplet · {French.MissingPrices(Cost.MissingPrices)}",
-        _ => "Somme des ingrédients au prix HDV.",
+        _ => "",
     };
     public string ItemsText => French.Number(Cost.Lines.Sum(line => line.Entry.Quantity));
-    public string RecipesNote => Cost.Lines.DistinctBy(line => line.Entry.ItemId).Count() is var count ? $"{count} {French.Plural(count, "recette")}" : "";
+    public string RecipesNote => Cost.Lines.DistinctBy(line => line.Entry.ItemId).Count() is > 0 and var count ? $"{count} {French.Plural(count, "recette")}" : "";
     public string ShoppingText => Cost.PendingRecipes == 0 ? French.Number(Cost.Shopping.Count) : Cost.Shopping.Count == 0 ? "–" : French.AtLeast(French.Number(Cost.Shopping.Count), true);
     public string? EmptyMessage => Cost.Lines.Count > 0 ? null : "Aucun objet dans la liste. Cherche un objet craftable pour l’ajouter.";
     public string ClearText => SelectedGroups.Count switch { 0 => "Vider la liste", 1 => "Vider ce groupe", _ => "Vider ces groupes" };

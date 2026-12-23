@@ -58,6 +58,17 @@ public sealed class PricesPageTests : IDisposable
     }
 
     [Fact]
+    public async Task A_search_with_saved_prices_can_go_on_to_the_items_without_one()
+    {
+        prices.Set(289, 10);
+        Assert.False(page.CanSearchCatalog);
+
+        page.SearchText = "blé";
+        await WaitFor(() => page.CanSearchCatalog);
+        Assert.Single(page.Rows);
+    }
+
+    [Fact]
     public async Task Offline_another_category_does_not_keep_the_rows_of_the_previous_one()
     {
         prices.Set(289, 10);

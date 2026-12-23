@@ -51,6 +51,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 - A brisage being noted with an unpriced rune shows its runes and its profit with « ≥ ».
 - Craft, sale and brisage say what was saved and can be undone.
 - A smithmagic that cannot be saved says why.
+- In a smithmagic being recorded, emptying a quantity and leaving the box removes the rune, with undo.
 - « Compléter les prix » opens the item in the Prix page.
 - The app looks for the forge every second instead of every 0.35 s, and reads at the same pace as the site once it is found.
 - A loss under half a kama reads « 0 k »; the site shows « -0 k ».
@@ -90,7 +91,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 - [x] Search by name or id, by category and type, 50 per page; retry when DofusDB is down.
 - [x] Price, craft cost, « ≥ » with missing prices, item detail with its recipe and editable ingredient prices.
-- [x] Saved prices alone in one list. Only in the app.
+- [x] Saved prices alone in one list. Only in the app. A search there offers to go on in the whole catalogue, for the items that have no price yet.
 - [x] Add an item to the craft list from its detail.
 - [x] Sale, brisage and craft compared in the item's detail. Only in the app.
 - [x] Copy a name from its row or its detail.

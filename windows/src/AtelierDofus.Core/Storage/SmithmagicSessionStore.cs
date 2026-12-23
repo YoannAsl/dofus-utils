@@ -13,9 +13,9 @@ public sealed record SmithmagicSession(string Id, string StartedAt, string ReadN
 {
     public SmithmagicSession Using(long runeId, long count) => this with
     {
-        Runes = Runes.Any(rune => rune.RuneId == runeId)
-            ? [.. Runes.Select(rune => rune.RuneId == runeId ? rune with { Count = Math.Max(0, count) } : rune)]
-            : [.. Runes, new(runeId, Math.Max(0, count))],
+        Runes = count <= 0 ? [.. Runes.Where(rune => rune.RuneId != runeId)]
+            : Runes.Any(rune => rune.RuneId == runeId) ? [.. Runes.Select(rune => rune.RuneId == runeId ? rune with { Count = count } : rune)]
+            : [.. Runes, new(runeId, count)],
     };
 
     public long CountOf(long runeId) => Runes.FirstOrDefault(rune => rune.RuneId == runeId)?.Count ?? 0;
@@ -67,7 +67,7 @@ public sealed class SmithmagicSessionStore(AtelierDatabase database, TradeLog lo
         var runes = Database
             .Query("SELECT session_id, rune_id, count, frozen_price FROM smithmagic_session_runes ORDER BY session_id, position",
                 row => (Owner: row.GetString(0), Rune: new SessionRune(row.GetInt64(1), row.GetInt64(2), row.IsDBNull(3) ? null : row.GetDouble(3))))
-            .Where(row => GameData.IsSmithmagicRune(row.Rune.RuneId))
+            .Where(row => row.Rune.Count > 0 && GameData.IsSmithmagicRune(row.Rune.RuneId))
             .ToLookup(row => row.Owner, row => row.Rune);
         return Database.Query("SELECT id, started_at, read_name, item_id, item_name, icon_id, level FROM smithmagic_sessions ORDER BY rowid DESC", row => new SmithmagicSession(
             row.GetString(0),

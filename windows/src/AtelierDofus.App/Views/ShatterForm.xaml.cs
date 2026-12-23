@@ -12,7 +12,7 @@ public partial class ShatterForm : UserControl
     public ShatterForm()
     {
         InitializeComponent();
-        FormFocus.Follow<ShatterFormViewModel>(this, (form, request) => form.FocusRequested += request, (form, request) => form.FocusRequested -= request, Focus);
+        FormFocus.Follow<ShatterFormViewModel, FormField>(this, (form, request) => form.FocusRequested += request, (form, request) => form.FocusRequested -= request, Focus);
     }
 
     private void Focus(FormField field)

@@ -60,6 +60,12 @@ class ReadStocksTests(unittest.TestCase):
         ImageDraw.Draw(self.image).rectangle((106, 91, 116, 107), fill=(20, 20, 30))
         self.assertIsNone(read_stocks(self.image, GEOMETRY, [57, 102, 147])[1][0])
 
+    def test_leaves_the_stocks_of_a_fading_forge_unread(self) -> None:
+        for opacity, behind in ((0.8, 10), (0.8, 200), (0.65, 90), (0.4, 90)):
+            with self.subTest(opacity=opacity, behind=behind):
+                faded = Image.blend(Image.new("RGB", self.image.size, (behind,) * 3), self.image, opacity)
+                self.assertEqual(set(read_stocks(faded, GEOMETRY, ROW_CENTERS)), {(None, None, None)})
+
     def test_leaves_a_row_cut_by_the_window_edge_unread(self) -> None:
         self.assertEqual(read_stocks(self.image, GEOMETRY, [self.image.height - 2]), [(None, None, None)])
 

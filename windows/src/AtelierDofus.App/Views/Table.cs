@@ -10,6 +10,9 @@ namespace AtelierDofus.App.Views;
 
 public static class Table
 {
+    private const string SelectedBackgroundInTheme = "DataGridRowSelectedBackgroundThemeBrush";
+    private static readonly SolidColorBrush SelectedBackground = Frozen(Color.FromArgb(0x48, 0x3D, 0x9B, 0xE0));
+
     public static readonly DependencyProperty RowsProperty = DependencyProperty.RegisterAttached("Rows", typeof(ISortableRows), typeof(Table), new(null, OnRowsChanged));
 
     public static readonly DependencyProperty HoldsNumbersProperty = DependencyProperty.RegisterAttached("HoldsNumbers", typeof(bool), typeof(Table));
@@ -85,8 +88,26 @@ public static class Table
         grid.Dispatcher.InvokeAsync(() => ShareWidthAgain(grid), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
+    private static SolidColorBrush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static void KeepSelectedRowReadable(DataGrid grid)
+    {
+        grid.Resources[SelectedBackgroundInTheme] = SelectedBackground;
+        var selected = new Trigger { Property = DataGridCell.IsSelectedProperty, Value = true };
+        selected.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("TextFillColorPrimaryBrush")));
+        var cell = new Style(typeof(DataGridCell), grid.CellStyle);
+        cell.Triggers.Add(selected);
+        grid.CellStyle = cell;
+    }
+
     private static void ExtendThemeStyles(DataGrid grid)
     {
+        KeepSelectedRowReadable(grid);
         if (grid.Columns.Where(GetHoldsNumbers).ToList() is { Count: > 0 } numbers)
         {
             var header = new Style(typeof(DataGridColumnHeader), grid.ColumnHeaderStyle);

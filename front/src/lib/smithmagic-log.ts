@@ -84,7 +84,7 @@ export function leaveForge(tracks: StockTracks): StockTracks {
 export function addRuneUses(current: RuneUse[], uses: RuneUse[]): RuneUse[] {
   const counts = new Map(current.map((use) => [use.runeId, use.count]));
   for (const { runeId, count } of uses) counts.set(runeId, Math.max(0, (counts.get(runeId) ?? 0) + count));
-  return [...counts].map(([runeId, count]) => ({ runeId, count }));
+  return [...counts].filter(([, count]) => count > 0).map(([runeId, count]) => ({ runeId, count }));
 }
 
 function itemKey(name: string) {

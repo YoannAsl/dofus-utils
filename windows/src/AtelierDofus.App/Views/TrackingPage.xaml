@@ -6,8 +6,7 @@
              x:Name="Page">
     <views:PageScroller>
         <views:PagePanel>
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource PageTitle}" Text="Suivi des objets" />
-            <TextBlock DockPanel.Dock="Top" Margin="0,2,0,12" Style="{StaticResource Secondary}" Text="Note ce que tu dépenses pour crafter et forgemager, puis ce que l’objet te rapporte, vendu ou brisé. Le bilan se fait par objet." />
+            <TextBlock DockPanel.Dock="Top" Margin="0,0,0,12" Style="{StaticResource PageTitle}" Text="Suivi des objets" />
 
             <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
                 <DockPanel>
@@ -18,8 +17,8 @@
                         <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Craft (dépense)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Craft}}">
                             <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE90F;" /><TextBlock Text="Craft (dépense)" /></StackPanel>
                         </RadioButton>
-                        <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Vente (recette)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Sale}}">
-                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BF;" /><TextBlock Text="Vente (recette)" /></StackPanel>
+                        <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Vente (revenu)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Sale}}">
+                            <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BF;" /><TextBlock Text="Vente (revenu)" /></StackPanel>
                         </RadioButton>
                         <RadioButton Style="{StaticResource Segment}" AutomationProperties.Name="Brisage (runes)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Shatter}}">
                             <StackPanel Orientation="Horizontal"><TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8FD;" /><TextBlock Text="Brisage (runes)" /></StackPanel>
@@ -29,7 +28,7 @@
                         </RadioButton>
                     </StackPanel>
                     </DockPanel>
-                    <Grid MaxHeight="342" Visibility="{Binding IsNoting, Converter={StaticResource VisibleWhenTrue}}">
+                    <Grid Visibility="{Binding IsNoting, Converter={StaticResource VisibleWhenTrue}}">
                         <views:TradeForm x:Name="TradeForm" Margin="0,12,0,0" DataContext="{Binding Trade}" Visibility="{Binding DataContext.IsTrade, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
                         <views:ShatterForm x:Name="ShatterForm" Margin="0,12,0,0" DataContext="{Binding Shatter}" Visibility="{Binding DataContext.IsShatter, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
                         <views:RecorderPanel Margin="0,12,0,0" DataContext="{Binding Recorder}" Visibility="{Binding DataContext.IsSmithmagic, ElementName=Page, Converter={StaticResource VisibleWhenTrue}}" />
@@ -56,7 +55,6 @@
                     <StackPanel>
                         <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Solde" />
                         <views:GainText FontSize="16" FontWeight="SemiBold" Value="{Binding Balance}" />
-                        <TextBlock FontSize="12" MaxHeight="32" Style="{StaticResource Secondary}" Text="{Binding BalanceNote}" TextTrimming="CharacterEllipsis" ToolTip="{Binding BalanceNote}" />
                     </StackPanel>
                 </Border>
                 <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">

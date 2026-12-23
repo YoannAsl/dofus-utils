@@ -111,6 +111,22 @@ public class ForgeReadingTests
         Assert.Null(stockReader.Read(image, Table, [57, 102, 147])[1][0]);
     }
 
+    [Theory]
+    [InlineData(0.8, 10)]
+    [InlineData(0.8, 200)]
+    [InlineData(0.65, 90)]
+    [InlineData(0.4, 90)]
+    public void Leaves_the_stocks_of_a_fading_forge_unread(double opacity, byte behind)
+    {
+        var image = Fixture("smithmagic_stocks.png");
+        for (var index = 0; index < image.ByteCount; index++)
+        {
+            if (index % PixelImage.BytesPerPixel != 3) image.Bgra[index] = (byte)(image.Bgra[index] * opacity + behind * (1 - opacity));
+        }
+
+        Assert.All(stockReader.Read(image, Table, RowCenters), row => Assert.Equal([null, null, null], row));
+    }
+
     [Fact]
     public void Leaves_a_row_cut_by_the_window_edge_unread()
     {

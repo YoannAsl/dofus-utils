@@ -52,12 +52,11 @@ public sealed partial class BreedingViewModel : ObservableObject, IReadsSeveralI
     public FuelsViewModel Fuels { get; }
     public bool ReadsImagesNow => Tab is BreedingTab.Stable or BreedingTab.Plan;
 
-    public string Description => Tab switch
+    public string? Description => Tab switch
     {
         BreedingTab.Stable => "Les montures fécondes, sous leur nom de 13 lettres (onglet Couples pour les renommer).",
-        BreedingTab.Plan => "Les couples à former pour avancer dans l’arbre, et les G1 à capturer.",
-        BreedingTab.Couples => "Les naissances possibles d’un couple, et le nom à donner à chaque monture.",
-        _ => "Le coût du palier compte les unités entières pour passer du plafond précédent à celui du carburant.",
+        BreedingTab.Fuels => "Le coût du palier compte les unités entières pour passer du plafond précédent à celui du carburant.",
+        _ => null,
     };
 
     public Task ReadImagesAsync(IEnumerable<PixelImage> images)
