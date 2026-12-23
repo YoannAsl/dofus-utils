@@ -16,9 +16,10 @@ These rules apply to every agent, including one that received its task from anot
 
 After adding a screen or changing how one looks or works:
 
-1. Have an agent that did not work on it critique the running app.
-2. Fix what the critique found, in two rounds at most.
-3. Show the user screenshots. Passing tests do not prove that a screen is clear or pleasant to use.
+1. As soon as it works and the tests for the change pass, give the user a first version to try. Do not wait for the critique, and say that the screens are not reviewed yet. If their saved data could be at risk, finish those checks first.
+2. While they try it, have an agent that did not work on it critique the running app.
+3. Fix what the critique found, in two rounds at most.
+4. Show the user screenshots. Passing tests do not prove that a screen is clear or pleasant to use.
 
 ## Progress updates
 
