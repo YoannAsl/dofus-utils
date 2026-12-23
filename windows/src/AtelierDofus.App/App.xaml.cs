@@ -68,7 +68,8 @@ public partial class App : Application
         var sessions = new SmithmagicSessionStore(database, log);
         var crafts = new CraftListStore(database);
         var stables = new StableStore(database);
-        Own(new SharedDataWatch(prices, log, sessions, crafts, stables));
+        var gameSales = new GameSaleStore(database, log);
+        Own(new SharedDataWatch(prices, log, gameSales, sessions, crafts, stables));
         var knownItems = new KnownItemStore(database);
         var catalog = new DofusDbClient(Own(DofusDbClient.CreateHttpClient()));
         var notifications = new Notifications();
@@ -81,8 +82,10 @@ public partial class App : Application
         var capture = new PriceCapture(prices, knownItems, matcher, new ReviewStore(database, new PngFiles()));
         var overlay = new CaptureOverlay();
         var reader = new UpscalingTextReader(new WindowsTextRecognizer());
-        var coordinator = Own(new CaptureCoordinator(reader, capture, overlay, Dispatcher));
+        var coordinator = Own(new CaptureCoordinator(reader, capture, new SalesCapture(gameSales, log, names.Catalogue, settings), gameSales, overlay, Dispatcher));
         coordinator.Saved += saved => notifications.Show(saved.Summary(), () => coordinator.Undo(saved));
+        coordinator.SalesHandled += match => notifications.Show(match.Heading(), match.Added.Count > 0 ? () => coordinator.Undo(match) : null);
+        coordinator.SalesTakenBack += match => notifications.Show(match.TakenBack(), () => coordinator.PutBack(match));
         coordinator.Failed += message => notifications.Show(message);
         hotkey.Pressed += () => _ = coordinator.CaptureGameAsync();
 
@@ -113,7 +116,7 @@ public partial class App : Application
         }
         var recorder = Own(new RecorderViewModel(sessions, new SmithmagicRecorder(sessions, log, catalog), book, items, notifications,
             handle => new ForgeWatchService(reader, update => Dispatcher.InvokeAsync(() => handle(update)).Task.Unwrap())));
-        trackingPage = new TrackingViewModel(log, prices, book, new TradeFormViewModel(log, book, costs, items, OpenPrices, notifications), new ShatterFormViewModel(log, book, costs, items, notifications), recorder);
+        trackingPage = new TrackingViewModel(log, prices, book, gameSales, notifications, new TradeFormViewModel(log, book, costs, items, OpenPrices, notifications), new ShatterFormViewModel(log, book, costs, items, notifications), recorder);
 
         shatterPage = new ShatterCalculatorViewModel(log, prices, book, costs, catalog, items, reader, note =>
         {

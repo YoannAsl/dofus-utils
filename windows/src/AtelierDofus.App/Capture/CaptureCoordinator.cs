@@ -6,7 +6,9 @@ using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Ocr;
 using AtelierDofus.Core.Prices;
+using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
+using AtelierDofus.Core.Trading;
 
 namespace AtelierDofus.App.Capture;
 
@@ -14,20 +16,26 @@ public sealed class CaptureCoordinator : IDisposable
 {
     private readonly IScreenTextReader reader;
     private readonly PriceCapture capture;
+    private readonly SalesCapture salesCapture;
+    private readonly GameSaleStore sales;
     private readonly CaptureOverlay overlay;
     private readonly Dispatcher dispatcher;
     private bool readingOnRequest;
 
-    public CaptureCoordinator(IScreenTextReader reader, PriceCapture capture, CaptureOverlay overlay, Dispatcher dispatcher)
+    public CaptureCoordinator(IScreenTextReader reader, PriceCapture capture, SalesCapture salesCapture, GameSaleStore sales, CaptureOverlay overlay, Dispatcher dispatcher)
     {
         this.reader = reader;
         this.capture = capture;
+        this.salesCapture = salesCapture;
+        this.sales = sales;
         this.overlay = overlay;
         this.dispatcher = dispatcher;
         Watch = new(reader, () => overlay.BoundsOnScreen, (seen, gameArea) => dispatcher.InvokeAsync(() => HandleWatchEventAsync(seen, gameArea)).Task.Unwrap());
     }
 
     public event Action<SavedPrice>? Saved;
+    public event Action<GameSaleMatch>? SalesHandled;
+    public event Action<GameSaleMatch>? SalesTakenBack;
     public event Action<string>? Failed;
     public event Action? ImageReadingStarted;
     public event Action? ImageNeedsReview;
@@ -94,13 +102,49 @@ public sealed class CaptureCoordinator : IDisposable
         overlay.Hide();
     }
 
+    public void Undo(GameSaleMatch match)
+    {
+        sales.TakeBack(match.Added);
+        overlay.Hide();
+        SalesTakenBack?.Invoke(match);
+    }
+
     public void Dispose() => Watch.Dispose();
 
     private Task HandleWatchEventAsync(WatchEvent seen, PixelRect gameArea)
     {
-        if (seen is WatchEvent.PopupRead read) return HandleReadingAsync(read.Reading, read.Preview, CaptureTrigger.Automatic, gameArea, read.Region);
-        capture.ForgetOpenPopup();
+        switch (seen)
+        {
+            case WatchEvent.PopupRead read:
+                return HandleReadingAsync(read.Reading, read.Preview, CaptureTrigger.Automatic, gameArea, read.Region);
+            case WatchEvent.SalesRead read:
+                HandleSales(read.Reading, gameArea, read.Region);
+                break;
+            case WatchEvent.SalesClosed:
+                salesCapture.ForgetOpenWindow();
+                break;
+            default:
+                capture.ForgetOpenPopup();
+                break;
+        }
         return Task.CompletedTask;
+    }
+
+    public void PutBack(GameSaleMatch match) => sales.PutBack(match);
+
+    private void HandleSales(SalesHistoryReading reading, PixelRect gameArea, PixelRect windowInGame)
+    {
+        var window = windowInGame.Offset(gameArea.X, gameArea.Y);
+        switch (salesCapture.Handle(reading))
+        {
+            case SalesOutcome.Handled { Match: var match, Unread: var unread }:
+                overlay.ShowSales(match.Heading(), match.Details(unread), gameArea, window, match.Added.Count > 0 ? () => Undo(match) : null);
+                if (match.Sales.Count > 0) SalesHandled?.Invoke(match);
+                break;
+            case SalesOutcome.NotSaved { Problem: var problem }:
+                overlay.ShowMessage("Ventes non ajoutées", problem.Explanation(), gameArea, window);
+                break;
+        }
     }
 
     private async Task HandleReadingAsync(AuctionReading reading, PixelImage preview, CaptureTrigger trigger, PixelRect gameArea, PixelRect popupInGame)
@@ -140,6 +184,37 @@ public static class CaptureWording
     };
 
     private static string UnitPrice(double price) => French.Price(Math.Max(1, (long)Math.Round(price)));
+
+    public static string Explanation(this SalesProblem problem) => problem switch
+    {
+        SalesProblem.CatalogueMissing => "La liste des objets n’est pas encore téléchargée. Rouvre l’historique dans une minute.",
+        SalesProblem.UnsoldItemsMixedIn => "Des invendus sont mélangés aux ventes. N’affiche que les objets vendus avec le filtre du jeu.",
+        SalesProblem.DatesAmbiguous => "Impossible de distinguer le jour du mois dans les dates.",
+        _ => "Les prix lus ne correspondent pas au total affiché. Rouvre l’historique pour réessayer.",
+    };
+
+    public static string Heading(this GameSaleMatch match) =>
+        match.Added.Count > 0 ? $"{Sales(match.Added.Count)} {French.Plural(match.Added.Count, "ajoutée")}"
+        : match.AlreadyNoted.Count > 0 ? $"{Sales(match.AlreadyNoted.Count)} déjà {French.Plural(match.AlreadyNoted.Count, "notée")}"
+        : match.Waiting.Count > 0 ? $"{Sales(match.Waiting.Count)} à vérifier"
+        : "Vente mal lue";
+
+    public static string TakenBack(this GameSaleMatch match) => $"{Sales(match.Added.Count)} {French.Plural(match.Added.Count, "annulée")}";
+
+    public static string Details(this GameSaleMatch match, int unread)
+    {
+        var main = match.Added.Count > 0 ? match.Added : match.AlreadyNoted.Count > 0 ? match.AlreadyNoted : match.Waiting;
+        return string.Join(" · ", new[]
+        {
+            main.Count == 0 ? "" : main is [var only] ? $"{only.Item.Name}, {French.Money(only.Row.Amount)}" : French.Money(main.Sum(sale => sale.Row.Amount)),
+            match.Added.Count > 0 && match.AlreadyNoted.Count > 0 ? $"{French.Number(match.AlreadyNoted.Count)} déjà {French.Plural(match.AlreadyNoted.Count, "notée")}" : "",
+            match.Waiting.Count > 0 && main != match.Waiting ? $"{French.Number(match.Waiting.Count)} à vérifier dans le suivi" : "",
+            match.Waiting.Count > 0 && main == match.Waiting ? "plus de craft en stock, à voir dans le suivi" : "",
+            unread > 0 ? $"{French.Number(unread)} {French.Plural(unread, "ligne")} mal {French.Plural(unread, "lue")}, non {French.Plural(unread, "ajoutée")}" : "",
+        }.Where(part => part.Length > 0));
+    }
+
+    private static string Sales(int count) => $"{French.Number(count)} {French.Plural(count, "vente")}";
 
     public static string Summary(this SavedPrice saved) => $"{saved.Item.Name} : {French.Price(saved.Price)} k/u enregistré";
 }

@@ -4,6 +4,7 @@ using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Smithmagic;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
+using AtelierDofus.Core.Trading;
 using Microsoft.Data.Sqlite;
 
 namespace AtelierDofus.Tests;
@@ -22,6 +23,7 @@ public sealed class TrackingTests : IDisposable
     private readonly PriceBook book;
     private readonly TradeLog log;
     private readonly SmithmagicSessionStore sessions;
+    private readonly GameSaleStore sales;
     private readonly DofusDbClient dofusDb = new FakeDofusDb((7, "anneau brule", "Anneau Brûlé")).Client();
     private readonly Notifications notifications = new();
     private readonly RecorderViewModel recorder;
@@ -37,7 +39,7 @@ public sealed class TrackingTests : IDisposable
         var items = new ItemSuggestions(dofusDb, new ItemCatalogue(dofusDb, data.Directory.CatalogueFile));
         var costs = new CraftCosts(dofusDb, book);
         recorder = new(sessions, new SmithmagicRecorder(sessions, log, dofusDb, clock), book, items, notifications, _ => new NoForgeWatch());
-        page = new(log, prices, book, new(log, book, costs, items, _ => { }, notifications, clock), new(log, book, costs, items, notifications, clock), recorder);
+        page = new(log, prices, book, sales = new(database, log), notifications, new(log, book, costs, items, _ => { }, notifications, clock), new(log, book, costs, items, notifications, clock), recorder);
     }
 
     public void Dispose()
@@ -86,6 +88,62 @@ public sealed class TrackingTests : IDisposable
 
         page.NoteSale(Ring, 1);
         Assert.Equal("", page.Trade.Amount);
+    }
+
+    [Fact]
+    public void Game_sales_show_at_once_and_the_batch_can_be_undone()
+    {
+        log.Save(ACraft("a", 500));
+        var match = sales.Handle([Seen("2026-12-01T09:00", 3000)], showsWholeList: true);
+        Assert.Equal(("1 vente ajoutée", "Anneau Brûlé, 3\u202f000 k"), (match.Heading(), match.Details(unread: 0)));
+        Assert.Equal((1, 0, 2440.0), Assert.Single(page.Ledgers.Shown) is var row ? (row.Sold, row.Stock, row.Balance) : default);
+        Assert.Equal(["Vente", "Craft"], page.History.Shown.Select(entry => entry.KindLabel));
+
+        Assert.Equal("Lue dans le jeu · 09:00", page.History.Shown[0].Note);
+
+        sales.TakeBack(match.Added);
+        Assert.Equal("Craft", Assert.Single(page.History.Shown).KindLabel);
+        Assert.Empty(sales.Handle([Seen("2026-12-01T09:00", 3000)], showsWholeList: true).Sales);
+        sales.PutBack(match);
+        Assert.Equal(["Vente", "Craft"], page.History.Shown.Select(entry => entry.KindLabel));
+        Assert.Empty(sales.Handle([Seen("2026-12-01T09:00", 3000)], showsWholeList: true).Sales);
+    }
+
+    [Fact]
+    public void A_sale_already_noted_says_so_and_can_be_added_as_another_one()
+    {
+        log.Save(ACraft("a", 500));
+        page.NoteSale(Ring, 1, 3000);
+        page.Trade.SubmitCommand.Execute(null);
+        var match = sales.Handle([Seen("2026-12-01T09:00", 3000)], showsWholeList: true);
+        Assert.Equal("1 vente déjà notée", match.Heading());
+
+        var noted = page.History.Shown[0];
+        Assert.Equal((true, "Déjà notée · 01/12 à 09:00"), (noted.WasAlreadyNoted, noted.Note));
+        page.AddAnotherCommand.Execute(noted);
+        Assert.Equal((2, false), (log.Trades.Count(trade => trade.Kind == TradeKind.Sale), page.History.Shown.Any(row => row.WasAlreadyNoted)));
+
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal((1, true), (log.Trades.Count(trade => trade.Kind == TradeKind.Sale), page.History.Shown[0].WasAlreadyNoted));
+    }
+
+    [Fact]
+    public void Sales_without_stock_can_be_added_or_ignored()
+    {
+        log.Save(ACraft("a", 500));
+        var match = sales.Handle([Seen("2026-12-01T08:00", 3000), Seen("2026-12-01T09:00", 4000), Seen("2026-12-01T10:00", 5000)], showsWholeList: true);
+        Assert.Equal(("1 vente ajoutée", "Anneau Brûlé, 3\u202f000 k · 2 à vérifier dans le suivi"), (match.Heading(), match.Details(unread: 0)));
+        Assert.Equal((2, "2 ventes à vérifier : plus de craft en stock", "01/12 à 10:00 · 5\u202f000 k"), (page.WaitingSales.Count, page.WaitingSalesTitle, page.WaitingSales[0].Text));
+
+        page.AddWaitingCommand.Execute(page.WaitingSales[0]);
+        Assert.Equal((1, 2), (page.WaitingSales.Count, log.Trades.Count(trade => trade.Kind == TradeKind.Sale)));
+        page.IgnoreAllWaitingCommand.Execute(null);
+        Assert.False(page.HasWaitingSales);
+        notifications.UndoCommand.Execute(null);
+        Assert.Single(page.WaitingSales);
+        page.IgnoreWaitingCommand.Execute(page.WaitingSales[0]);
+
+        Assert.Empty(sales.Handle([Seen("2026-12-01T09:00", 4000), Seen("2026-12-01T10:00", 5000)], showsWholeList: true).Sales);
     }
 
     [Fact]
@@ -311,6 +369,8 @@ public sealed class TrackingTests : IDisposable
     }
 
     private static Rune RuneOf(int id) => GameData.SmithmagicRune(id)!;
+
+    private static SeenSale Seen(string soldAt, long amount) => new(new(soldAt, Ring.Id, 1, amount), $"{soldAt}:00.000Z", SessionItem.Of(Ring));
 
     private static Trade ACraft(string id, long amount) => new(id, "2026-11-30T10:00:00.000Z", TradeKind.Craft, 7, "Anneau Brûlé", 70, 60, 1, amount, 0, []);
 

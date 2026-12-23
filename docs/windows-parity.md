@@ -35,13 +35,22 @@ Everything the site does, read from its code, and where it stands in the Windows
 - [x] Resume or edit a saved smithmagic from the history, keeping its id, date and prices.
 - [x] The last reading is still taken for 2 seconds after stopping.
 
+### Sales history of the game (app only)
+
+- [x] While the hôtel de vente is watched, opening « Historique des ventes » adds the sales of crafted items, with the game's date, quantity, amount and the 2 % tax ([ADR 16](adr/0016-game-sales-history.md)).
+- [x] A sale is never added twice, and an undone or deleted one does not come back.
+- [x] A sale already typed after it happened is linked, not added; « + » in « Historique » adds it anyway.
+- [x] Sales beyond the crafted stock wait in « Suivi », to add or ignore.
+- [x] The whole batch can be undone from the overlay or the app.
+
 ### How it was checked
 
 - `TrackingParityTests` compares ledgers, totals, sorting, amounts, dates, forge labels and stock counting with the site's modules, on random logs ([ADR 15](adr/0015-windows-port-parity.md)).
 - `ForgeReadingTests` reads the server's forge screenshots, once with recorded OCR and once with Windows OCR.
 - `TrackingTests` covers the forms, the recorder, editing, frozen prices and changes written by the site.
 - Screens looked at in the real app with a temporary database, in both themes.
-- Not checked: recording a real smithmagic in the game.
+- `SalesHistoryTests` reads a crop of a real sales history with Windows OCR, and covers scrolling, filtering, doubtful readings, matching and undo.
+- Not checked: recording a real smithmagic in the game, and reading the sales history in the game itself.
 
 ### Differences
 

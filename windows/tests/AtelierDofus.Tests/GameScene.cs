@@ -41,6 +41,8 @@ internal sealed class GameScene : IScreenTextReader
         return Task.FromResult(new OcrDocument([.. visible]));
     }
 
+    public void Alias(PixelImage frame, PixelImage original) => documents[frame] = documents[original];
+
     public void ReleaseBuffers()
     {
     }
