@@ -77,7 +77,8 @@ public sealed class HuntTracker(ClueBook book)
     public async Task<HuntProgress?> AdviseAsync(CancellationToken cancellation = default)
     {
         if (panel is not { } seen) return null;
-        var lines = seen.Lines.Select(line => new TrackedLine(French.WithCurlyApostrophes(line.Text), line.Direction, line.IsFound)).ToList();
+        var lines = new List<TrackedLine>();
+        foreach (var line in seen.Lines) lines.Add(new(French.WithCurlyApostrophes(await book.KnownNameAsync(line, cancellation) ?? line.Text), line.Direction, line.IsFound));
         HuntProgress Progress(HuntAdvice advice) => new(seen, lines, advice);
 
         if (seen.IsFight) return Progress(new HuntAdvice.Fight());

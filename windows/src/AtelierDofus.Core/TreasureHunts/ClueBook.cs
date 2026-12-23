@@ -45,6 +45,20 @@ public sealed class ClueBook(DofusDbClient catalog, ClueArchive archive, TimePro
         }
     }
 
+    public async Task<string?> KnownNameAsync(HuntLine line, CancellationToken cancellation = default)
+    {
+        await oneAtATime.WaitAsync(cancellation).ConfigureAwait(false);
+        try
+        {
+            await archive.LoadAsync().ConfigureAwait(false);
+            return archive.Clues is { } clues ? Recognize(clues.Value, line)?.Name : null;
+        }
+        finally
+        {
+            oneAtATime.Release();
+        }
+    }
+
     private async Task<KeptAnswer<T>> AskAsync<T>(object question, KeptAnswer<T>? kept, Func<T, bool> holdsTheClue, Func<CancellationToken, Task<T>> ask, Func<KeptAnswer<T>, Task> keep, CancellationToken cancellation)
     {
         var isUsable = kept is not null && holdsTheClue(kept.Value);

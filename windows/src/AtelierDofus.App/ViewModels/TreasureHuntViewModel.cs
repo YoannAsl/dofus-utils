@@ -282,7 +282,7 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
         HuntAdvice.LookAround { IsCreature: true } creature => new(creature.Clue, $"À chercher carte par carte {Towards(creature.Direction)} depuis {creature.From}. Clique sur son repère dès que tu le vois, avant de repartir."),
         HuntAdvice.LookAround clue => new(clue.Clue, $"Absent de DofusDB dans cette direction. À chercher {Towards(clue.Direction)} depuis {clue.From}."),
         HuntAdvice.PositionNeeded { Expected: { } expected, Player: { } player } needed => new("Position à confirmer", $"« {needed.Clue} » : DofusDB donne {expected}, tu étais en {player}. Choisis dans Atelier Dofus."),
-        HuntAdvice.PositionNeeded needed => new("Position à indiquer", $"« {needed.Clue} » a été trouvé, mais sa position n’a pas été lue. Indique-la dans Atelier Dofus."),
+        HuntAdvice.PositionNeeded needed => new("Position à indiquer", $"« {needed.Clue} » a été trouvé, mais sa position n’est pas connue. Indique-la dans Atelier Dofus."),
         HuntAdvice.ArrowUnread arrow => new(arrow.Clue, "Sa flèche n’a pas été reconnue. Rien n’est copié."),
         HuntAdvice.StateUnknown state => new("Repère inconnu", $"Celui de « {state.Clue} » n’est ni blanc ni jaune, ou son état a changé. Rien n’est copié."),
         HuntAdvice.AttemptFailed failed => new("Essai raté", $"{French.Plural(failed.AttemptsLeft, "Il reste 1 essai", $"Il reste {failed.AttemptsLeft} essais")}. Rien n’est copié tant que la position fausse n’est pas corrigée dans Atelier Dofus."),
