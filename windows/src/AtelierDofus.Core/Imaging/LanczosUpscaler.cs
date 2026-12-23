@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+
 namespace AtelierDofus.Core.Imaging;
 
 public sealed class LanczosUpscaler
@@ -5,6 +8,7 @@ public sealed class LanczosUpscaler
     private const int Lobes = 3;
     private const int FixedPointBits = 22;
     private const int Half = 1 << (FixedPointBits - 1);
+    private const uint Opaque = 0xFF000000;
 
     private readonly ReusableImage widenedPixels = new();
     private readonly ReusableImage resultPixels = new();
@@ -32,24 +36,16 @@ public sealed class LanczosUpscaler
 
     private static void WidenRow(PixelImage source, PixelImage target, Kernel[] columns, int y)
     {
-        var input = source.Bgra.AsSpan(y * source.Stride, source.Stride);
-        var output = target.Bgra.AsSpan(y * target.Stride, target.Stride);
+        var input = source.Row(y);
+        var output = MemoryMarshal.Cast<byte, uint>(target.Bgra.AsSpan(y * target.Stride, target.Stride));
         for (var x = 0; x < columns.Length; x++)
         {
             var (first, weights) = columns[x];
-            int blue = Half, green = Half, red = Half;
-            for (var k = 0; k < weights.Length; k++)
-            {
-                var sample = (first + k) * PixelImage.BytesPerPixel;
-                blue += input[sample] * weights[k];
-                green += input[sample + 1] * weights[k];
-                red += input[sample + 2] * weights[k];
-            }
-            var pixel = x * PixelImage.BytesPerPixel;
-            output[pixel] = ToByte(blue);
-            output[pixel + 1] = ToByte(green);
-            output[pixel + 2] = ToByte(red);
-            output[pixel + 3] = 255;
+            var samples = input.Slice(first, weights.Length);
+            var sum = Vector128.Create(Half);
+            for (var k = 0; k < samples.Length; k++) sum += ChannelsOf(samples[k]) * weights[k];
+            var channels = Vector128.Narrow(ToByteRange(sum), Vector128<int>.Zero).AsUInt16();
+            output[x] = Vector128.Narrow(channels, channels).AsUInt32().ToScalar() | Opaque;
         }
     }
 
@@ -57,15 +53,33 @@ public sealed class LanczosUpscaler
     {
         var output = target.Bgra.AsSpan(y * target.Stride, target.Stride);
         var (first, weights) = kernel;
-        for (var i = 0; i < output.Length; i++)
+        var input = source.Bgra.AsSpan(first * source.Stride, weights.Length * source.Stride);
+        var i = 0;
+        for (; i <= output.Length - Vector128<byte>.Count; i += Vector128<byte>.Count)
+        {
+            var (low, high) = (Vector256.Create(Half), Vector256.Create(Half));
+            for (var k = 0; k < weights.Length; k++)
+            {
+                var (lowSamples, highSamples) = Vector256.Widen(Vector256.WidenLower(Vector128.Create(input.Slice(k * source.Stride + i, Vector128<byte>.Count)).ToVector256Unsafe()));
+                low += lowSamples.AsInt32() * weights[k];
+                high += highSamples.AsInt32() * weights[k];
+            }
+            var blended = Vector256.Narrow(ToByteRange(low), ToByteRange(high)).AsUInt16();
+            Vector128.Narrow(blended.GetLower(), blended.GetUpper()).CopyTo(output[i..]);
+        }
+        for (; i < output.Length; i++)
         {
             var sum = Half;
-            for (var k = 0; k < weights.Length; k++) sum += source.Bgra[(first + k) * source.Stride + i] * weights[k];
-            output[i] = ToByte(sum);
+            for (var k = 0; k < weights.Length; k++) sum += input[k * source.Stride + i] * weights[k];
+            output[i] = (byte)Math.Clamp(sum >> FixedPointBits, 0, 255);
         }
     }
 
-    private static byte ToByte(int fixedPoint) => (byte)Math.Clamp(fixedPoint >> FixedPointBits, 0, 255);
+    private static Vector128<int> ChannelsOf(uint pixel) => Vector128.WidenLower(Vector128.WidenLower(Vector128.CreateScalarUnsafe(pixel).AsByte())).AsInt32();
+
+    private static Vector128<int> ToByteRange(Vector128<int> sum) => Vector128.Min(Vector128.Max(sum >> FixedPointBits, Vector128<int>.Zero), Vector128.Create(255));
+
+    private static Vector256<int> ToByteRange(Vector256<int> sum) => Vector256.Min(Vector256.Max(sum >> FixedPointBits, Vector256<int>.Zero), Vector256.Create(255));
 
     private static Kernel[] Kernels(int sourceLength, int factor)
     {
@@ -77,9 +91,15 @@ public sealed class LanczosUpscaler
             var end = Math.Min(sourceLength, (int)(center + Lobes + 0.5));
             var weights = Enumerable.Range(first, end - first).Select(sample => Lanczos(sample - center + 0.5)).ToArray();
             var total = weights.Sum();
-            kernels[i] = new(first, Array.ConvertAll(weights, weight => (int)Math.Round(weight / total * (1 << FixedPointBits), MidpointRounding.AwayFromZero)));
+            kernels[i] = WithoutOuterZeros(first, Array.ConvertAll(weights, weight => (int)Math.Round(weight / total * (1 << FixedPointBits), MidpointRounding.AwayFromZero)));
         }
         return kernels;
+    }
+
+    private static Kernel WithoutOuterZeros(int first, int[] weights)
+    {
+        var start = Array.FindIndex(weights, weight => weight != 0);
+        return new(first + start, weights[start..(Array.FindLastIndex(weights, weight => weight != 0) + 1)]);
     }
 
     private static double Lanczos(double x) => Math.Abs(x) < Lobes ? Sinc(x) * Sinc(x / Lobes) : 0;
