@@ -18,7 +18,7 @@ public abstract record HuntAdvice
 {
     public sealed record GoTo(string Clue, HuntDirection Direction, MapPosition From, MapPosition Target, int Distance, bool IsAssumed, DateTimeOffset? OutdatedSince) : HuntAdvice;
 
-    public sealed record LookAround(string Clue, HuntDirection Direction, MapPosition From, bool IsCreature) : HuntAdvice;
+    public sealed record LookAround(string Clue, HuntDirection Direction, MapPosition? From, bool IsCreature) : HuntAdvice;
 
     public sealed record PositionNeeded(int Line, string Clue, MapPosition? Expected, MapPosition? Player) : HuntAdvice;
 
@@ -27,6 +27,8 @@ public abstract record HuntAdvice
     public sealed record StateUnknown(int Line, string Clue) : HuntAdvice;
 
     public sealed record AttemptFailed(int AttemptsLeft) : HuntAdvice;
+
+    public sealed record NoAnswer : HuntAdvice;
 
     public sealed record AllFound : HuntAdvice;
 
@@ -79,37 +81,50 @@ public sealed class HuntTracker(ClueBook book)
         if (panel is not { } seen) return null;
         var lines = new List<TrackedLine>();
         foreach (var line in seen.Lines) lines.Add(new(French.WithCurlyApostrophes(await book.KnownNameAsync(line, cancellation) ?? line.Text), line.Direction, line.IsFound));
-        HuntProgress Progress(HuntAdvice advice) => new(seen, lines, advice);
+        try
+        {
+            return new(seen, lines, await DecideAsync(seen, lines, cancellation));
+        }
+        catch (HttpRequestException)
+        {
+            return new(seen, lines, WithoutDofusDb(seen, lines));
+        }
+    }
 
-        if (seen.IsFight) return Progress(new HuntAdvice.Fight());
-        if (seen.CurrentLine is not { } current)
+    private async Task<HuntAdvice> DecideAsync(HuntPanel seen, List<TrackedLine> lines, CancellationToken cancellation)
+    {
+        if (seen.IsFight) return new HuntAdvice.Fight();
+        if (seen.Lines.Index().Any(IsDoubtful)) return Doubt(seen, lines);
+        if (hasFailed || seen.CurrentLine is null)
         {
             try
             {
-                await SolveAsync(seen, lines, lines.Count, cancellation);
+                await SolveAsync(seen, lines, seen.CurrentLine ?? lines.Count, cancellation);
             }
             catch (HttpRequestException)
             {
             }
-            if (seen.Lines.Index().Any(IsDoubtful)) return Progress(Doubt(seen, lines));
-            return Progress(hasFailed ? new HuntAdvice.AttemptFailed(seen.AttemptsLeft ?? 0) : new HuntAdvice.AllFound());
+            return hasFailed ? new HuntAdvice.AttemptFailed(seen.AttemptsLeft ?? 0) : new HuntAdvice.AllFound();
         }
 
-        if (seen.Lines.Index().Any(IsDoubtful)) return Progress(Doubt(seen, lines));
-        var needed = await SolveAsync(seen, lines, current, cancellation);
-        if (hasFailed) return Progress(new HuntAdvice.AttemptFailed(seen.AttemptsLeft ?? 0));
-        if (needed is not null) return Progress(needed);
+        var current = seen.CurrentLine.Value;
+        if (await SolveAsync(seen, lines, current, cancellation) is { } needed) return needed;
         var from = current == 0 ? seen.Start : lines[current - 1].Position!.Value;
         var isAssumed = lines.Take(current).Any(line => line.Source == PositionSource.Assumed);
-        if (seen.Lines[current].Direction is not { } direction) return Progress(new HuntAdvice.ArrowUnread(lines[current].Name));
-        if (IsCreature(seen.Lines[current])) return Progress(new HuntAdvice.LookAround(lines[current].Name, direction, from, IsCreature: true));
+        if (seen.Lines[current].Direction is not { } direction) return new HuntAdvice.ArrowUnread(lines[current].Name);
+        if (IsCreature(seen.Lines[current])) return new HuntAdvice.LookAround(lines[current].Name, direction, from, IsCreature: true);
 
         lines[current] = await FindAsync(lines[current], seen.Lines[current], from, cancellation);
         var name = lines[current].Name;
-        if (lines[current].Position is not { } position) return Progress(new HuntAdvice.LookAround(name, direction, from, IsCreature: false));
+        if (lines[current].Position is not { } position) return new HuntAdvice.LookAround(name, direction, from, IsCreature: false);
         var outdated = lines.Take(current + 1).Min(line => line.OutdatedSince);
-        return Progress(new HuntAdvice.GoTo(name, direction, from, position, from.MapsTo(position, direction)!.Value, isAssumed, outdated));
+        return new HuntAdvice.GoTo(name, direction, from, position, from.MapsTo(position, direction)!.Value, isAssumed, outdated);
     }
+
+    private static HuntAdvice WithoutDofusDb(HuntPanel seen, List<TrackedLine> lines) =>
+        seen.CurrentLine is { } current && seen.Lines[current].Direction is { } direction && IsCreature(seen.Lines[current])
+            ? new HuntAdvice.LookAround(lines[current].Name, direction, null, IsCreature: true)
+            : new HuntAdvice.NoAnswer();
 
     private bool IsDoubtful((int Index, HuntLine Item) line) => line.Item.IsUnusual && !typed.Keys.Any(corrected => corrected >= line.Index);
 

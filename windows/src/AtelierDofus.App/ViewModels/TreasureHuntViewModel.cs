@@ -1,5 +1,5 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Net.Http;
 using System.Text.RegularExpressions;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Text;
@@ -9,14 +9,48 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AtelierDofus.App.ViewModels;
 
-public sealed record HuntNotice(string Heading, string Details, Action? Copy = null);
+public sealed record HuntNotice(string Heading, string Details, Action? Copy = null, bool IsBrief = false);
 
-public sealed record HuntLineViewModel(int Index, string Arrow, string Name, string PositionText, bool IsCurrent, bool CanCorrect);
+public sealed record HuntLineViewModel(int Index, HuntDirection? Direction, string Name, string PositionText, bool IsCurrent, bool CanCorrect, MapPosition? Position)
+{
+    public string Arrow => Direction switch
+    {
+        HuntDirection.Left => "\uE72B",
+        HuntDirection.Right => "\uE72A",
+        HuntDirection.Up => "\uE74A",
+        HuntDirection.Down => "\uE74B",
+        _ => "",
+    };
+
+    public string? ArrowText => Direction?.Towards();
+
+    public override string ToString() => string.Join(", ", new[] { Name, ArrowText, PositionText }.Where(part => !string.IsNullOrEmpty(part)));
+}
+
+internal static class HuntWording
+{
+    public static string Towards(this HuntDirection direction) => direction switch
+    {
+        HuntDirection.Left => "vers la gauche",
+        HuntDirection.Right => "vers la droite",
+        HuntDirection.Up => "vers le haut",
+        _ => "vers le bas",
+    };
+
+    public static string From(this HuntDirection direction, MapPosition position) => direction switch
+    {
+        HuntDirection.Left => $"à gauche de {position}",
+        HuntDirection.Right => $"à droite de {position}",
+        HuntDirection.Up => $"au-dessus de {position}",
+        _ => $"en dessous de {position}",
+    };
+}
 
 public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposable
 {
     private const int CopyAttempts = 3;
     private static readonly TimeSpan PauseBeforeCopyingAgain = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan PauseBeforeSayingSearching = TimeSpan.FromMilliseconds(150);
     private static readonly TimeSpan[] PausesBeforeAskingAgain = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)];
 
     private readonly HuntTracker tracker;
@@ -28,7 +62,9 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
     private CancellationTokenSource? working;
     private (int Step, MapPosition Start, int Line, MapPosition Target)? lastCopied;
     private HuntNotice? lastShown;
-    private int? lineToCorrect;
+    private HuntNotice? waitingForGame;
+    private HuntProgress? progress;
+    private Correction? correction;
 
     public TreasureHuntViewModel(HuntTracker tracker, HuntPictures pictures, Func<string, bool> copy, Func<bool> isGameInFront, Action<HuntNotice> show, Func<TimeSpan, CancellationToken, Task>? pause = null)
     {
@@ -57,11 +93,16 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial string? CopyStatus { get; private set; }
 
+    public ObservableCollection<HuntLineViewModel> Lines { get; } = [];
+
     [ObservableProperty]
-    public partial IReadOnlyList<HuntLineViewModel> Lines { get; private set; } = [];
+    public partial bool IsCorrecting { get; private set; }
 
     [ObservableProperty]
     public partial string? CorrectionLabel { get; private set; }
+
+    [ObservableProperty]
+    public partial string CorrectionName { get; private set; } = "";
 
     [ObservableProperty]
     public partial IReadOnlyList<string> SuggestedPositions { get; private set; } = [];
@@ -74,8 +115,19 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
 
     public Task Work { get; private set; } = Task.CompletedTask;
 
+    public bool IsOn
+    {
+        get;
+        set
+        {
+            field = value;
+            if (!value) Close();
+        }
+    } = true;
+
     public void Handle(WatchEvent seen)
     {
+        if (!IsOn) return;
         if (seen is WatchEvent.HuntRead read) Follow(read);
         else if (seen is WatchEvent.HuntClosed) Close();
     }
@@ -89,7 +141,7 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
         {
             Clear();
             if (read.Picture is { } picture && read.Reading.Problem is HuntProblem.MarkersDisagree or HuntProblem.LinesUnread) pictures.Keep(read.Picture!, $"{read.Reading.Problem}");
-            Announce(new("Panneau de chasse mal lu", Explain(read.Reading.Problem)));
+            Announce(new("Panneau de chasse mal lu", Explain(read.Reading.Problem)), cancellation);
             return;
         }
         tracker.Observe(panel, read.Player);
@@ -106,6 +158,7 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
     {
         working?.Cancel();
         working = new();
+        waitingForGame = null;
         return working.Token;
     }
 
@@ -113,7 +166,8 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
     {
         Heading = "Aucune chasse à l’écran";
         Details = "Ouvre une chasse légendaire dans Dofus : la commande de voyage de chaque indice est copiée toute seule.";
-        (StepText, TravelCommand, CopyStatus, Lines) = (null, null, null, []);
+        (StepText, TravelCommand, CopyStatus, progress) = (null, null, null, null);
+        Lines.Clear();
         StopCorrecting();
     }
 
@@ -123,25 +177,14 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
         {
             for (var attempt = 0; ; attempt++)
             {
-                try
-                {
-                    var progress = await tracker.AdviseAsync(cancellation);
-                    cancellation.ThrowIfCancellationRequested();
-                    if (progress is not null) await PresentAsync(progress, read, cancellation);
-                    return;
-                }
-                catch (HttpRequestException)
-                {
-                    cancellation.ThrowIfCancellationRequested();
-                    var wait = PausesBeforeAskingAgain[Math.Min(attempt, PausesBeforeAskingAgain.Length - 1)];
-                    ShowStep(tracker.Panel!);
-                    TravelCommand = null;
-                    CopyStatus = null;
-                    var notice = new HuntNotice("DofusDB ne répond pas", $"Rien n’est copié. Nouvel essai dans {(int)wait.TotalSeconds} s.");
-                    if (attempt == 0) Announce(notice);
-                    else (Heading, Details) = (notice.Heading, notice.Details);
-                    await pause(wait, cancellation);
-                }
+                var advising = tracker.AdviseAsync(cancellation);
+                if (await Task.WhenAny(advising, Task.Delay(PauseBeforeSayingSearching, cancellation)) != advising && attempt == 0) ShowSearching();
+                var found = await advising;
+                cancellation.ThrowIfCancellationRequested();
+                if (found is null) return;
+                await PresentAsync(found, read, cancellation);
+                if (found.Advice is not HuntAdvice.NoAnswer) return;
+                await pause(PausesBeforeAskingAgain[Math.Min(attempt, PausesBeforeAskingAgain.Length - 1)], cancellation);
             }
         }
         catch (OperationCanceledException)
@@ -149,28 +192,65 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private async Task PresentAsync(HuntProgress progress, WatchEvent.HuntRead? read, CancellationToken cancellation)
+    private void ShowSearching()
     {
-        ShowStep(progress.Panel);
-        Lines = [.. progress.Lines.Select((line, index) => ToRow(line, index, progress))];
-        if (progress.Advice is HuntAdvice.PositionNeeded needed) AskPosition(needed.Line, needed.Clue, needed.Player, needed.Expected);
-        else StopCorrecting();
+        if (tracker.Panel is not { } panel) return;
+        ShowStep(panel);
+        (Heading, Details, TravelCommand, CopyStatus) = ("Recherche de l’indice…", null, null, null);
+        ShowLines(new(panel, [.. panel.Lines.Select(line => new TrackedLine(French.WithCurlyApostrophes(line.Text), line.Direction, line.IsFound))], new HuntAdvice.NoAnswer()));
+    }
 
-        if (progress.Advice is HuntAdvice.GoTo target)
+    private void ShowLines(HuntProgress shown)
+    {
+        progress = shown;
+        foreach (var row in shown.Lines.Select((line, index) => ToRow(line, index, shown)))
+        {
+            if (row.Index == Lines.Count) Lines.Add(row);
+            else if (Lines[row.Index] != row) Lines[row.Index] = row;
+        }
+        while (Lines.Count > shown.Lines.Count) Lines.RemoveAt(Lines.Count - 1);
+    }
+
+    private async Task PresentAsync(HuntProgress found, WatchEvent.HuntRead? read, CancellationToken cancellation)
+    {
+        ShowStep(found.Panel);
+        ShowLines(found);
+        UpdateCorrection(found);
+
+        if (found.Advice is HuntAdvice.GoTo target)
         {
             (Heading, Details, TravelCommand, CopyStatus) = (target.Clue, Describe(target), target.Target.TravelCommand, null);
-            var key = (progress.Panel.Step, progress.Panel.Start, progress.Panel.CurrentLine!.Value, target.Target);
+            var key = (found.Panel.Step, found.Panel.Start, found.Panel.CurrentLine!.Value, target.Target);
             if (key == lastCopied) CopyStatus = "Déjà copiée";
             else await CopyWhenPossibleAsync(target, key, cancellation);
             return;
         }
 
         (TravelCommand, CopyStatus) = (null, null);
-        if (progress.Advice is HuntAdvice.StateUnknown or HuntAdvice.AttemptFailed && read?.Picture is { } picture)
+        if (found.Advice is HuntAdvice.StateUnknown or HuntAdvice.AttemptFailed && read?.Picture is { } picture)
         {
-            pictures.Keep(picture, $"{progress.Advice} {string.Join(' ', progress.Panel.Lines.Select(line => line.Marker))} {progress.Panel.AttemptsLeft}");
+            pictures.Keep(picture, $"{found.Advice} {string.Join(' ', found.Panel.Lines.Select(line => line.Marker))} {found.Panel.AttemptsLeft}");
         }
-        Announce(Explain(progress.Advice));
+        Announce(Explain(found.Advice), cancellation);
+        if (OnPage(found.Advice) is var (heading, details)) (Heading, Details) = (heading, details);
+    }
+
+    private void UpdateCorrection(HuntProgress found)
+    {
+        var isKept = correction is { } open
+            && (open.IsByHand || CorrectionText.Length > 0)
+            && open.Step == (found.Panel.Step, found.Panel.Start)
+            && open.Line < found.Lines.Count
+            && found.Lines[open.Line].IsFound;
+        var asked = found.Advice switch
+        {
+            HuntAdvice.PositionNeeded needed => (needed.Line, needed.Clue, Suggestions: new[] { needed.Player, needed.Expected }),
+            HuntAdvice.StateUnknown state => (state.Line, state.Clue, []),
+            _ => ((int Line, string Clue, MapPosition?[] Suggestions)?)null,
+        };
+        if (isKept) CorrectionLabel = asked?.Line == correction!.Line ? null : CorrectionName;
+        else if (asked is { } question) AskPosition(question.Line, question.Clue, isByHand: false, question.Suggestions);
+        else StopCorrecting();
     }
 
     private async Task CopyWhenPossibleAsync(HuntAdvice.GoTo target, (int, MapPosition, int, MapPosition) key, CancellationToken cancellation)
@@ -183,19 +263,19 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
                 {
                     lastCopied = key;
                     CopyStatus = "Copiée";
-                    Show(new(target.Clue, $"{Describe(target)}\nCommande copiée, colle-la dans le chat.", CopyAgain));
+                    Show(new(target.Clue, $"{Describe(target)}\nCommande copiée, colle-la dans le chat.", CopyAgainFromGame), cancellation);
                     return;
                 }
                 failures++;
             }
             else
             {
-                CopyStatus = "Copiée dès que Dofus sera au premier plan";
+                CopyStatus = "Sera copiée au retour dans Dofus";
             }
             await pause(PauseBeforeCopyingAgain, cancellation);
         }
         CopyStatus = "Presse-papiers occupé, réessaie";
-        Show(new(target.Clue, $"{Describe(target)}\nLe presse-papiers est occupé, rien n’est copié.", CopyAgain));
+        Show(new(target.Clue, $"{Describe(target)}\nLe presse-papiers est occupé, rien n’est copié.", CopyAgainFromGame), cancellation);
     }
 
     [RelayCommand(CanExecute = nameof(CanCopyAgain))]
@@ -205,10 +285,21 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
         CopyStatus = copy(command) ? "Copiée" : "Presse-papiers occupé, réessaie";
     }
 
+    private void CopyAgainFromGame()
+    {
+        if (TravelCommand is not { } command) return;
+        CopyAgain();
+        show(new(command, CopyStatus!, IsBrief: true));
+    }
+
     private bool CanCopyAgain() => TravelCommand is not null;
 
     [RelayCommand]
-    private void Correct(HuntLineViewModel line) => AskPosition(line.Index, line.Name, null, null);
+    private void Correct(HuntLineViewModel line)
+    {
+        AskPosition(line.Index, line.Name, isByHand: true);
+        CorrectionText = line.Position is { } position ? $"{position.X},{position.Y}" : "";
+    }
 
     [RelayCommand]
     private void UseSuggestion(string position)
@@ -220,13 +311,20 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void UsePosition()
     {
-        if (lineToCorrect is not { } line) return;
+        if (correction is not { } open) return;
         if (WrittenByHand().Match(CorrectionText) is not { Success: true } written)
         {
             CorrectionProblem = "Écris deux nombres, par exemple 15,-61.";
             return;
         }
-        tracker.Correct(line, new(int.Parse(written.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(written.Groups[2].Value, CultureInfo.InvariantCulture)));
+        var position = new MapPosition(int.Parse(written.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(written.Groups[2].Value, CultureInfo.InvariantCulture));
+        if (position != open.Doubted && Contradiction(open.Line, position) is { } contradiction)
+        {
+            correction = open with { Doubted = position };
+            CorrectionProblem = $"{contradiction} Clique encore sur Utiliser pour la garder.";
+            return;
+        }
+        tracker.Correct(open.Line, position);
         StopCorrecting();
         Work = AdviseAsync(null, Restart());
     }
@@ -234,61 +332,96 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void StopCorrecting()
     {
-        lineToCorrect = null;
-        (CorrectionLabel, CorrectionProblem, SuggestedPositions, CorrectionText) = (null, null, [], "");
+        correction = null;
+        (IsCorrecting, CorrectionLabel, CorrectionProblem, SuggestedPositions, CorrectionText) = (false, null, null, [], "");
     }
 
-    private void AskPosition(int line, string clue, params MapPosition?[] suggestions)
+    private string? Contradiction(int line, MapPosition position)
     {
-        lineToCorrect = line;
-        CorrectionLabel = $"Position de « {clue} »";
-        CorrectionProblem = null;
-        CorrectionText = "";
+        if (progress is not { } shown || shown.Lines[line].Direction is not { } direction) return null;
+        var from = line == 0 ? shown.Panel.Start : shown.Lines[line - 1].Position;
+        return from is not { } start || start.MapsTo(position, direction) is not null ? null : $"{position} n’est pas {direction.From(start)}.";
+    }
+
+    private void AskPosition(int line, string clue, bool isByHand, params MapPosition?[] suggestions)
+    {
+        correction = new(line, (tracker.Panel!.Step, tracker.Panel.Start), isByHand);
+        CorrectionName = $"Position de « {clue} »";
+        CorrectionLabel = isByHand ? CorrectionName : null;
+        (IsCorrecting, CorrectionProblem, CorrectionText) = (true, null, "");
         SuggestedPositions = [.. suggestions.OfType<MapPosition>().Select(position => position.ToString())];
     }
 
     private void ShowStep(HuntPanel panel) =>
         StepText = $"Étape {panel.Step}/{panel.Steps} · départ {panel.Start}{(panel.AttemptsLeft is { } left ? $" · {left} {French.Plural(left, "essai restant", "essais restants")}" : "")}";
 
-    private void Announce(HuntNotice notice)
+    private void Announce(HuntNotice notice, CancellationToken cancellation)
     {
         (Heading, Details) = (notice.Heading, notice.Details);
-        if (notice != lastShown) Show(notice);
+        if (notice != lastShown) Show(notice, cancellation);
     }
 
-    private void Show(HuntNotice notice)
+    private async void Show(HuntNotice notice, CancellationToken cancellation)
     {
+        waitingForGame = notice;
+        try
+        {
+            while (!isGameInFront())
+            {
+                await pause(PauseBeforeCopyingAgain, cancellation);
+                if (waitingForGame != notice) return;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        waitingForGame = null;
         lastShown = notice;
-        if (isGameInFront()) show(notice);
+        show(notice);
     }
 
     private static HuntLineViewModel ToRow(TrackedLine line, int index, HuntProgress progress)
     {
+        var isCurrent = index == progress.Panel.CurrentLine;
         var note = line.Source switch
         {
             PositionSource.Player => " · ta position",
             PositionSource.Assumed => " · supposée",
-            PositionSource.Typed => " · corrigée",
+            PositionSource.Typed => " · indiquée",
             _ => "",
         };
-        return new(index, Arrow(line.Direction), line.Name, line.Position is { } position ? $"{position}{note}" : "Position inconnue", index == progress.Panel.CurrentLine, line.IsFound);
+        var missing = progress.Advice is HuntAdvice.AllFound or HuntAdvice.NoAnswer ? "" : isCurrent ? "À chercher" : "Position inconnue";
+        return new(index, line.Direction, line.Name, line.Position is { } position ? $"{position}{note}" : missing, isCurrent, line.IsFound && progress.Advice is not HuntAdvice.AllFound, line.Position);
     }
 
     private static string Describe(HuntAdvice.GoTo target) =>
-        $"{target.Distance} {French.Plural(target.Distance, "carte")} {Towards(target.Direction)} · {target.Target}{(target.IsAssumed ? $"\nDépart supposé : ta position {target.From}, à vérifier." : "")}{(target.OutdatedSince is { } date ? $"\nDofusDB ne répond pas : sa réponse du {date.ToLocalTime().ToString("dd/MM/yyyy", French.Culture)} est utilisée." : "")}";
+        $"{target.Distance} {French.Plural(target.Distance, "carte")} {target.Direction.Towards()} · {target.Target}{(target.IsAssumed ? $"\nDépart supposé : ta position {target.From}, à vérifier." : "")}{(target.OutdatedSince is { } date ? $"\nDofusDB ne répond pas : sa réponse du {date.ToLocalTime().ToString("dd/MM/yyyy", French.Culture)} est utilisée." : "")}";
 
     private static HuntNotice Explain(HuntAdvice advice) => advice switch
     {
-        HuntAdvice.LookAround { IsCreature: true } creature => new(creature.Clue, $"À chercher carte par carte {Towards(creature.Direction)} depuis {creature.From}. Clique sur son repère dès que tu le vois, avant de repartir."),
-        HuntAdvice.LookAround clue => new(clue.Clue, $"Absent de DofusDB dans cette direction. À chercher {Towards(clue.Direction)} depuis {clue.From}."),
+        HuntAdvice.LookAround { IsCreature: true } creature => new(creature.Clue, $"Avance {creature.Direction.Towards()}{(creature.From is { } start ? $" depuis {start}" : "")}, carte par carte. Clique sur son repère dès que tu le vois."),
+        HuntAdvice.LookAround clue => new(clue.Clue, $"Absent de DofusDB dans cette direction. À chercher {clue.Direction.Towards()} depuis {clue.From}."),
         HuntAdvice.PositionNeeded { Expected: { } expected, Player: { } player } needed => new("Position à confirmer", $"« {needed.Clue} » : DofusDB donne {expected}, tu étais en {player}. Choisis dans Atelier Dofus."),
-        HuntAdvice.PositionNeeded needed => new("Position à indiquer", $"« {needed.Clue} » a été trouvé, mais sa position n’est pas connue. Indique-la dans Atelier Dofus."),
+        HuntAdvice.PositionNeeded needed => new("Position à indiquer", $"« {needed.Clue} » est trouvé, mais sa position n’est pas connue. Indique-la dans Atelier Dofus."),
         HuntAdvice.ArrowUnread arrow => new(arrow.Clue, "Sa flèche n’a pas été reconnue. Rien n’est copié."),
-        HuntAdvice.StateUnknown state => new("Repère inconnu", $"Celui de « {state.Clue} » n’est ni blanc ni jaune, ou son état a changé. Rien n’est copié."),
-        HuntAdvice.AttemptFailed failed => new("Essai raté", $"{French.Plural(failed.AttemptsLeft, "Il reste 1 essai", $"Il reste {failed.AttemptsLeft} essais")}. Rien n’est copié tant que la position fausse n’est pas corrigée dans Atelier Dofus."),
-        HuntAdvice.Fight => new("Place au combat", "Plus rien à copier."),
-        _ => new("Tous les indices sont trouvés", "Rien à copier, valide l’étape dans Dofus."),
+        HuntAdvice.StateUnknown state => new("Repère non reconnu", $"Si « {state.Clue} » est trouvé, indique sa position dans Atelier Dofus. Rien n’est copié."),
+        HuntAdvice.AttemptFailed failed => new("Essai raté", $"{AttemptsLeft(failed)} Rien n’est copié tant que la position fausse n’est pas corrigée dans Atelier Dofus."),
+        HuntAdvice.NoAnswer => new("DofusDB ne répond pas", "Rien n’est copié. Nouvel essai automatique."),
+        HuntAdvice.Fight => new("Dernière étape", "Plus d’indice à chercher, il reste le combat."),
+        _ => new("Tous les indices sont trouvés", "Valide l’étape dans Dofus."),
     };
+
+    private static (string Heading, string Details)? OnPage(HuntAdvice advice) => advice switch
+    {
+        HuntAdvice.PositionNeeded { Expected: { } expected, Player: { } player } needed => ($"Où était « {needed.Clue} » ?", $"DofusDB donne {expected}, tu étais en {player}."),
+        HuntAdvice.PositionNeeded needed => ($"Où était « {needed.Clue} » ?", "Sa position sert de départ à l’indice suivant."),
+        HuntAdvice.StateUnknown state => ("Repère non reconnu", $"Si « {state.Clue} » est trouvé, indique sa position."),
+        HuntAdvice.AttemptFailed failed => ("Essai raté", $"{AttemptsLeft(failed)} Corrige la position fausse pour reprendre les copies."),
+        _ => null,
+    };
+
+    private static string AttemptsLeft(HuntAdvice.AttemptFailed failed) => $"{French.Plural(failed.AttemptsLeft, "Il reste 1 essai", $"Il reste {failed.AttemptsLeft} essais")}.";
 
     private static string Explain(HuntProblem? problem) => problem switch
     {
@@ -299,23 +432,8 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
         _ => "Un indice n’est pas lisible. Rien n’est copié.",
     };
 
-    private static string Towards(HuntDirection direction) => direction switch
-    {
-        HuntDirection.Left => "vers la gauche",
-        HuntDirection.Right => "vers la droite",
-        HuntDirection.Up => "vers le haut",
-        _ => "vers le bas",
-    };
-
-    private static string Arrow(HuntDirection? direction) => direction switch
-    {
-        HuntDirection.Left => "\uE72B",
-        HuntDirection.Right => "\uE72A",
-        HuntDirection.Up => "\uE74A",
-        HuntDirection.Down => "\uE74B",
-        _ => "",
-    };
-
     [GeneratedRegex(@"^\s*\[?\s*(-?\d{1,3})\s*[,; ]\s*(-?\d{1,3})\s*\]?\s*$")]
     private static partial Regex WrittenByHand();
+
+    private sealed record Correction(int Line, (int, MapPosition) Step, bool IsByHand, MapPosition? Doubted = null);
 }

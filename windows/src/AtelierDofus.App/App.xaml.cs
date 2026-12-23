@@ -150,6 +150,13 @@ public partial class App : Application
             notifications,
             settings,
             coordinator.Watch);
+        huntPage.IsOn = shell.IsFollowingHunts;
+        shell.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(ShellViewModel.IsFollowingHunts)) return;
+            huntPage.IsOn = shell.IsFollowingHunts;
+            if (!huntPage.IsOn) coordinator.HideHunt();
+        };
 
         var window = new MainWindow(shell, coordinator);
         MainWindow = window;

@@ -11,10 +11,12 @@ namespace AtelierDofus.App.Views;
 public partial class CaptureOverlay : Window
 {
     private static readonly TimeSpan ShortStay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan BriefStay = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan HuntStay = TimeSpan.FromSeconds(8);
 
     private readonly DispatcherTimer expiry = new();
     private Action? action;
+    private bool showsHunt;
     private volatile ShownPlace? shownAt;
 
     public CaptureOverlay()
@@ -37,7 +39,16 @@ public partial class CaptureOverlay : Window
 
     public void ShowSales(string heading, string details, PixelRect gameArea, PixelRect window, Action? undoSave) => Present(heading, details, gameArea, window, undoSave);
 
-    public void ShowHunt(string heading, string details, PixelRect gameArea, PixelRect panel, Action? copy) => Present(heading, details, gameArea, panel, copy, copy is null ? "" : "Recopier", HuntStay);
+    public void ShowHunt(string heading, string details, PixelRect gameArea, PixelRect panel, Action? copy, bool isBrief)
+    {
+        Present(heading, details, gameArea, panel, copy, "Recopier", isBrief ? BriefStay : HuntStay);
+        showsHunt = true;
+    }
+
+    public void HideHunt()
+    {
+        if (showsHunt) Hide();
+    }
 
     public void ShowMessage(string heading, string details, PixelRect gameArea, PixelRect? popup) => Present(heading, details, gameArea, popup, null);
 
@@ -66,6 +77,7 @@ public partial class CaptureOverlay : Window
     private void Present(string heading, string details, PixelRect gameArea, PixelRect? popup, Action? choice, string choiceText = "Annuler", TimeSpan? stay = null)
     {
         action = choice;
+        showsHunt = false;
         ActionButton.Content = choiceText;
         expiry.Interval = stay ?? ShortStay;
         Heading.Text = heading;

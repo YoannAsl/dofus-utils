@@ -57,7 +57,7 @@ public sealed class TreasureHuntTests : IDisposable
         await ShowAsync(HuntScreen.FirstStep(0));
         await ShowAsync(HuntScreen.FirstStep(1));
         Assert.Equal(("Phorreur méfiant", null), (page.Heading, page.TravelCommand));
-        Assert.StartsWith("À chercher carte par carte vers la droite depuis [15,-61]", page.Details);
+        Assert.StartsWith("Avance vers la droite depuis [15,-61], carte par carte.", page.Details);
 
         await ShowAsync(HuntScreen.FirstStep(2), new(17, -61));
         await ShowAsync(HuntScreen.FirstStep(3));
@@ -81,7 +81,7 @@ public sealed class TreasureHuntTests : IDisposable
 
         await ShowAsync(HuntScreen.Fixture("fight"));
         await WatchAsync(Frame(HuntScreen.Fixture("fight")), 20);
-        Assert.Equal(["Tous les indices sont trouvés", "Place au combat"], notices.Select(notice => notice.Heading));
+        Assert.Equal(["Tous les indices sont trouvés", "Dernière étape"], notices.Select(notice => notice.Heading));
         Assert.Equal("Étape 5/5 · départ [15,-60]", page.StepText);
         Assert.Empty(clipboard);
     }
@@ -136,7 +136,7 @@ public sealed class TreasureHuntTests : IDisposable
         await ShowAsync(HuntScreen.Recoloured(HuntScreen.FirstStep(1), 0, colour));
 
         Assert.Empty(clipboard);
-        Assert.Equal("Repère inconnu", page.Heading);
+        Assert.Equal("Repère non reconnu", page.Heading);
         var picture = ImageConversion.FromFile(Assert.Single(Directory.GetFiles(data.Directory.UnknownHuntsFolder)));
         Assert.InRange(picture.Width, 200, 235);
         Assert.InRange(picture.Height, 200, 245);
@@ -164,7 +164,8 @@ public sealed class TreasureHuntTests : IDisposable
     {
         await ShowAsync(HuntScreen.FirstStep(4), new(19, -61));
         Assert.Empty(clipboard);
-        Assert.Equal(("Position à indiquer", "Position de « Phorreur méfiant »"), (page.Heading, page.CorrectionLabel));
+        Assert.Equal(("Où était « Phorreur méfiant » ?", true, null), (page.Heading, page.IsCorrecting, page.CorrectionLabel));
+        Assert.Equal("Position à indiquer", notices[^1].Heading);
 
         page.CorrectionText = "ailleurs";
         page.UsePositionCommand.Execute(null);
@@ -173,8 +174,8 @@ public sealed class TreasureHuntTests : IDisposable
         page.UsePositionCommand.Execute(null);
         await page.Work;
         Assert.Equal(["/travel 16 -64"], clipboard);
-        Assert.Null(page.CorrectionLabel);
-        Assert.Equal("[17,-61] · corrigée", page.Lines[1].PositionText);
+        Assert.False(page.IsCorrecting);
+        Assert.Equal("[17,-61] · indiquée", page.Lines[1].PositionText);
     }
 
     [Theory]
@@ -186,7 +187,7 @@ public sealed class TreasureHuntTests : IDisposable
         await ShowAsync(HuntScreen.FirstStep(2), new(x, y));
         Assert.Equal(isPossible ? ["/travel 20 -61"] : [], clipboard);
         if (isPossible) Assert.Contains("Départ supposé : ta position [17,-61]", notices[^1].Details);
-        else Assert.Equal("Position à indiquer", page.Heading);
+        else Assert.Equal("Position à indiquer", notices[^1].Heading);
     }
 
     [Fact]
@@ -194,7 +195,7 @@ public sealed class TreasureHuntTests : IDisposable
     {
         await ShowAsync(HuntScreen.FirstStep(2), new(17, -61));
         await ShowAsync(HuntScreen.FirstStep(3), new(19, -61));
-        Assert.Equal("Position à confirmer", page.Heading);
+        Assert.Equal("Position à confirmer", notices[^1].Heading);
         Assert.Equal(["[19,-61]", "[20,-61]"], page.SuggestedPositions);
 
         page.UseSuggestionCommand.Execute("[19,-61]");
@@ -226,7 +227,7 @@ public sealed class TreasureHuntTests : IDisposable
         Assert.Equal(tried, dofusDb.Requests.Count);
 
         await ResumeAsync();
-        Assert.Contains("15 s", page.Details);
+        Assert.Equal(["Cactus sans épines"], page.Lines.Select(line => line.Name));
         Assert.Single(notices);
         dofusDb.IsOffline = false;
         await ResumeAsync();
@@ -274,6 +275,65 @@ public sealed class TreasureHuntTests : IDisposable
         isClipboardBusy = false;
         notices[^1].Copy!();
         Assert.Equal("/travel 16 -62", clipboard[^1]);
+    }
+
+    [Fact]
+    public async Task Switching_off_cancels_a_copy_that_was_waiting()
+    {
+        isGameInFront = false;
+        await ShowAsync(HuntScreen.Fixture("first_clue_left"));
+        page.IsOn = false;
+        isGameInFront = true;
+        while (pauses.Count > 0) await ResumeAsync();
+        Assert.Empty(clipboard);
+        Assert.Empty(notices);
+        Assert.Equal("Aucune chasse à l’écran", page.Heading);
+    }
+
+    [Fact]
+    public async Task A_notice_waits_for_the_game()
+    {
+        isGameInFront = false;
+        await ShowAsync(HuntScreen.FirstStep(1));
+        Assert.Empty(notices);
+        isGameInFront = true;
+        while (pauses.Count > 0) await ResumeAsync();
+        for (var wait = 0; wait < 100 && notices.Count == 0; wait++) await Task.Delay(10);
+        Assert.Equal("Phorreur méfiant", Assert.Single(notices).Heading);
+    }
+
+    [Fact]
+    public async Task A_position_against_the_arrow_must_be_confirmed()
+    {
+        await ShowAsync(HuntScreen.FirstStep(2));
+        page.CorrectionText = "17,-50";
+        page.UsePositionCommand.Execute(null);
+        Assert.StartsWith("[17,-50] n’est pas à droite de [15,-61].", page.CorrectionProblem);
+        page.UsePositionCommand.Execute(null);
+        await SettleAsync();
+        Assert.False(page.IsCorrecting);
+        Assert.Equal("[17,-50] · indiquée", page.Lines[1].PositionText);
+    }
+
+    [Fact]
+    public async Task A_correction_being_typed_survives_the_next_reading()
+    {
+        await ShowAsync(HuntScreen.FirstStep(1));
+        page.CorrectCommand.Execute(page.Lines[0]);
+        Assert.Equal("15,-61", page.CorrectionText);
+        page.CorrectionText = "14,-";
+        await ShowAsync(HuntScreen.FirstStep(2));
+        Assert.Equal(("14,-", "Position de « Cactus sans épines »"), (page.CorrectionText, page.CorrectionLabel));
+        await ShowAsync(HuntScreen.Fixture("second_step_down"));
+        Assert.False(page.IsCorrecting);
+    }
+
+    [Fact]
+    public async Task A_creature_needs_no_answer_from_DofusDB()
+    {
+        dofusDb.IsOffline = true;
+        await ShowAsync(HuntScreen.FirstStep(1));
+        Assert.Equal(("Phorreur méfiant", "Avance vers la droite, carte par carte. Clique sur son repère dès que tu le vois."), (page.Heading, page.Details));
     }
 
     [Fact]

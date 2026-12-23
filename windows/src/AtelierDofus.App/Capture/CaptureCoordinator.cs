@@ -140,7 +140,9 @@ public sealed class CaptureCoordinator : IDisposable
         return Task.CompletedTask;
     }
 
-    public void ShowHunt(HuntNotice notice) => overlay.ShowHunt(notice.Heading, notice.Details, hunt.GameArea, hunt.Panel, notice.Copy);
+    public void ShowHunt(HuntNotice notice) => overlay.ShowHunt(notice.Heading, notice.Details, hunt.GameArea, hunt.Panel, notice.Copy, notice.IsBrief);
+
+    public void HideHunt() => overlay.HideHunt();
 
     public void PutBack(GameSaleMatch match) => sales.PutBack(match);
 
