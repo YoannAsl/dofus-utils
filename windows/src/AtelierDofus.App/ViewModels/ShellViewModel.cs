@@ -1,5 +1,6 @@
 using AtelierDofus.App.Capture;
 using AtelierDofus.App.Platform;
+using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -10,6 +11,7 @@ public sealed record Section(string Label, string Glyph, object Page);
 public sealed partial class ShellViewModel : ObservableObject
 {
     private const string WatchSetting = "surveillance-hdv";
+    private const string HuntSetting = "suivi-chasses";
 
     private readonly SettingsStore settings;
     private readonly AuctionWatchService watch;
@@ -23,7 +25,9 @@ public sealed partial class ShellViewModel : ObservableObject
         this.settings = settings;
         this.watch = watch;
         watch.StatusChanged += _ => System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => OnPropertyChanged(nameof(WatchStatusText)));
-        IsWatching = settings.ReadFlag(WatchSetting, fallback: true);
+        var watchesByDefault = settings.ReadFlag(WatchSetting, fallback: true);
+        IsFollowingHunts = settings.ReadFlag(HuntSetting, fallback: watchesByDefault);
+        IsWatching = watchesByDefault;
     }
 
     public IReadOnlyList<Section> Sections { get; }
@@ -36,6 +40,9 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsWatching { get; set; }
 
+    [ObservableProperty]
+    public partial bool IsFollowingHunts { get; set; }
+
     public string WatchStatusText => watch.Status switch
     {
         WatchStatus.Watching => "Dofus est surveillé",
@@ -47,7 +54,14 @@ public sealed partial class ShellViewModel : ObservableObject
     partial void OnIsWatchingChanged(bool value)
     {
         settings.Write(WatchSetting, value.ToString());
-        if (value) watch.Start();
-        else watch.Stop();
+        Watch();
     }
+
+    partial void OnIsFollowingHuntsChanged(bool value)
+    {
+        settings.Write(HuntSetting, value.ToString());
+        Watch();
+    }
+
+    private void Watch() => watch.Watch((IsWatching ? WatchTargets.AuctionHouse : WatchTargets.None) | (IsFollowingHunts ? WatchTargets.TreasureHunts : WatchTargets.None));
 }

@@ -10,8 +10,11 @@ namespace AtelierDofus.App.Views;
 
 public partial class CaptureOverlay : Window
 {
-    private readonly DispatcherTimer expiry = new() { Interval = TimeSpan.FromSeconds(5) };
-    private Action? undo;
+    private static readonly TimeSpan ShortStay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan HuntStay = TimeSpan.FromSeconds(8);
+
+    private readonly DispatcherTimer expiry = new();
+    private Action? action;
     private volatile ShownPlace? shownAt;
 
     public CaptureOverlay()
@@ -33,6 +36,8 @@ public partial class CaptureOverlay : Window
     }
 
     public void ShowSales(string heading, string details, PixelRect gameArea, PixelRect window, Action? undoSave) => Present(heading, details, gameArea, window, undoSave);
+
+    public void ShowHunt(string heading, string details, PixelRect gameArea, PixelRect panel, Action? copy) => Present(heading, details, gameArea, panel, copy, copy is null ? "" : "Recopier", HuntStay);
 
     public void ShowMessage(string heading, string details, PixelRect gameArea, PixelRect? popup) => Present(heading, details, gameArea, popup, null);
 
@@ -58,12 +63,14 @@ public partial class CaptureOverlay : Window
         return NativeMethods.MaNoActivate;
     }
 
-    private void Present(string heading, string details, PixelRect gameArea, PixelRect? popup, Action? undoSave)
+    private void Present(string heading, string details, PixelRect gameArea, PixelRect? popup, Action? choice, string choiceText = "Annuler", TimeSpan? stay = null)
     {
-        undo = undoSave;
+        action = choice;
+        ActionButton.Content = choiceText;
+        expiry.Interval = stay ?? ShortStay;
         Heading.Text = heading;
         Details.Text = details;
-        UndoButton.Visibility = undoSave is null ? Visibility.Collapsed : Visibility.Visible;
+        ActionButton.Visibility = choice is null ? Visibility.Collapsed : Visibility.Visible;
 
         var handle = new WindowInteropHelper(this).EnsureHandle();
         NativeMethods.SetWindowPos(handle, NativeMethods.HwndTopmost, gameArea.X, gameArea.Y, 0, 0, NativeMethods.SwpNoSize | NativeMethods.SwpNoActivate);
@@ -79,10 +86,10 @@ public partial class CaptureOverlay : Window
         expiry.Start();
     }
 
-    private void OnUndo(object sender, RoutedEventArgs e)
+    private void OnAction(object sender, RoutedEventArgs e)
     {
-        undo?.Invoke();
         Hide();
+        action?.Invoke();
     }
 
     private sealed record ShownPlace(PixelRect Bounds);

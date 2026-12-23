@@ -15,13 +15,16 @@ public sealed class TrayIcon : IDisposable
     {
         var watch = new Forms.ToolStripMenuItem("Surveiller l’hôtel de vente") { CheckOnClick = true };
         watch.CheckedChanged += (_, _) => shell.IsWatching = watch.Checked;
+        var hunts = new Forms.ToolStripMenuItem("Suivre les chasses au trésor") { CheckOnClick = true };
+        hunts.CheckedChanged += (_, _) => shell.IsFollowingHunts = hunts.Checked;
         var menu = new Forms.ContextMenuStrip();
-        menu.Opening += (_, _) => watch.Checked = shell.IsWatching;
+        menu.Opening += (_, _) => (watch.Checked, hunts.Checked) = (shell.IsWatching, shell.IsFollowingHunts);
         menu.Items.Add("Ouvrir Atelier Dofus", null, (_, _) => window.BringToFront());
         menu.Items.Add(watch);
+        menu.Items.Add(hunts);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Quitter", null, (_, _) => quit());
-        watch.Checked = shell.IsWatching;
+        (watch.Checked, hunts.Checked) = (shell.IsWatching, shell.IsFollowingHunts);
 
         using var stream = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/atelier.ico")).Stream;
         icon = new() { Icon = new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize), Text = "Atelier Dofus", ContextMenuStrip = menu, Visible = true };

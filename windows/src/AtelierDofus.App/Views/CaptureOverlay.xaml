@@ -5,7 +5,7 @@
         Focusable="False" ResizeMode="NoResize" ShowActivated="False" ShowInTaskbar="False" Topmost="True" WindowStyle="None">
     <Border Background="#F01D2030" BorderBrush="#3AFFFFFF" BorderThickness="1" CornerRadius="8" Padding="14,10">
         <DockPanel>
-            <Button x:Name="UndoButton" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Click="OnUndo" Content="Annuler" Focusable="False">
+            <Button x:Name="ActionButton" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Click="OnAction" Focusable="False">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Shape" Background="#26FFFFFF" CornerRadius="5" Padding="12,6">
