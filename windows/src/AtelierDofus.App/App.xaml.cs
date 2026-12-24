@@ -36,8 +36,7 @@ public partial class App : Application
         }
         catch (DataDirectoryRequiredException error)
         {
-            StartupRefusal.Explain(error.Message);
-            Environment.Exit(StartupRefusal.ExitCode);
+            StartupRefusal.Refuse(error.Message);
             return;
         }
         if (SingleInstance.TryStart(directory.Path, () => Dispatcher.InvokeAsync(() => (MainWindow as MainWindow)?.BringToFront())) is not { } instance)
