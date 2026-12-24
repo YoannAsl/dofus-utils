@@ -181,7 +181,7 @@ public class ForgeReadingTests
 
     private static PixelImage Fixture(string file, double scale = 1)
     {
-        var image = ImageConversion.FromFile(Repository.ServerFixture(file));
+        var image = ImageConversion.FromFile(Repository.ScreenFixture(file));
         if (scale == 1) return image;
         var visual = new DrawingVisual();
         RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);

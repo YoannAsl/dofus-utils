@@ -1,6 +1,6 @@
 # 7. Breeding name queue and clipboard
 
-Status: accepted
+Status: accepted. Written for the site; the app follows the same rules, and writes the clipboard itself ([ADR 15](0015-windows-port-parity.md)). Long polling only applies to `site-v1.0` ([ADR 18](0018-windows-app-only.md)).
 
 ## Context
 

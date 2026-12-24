@@ -1,6 +1,6 @@
 # 14. Craft list, smithmagic sessions and stables in the shared database
 
-Status: accepted. Extends [ADR 13](0013-shared-data.md).
+Status: accepted. Extends [ADR 13](0013-shared-data.md). The tables and their format still apply; the site's side, `/api/data` and the merge are replaced by [ADR 18](0018-windows-app-only.md).
 
 ## Context
 

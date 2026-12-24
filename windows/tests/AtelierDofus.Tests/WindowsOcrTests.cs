@@ -68,7 +68,7 @@ public class WindowsOcrTests
     [InlineData("twin_birth_card.png")]
     public async Task Reads_real_game_screenshots(string file)
     {
-        var image = ImageConversion.FromFile(Repository.ServerFixture(file));
+        var image = ImageConversion.FromFile(Repository.ScreenFixture(file));
         var document = await reader.ReadAsync(image, image.Bounds, 3);
 
         Assert.Contains(document.Lines, line => GameText.NormalizeOcr(line.Text).Contains("vous avez", StringComparison.Ordinal));
