@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using AtelierDofus.Core.Items;
 
@@ -58,20 +59,20 @@ public class ItemMatchingTests
     }
 
     [Theory]
-    [InlineData("runes.ts")]
-    [InlineData("transcendence-runes.ts")]
-    [InlineData("breeding.ts")]
-    public void Embedded_game_data_matches_the_web_app(string file)
+    [InlineData("runes")]
+    [InlineData("transcendenceRunes")]
+    [InlineData("breedingFuels")]
+    public void Embedded_game_data_matches_the_lists_of_the_last_site(string list)
     {
-        var web = Regex.Matches(Repository.ReadText("front", "src", "data", file), """["\s]id"?: (\d+),\s*"?name"?: "([^"]+)""").Select(match => (int.Parse(match.Groups[1].Value), match.Groups[2].Value));
-        var windows = file switch
+        var site = JsonNode.Parse(Repository.ReadText("windows", "tests", "AtelierDofus.Tests", "Fixtures", "site-lists.json"))![list]!.AsArray().Select(entry => (entry!.Read<int>("id"), entry!.Read<string>("name")));
+        var app = list switch
         {
-            "runes.ts" => GameData.Runes.Select(rune => (rune.Id, rune.Name)),
-            "transcendence-runes.ts" => GameData.TranscendenceRunes.Select(rune => (rune.Id, rune.Name)),
+            "runes" => GameData.Runes.Select(rune => (rune.Id, rune.Name)),
+            "transcendenceRunes" => GameData.TranscendenceRunes.Select(rune => (rune.Id, rune.Name)),
             _ => GameData.BreedingFuels.Select(fuel => (fuel.Id, fuel.Name)),
         };
 
-        Assert.Equal(web, windows);
+        Assert.Equal(site, app);
     }
 
     private async Task<int?> FindAsync(string name) => (await Matcher().RecognizeAsync(name))?.Id;

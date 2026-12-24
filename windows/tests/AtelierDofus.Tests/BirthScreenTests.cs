@@ -115,7 +115,7 @@ public class BirthScreenTests
         Assert.Equal((sex, ParentSide.Left), (birth.Sex, birth.Father));
     }
 
-    private static PixelImage Card(string file) => ImageConversion.FromFile(Repository.ServerFixture(file));
+    private static PixelImage Card(string file) => ImageConversion.FromFile(Repository.ScreenFixture(file));
 
     private static PixelImage Framed(string file, int width, int height, int left, int top)
     {
