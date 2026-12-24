@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AtelierDofus.Core.TreasureHunts;
 
 namespace AtelierDofus.Core.Items;
 
@@ -135,6 +137,32 @@ public sealed class DofusDbClient(HttpClient http)
         }
     }
 
+    public async Task<IReadOnlyList<HuntClue>> GetHuntCluesAsync(CancellationToken cancellation = default)
+    {
+        var clues = new List<HuntClue>();
+        while (true)
+        {
+            var page = await FetchAsync<Page<ClueDto>>(Url("point-of-interest", [("$limit", $"{PageSize}"), ("$skip", $"{clues.Count}"), ("lang", "fr")]), cancellation).ConfigureAwait(false);
+            clues.AddRange(page.Data.Where(clue => clue.Name?.French is not null).Select(clue => new HuntClue(clue.Id, clue.Name!.French!)));
+            if (page.Data.Count < PageSize) return clues;
+            await Task.Delay(PauseBetweenPages, cancellation).ConfigureAwait(false);
+        }
+    }
+
+    public async Task<IReadOnlyList<HuntMap>> GetHuntMapsAsync(MapPosition from, HuntDirection direction, CancellationToken cancellation = default)
+    {
+        try
+        {
+            var page = await FetchAsync<Page<HuntMapDto>>(Url("treasure-hunt", [("x", $"{from.X}"), ("y", $"{from.Y}"), ("direction", $"{(int)direction}"), ("$limit", $"{PageSize}"), ("lang", "fr")]), cancellation).ConfigureAwait(false);
+            var maps = page.Data.ConvertAll(map => new HuntMap(new(map.PosX, map.PosY), [.. map.Pois.Select(clue => clue.Id)]));
+            return maps.TrueForAll(map => from.MapsTo(map.Position, direction) is not null) ? maps : throw new HttpRequestException("DofusDB a répondu pour une autre direction.");
+        }
+        catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.NotFound)
+        {
+            return [];
+        }
+    }
+
     private static IEnumerable<(string, string)> AmongEquipment => SmithmagicTypeIds.Select(id => ("typeId[$in][]", $"{id}"));
 
     private async Task<IReadOnlyList<GameItem>> SuggestAsync(string name, IEnumerable<(string, string)> filters, CancellationToken cancellation)
@@ -190,6 +218,10 @@ public sealed class DofusDbClient(HttpClient http)
     }
 
     private sealed record ItemTypeDto(int Id, int CategoryId, NameDto? Name);
+
+    private sealed record ClueDto(int Id, NameDto? Name);
+
+    private sealed record HuntMapDto(int PosX, int PosY, [property: JsonRequired] List<ClueDto> Pois);
 
     private sealed record ItemTypeNameDto(NameDto? Name);
 

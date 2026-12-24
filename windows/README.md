@@ -51,6 +51,8 @@ Everything is in `%LOCALAPPDATA%\AtelierDofus`:
 - `a-verifier`: images of the popups waiting for review, 50 at most.
 - `catalogue-objets.json`: the item names from DofusDB. The app downloads it on first start, which takes a minute or two, and again after a game update. It can be deleted.
 - `equipements`: the equipment listed by Items FM, one file per type, downloaded on the first search. It can be deleted.
+- `indices-chasse.json`: the DofusDB answers for treasure hunts, asked again after 30 days. It can be deleted.
+- `chasses-a-verifier`: images of hunt panels the app did not understand, 5 at most. They show only the panel.
 
 French OCR reads item names best. If Windows does not have it, add French in Settings > Time & language > Language & region.
 

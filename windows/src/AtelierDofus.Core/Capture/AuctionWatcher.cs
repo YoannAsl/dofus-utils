@@ -1,5 +1,6 @@
 using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Ocr;
+using AtelierDofus.Core.TreasureHunts;
 
 namespace AtelierDofus.Core.Capture;
 
@@ -12,9 +13,22 @@ public abstract record WatchEvent
     public sealed record SalesRead(SalesHistoryReading Reading, PixelRect Region) : WatchEvent;
 
     public sealed record SalesClosed : WatchEvent;
+
+    public sealed record HuntRead(HuntReading Reading, MapPosition? Player, PixelImage? Picture) : WatchEvent;
+
+    public sealed record HuntClosed : WatchEvent;
 }
 
-public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock = null)
+[Flags]
+public enum WatchTargets
+{
+    None = 0,
+    AuctionHouse = 1,
+    TreasureHunts = 2,
+    All = AuctionHouse | TreasureHunts,
+}
+
+public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock = null, WatchTargets targets = WatchTargets.All)
 {
     private const int MatchingReadsWhenClear = 2;
     private const int MatchingReadsWhenUnclear = 4;
@@ -24,6 +38,7 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
     private const int LargestPartWidth = 1280;
     private const int LargestPartHeight = 960;
     private const int PartOverlap = 480;
+    private const double HuntHeadingUpscale = 2.5;
     private static readonly TimeSpan ShortestSearchPause = TimeSpan.FromMilliseconds(600);
     private static readonly TimeSpan LongestSearchPause = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan LongestTimeUnread = TimeSpan.FromSeconds(10);
@@ -31,6 +46,7 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly FrameMotion motion = new();
     private readonly SalesHistoryFollower sales = new(reader, clock ?? TimeProvider.System);
+    private readonly HuntPanelFollower hunt = new(reader, clock ?? TimeProvider.System);
     private OpenPopup? popup;
     private DateTimeOffset nextSearch;
     private DateTimeOffset unreadSince = DateTimeOffset.MaxValue;
@@ -41,6 +57,14 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
 
     public PixelRect? SalesRegion => sales.Region;
 
+    public PixelRect? HuntRegion => hunt.Region;
+
+    public WatchTargets Targets => targets;
+
+    private bool WatchesAuctionHouse => targets.HasFlag(WatchTargets.AuctionHouse);
+
+    private bool IsLookingForHunt => targets.HasFlag(WatchTargets.TreasureHunts) && hunt.IsLost;
+
     public async Task<WatchEvent?> ObserveAsync(PixelImage frame, PixelRect? overlay = null, CancellationToken cancellation = default)
     {
         motion.Observe(frame, overlay);
@@ -49,6 +73,9 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
         var sold = await sales.FollowAsync(frame, overlay, cancellation).ConfigureAwait(false);
         if (sales is { IsUpToDate: true, Region: { } window }) motion.MarkAsRead(window);
         if (sold is not null) return sold;
+        var hunted = await hunt.FollowAsync(frame, overlay, cancellation).ConfigureAwait(false);
+        if (hunt is { IsUpToDate: true, Region: { } panel }) motion.MarkAsRead(panel);
+        if (hunted is not null) return hunted;
 
         var isReadingWell = popup is { IsClear: true };
         if (await SearchAsync(frame, onlyIfOverdue: isReadingWell, cancellation).ConfigureAwait(false) is { } found && (popup is null || found.Reading.IsClear))
@@ -113,6 +140,7 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
         async Task<OcrDocument> LookInAsync(PixelRect area)
         {
             var rough = WithoutKnownPopup(await reader.ReadAsync(frame, area, 1, cancellation).ConfigureAwait(false));
+            if (targets.HasFlag(WatchTargets.TreasureHunts)) hunt.Notice(rough, frame);
             showsOnlyTheSales = sales.Notice(rough, frame) && !AuctionPopup.LikelyShowsPopup(rough);
             var candidates = AuctionPopup.FindCandidates(rough, frame.Bounds).Where(candidate => !tried.Exists(candidate.IsNearly)).ToList();
             tried.AddRange(candidates);
@@ -121,6 +149,11 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
             return rough;
         }
 
+        if (!WatchesAuctionHouse)
+        {
+            await FindHuntAsync(frame, region, cancellation).ConfigureAwait(false);
+            return null;
+        }
         var seen = await LookInAsync(region).ConfigureAwait(false);
         if (region.Area <= LargestAreaReadUpscaled)
         {
@@ -135,7 +168,17 @@ public sealed class AuctionWatcher(IScreenTextReader reader, TimeProvider? clock
             }
         }
         suspects = tried;
+        if (IsLookingForHunt) await FindHuntAsync(frame, region, cancellation).ConfigureAwait(false);
         return best;
+    }
+
+    private async Task FindHuntAsync(PixelImage frame, PixelRect region, CancellationToken cancellation)
+    {
+        foreach (var (area, scale) in HuntPanelFinder.FindCandidates(frame, region))
+        {
+            hunt.Notice(await reader.ReadAsync(frame, area, Math.Clamp((int)Math.Round(HuntHeadingUpscale / scale), 1, 4), cancellation).ConfigureAwait(false), frame);
+            if (!IsLookingForHunt) return;
+        }
     }
 
     private OcrDocument WithoutKnownPopup(OcrDocument document) =>

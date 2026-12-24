@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows.Threading;
 using AtelierDofus.App.Platform;
+using AtelierDofus.App.ViewModels;
 using AtelierDofus.App.Views;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
@@ -21,6 +22,7 @@ public sealed class CaptureCoordinator : IDisposable
     private readonly CaptureOverlay overlay;
     private readonly Dispatcher dispatcher;
     private bool readingOnRequest;
+    private (PixelRect GameArea, PixelRect Panel) hunt;
 
     public CaptureCoordinator(IScreenTextReader reader, PriceCapture capture, SalesCapture salesCapture, GameSaleStore sales, CaptureOverlay overlay, Dispatcher dispatcher)
     {
@@ -36,6 +38,7 @@ public sealed class CaptureCoordinator : IDisposable
     public event Action<SavedPrice>? Saved;
     public event Action<GameSaleMatch>? SalesHandled;
     public event Action<GameSaleMatch>? SalesTakenBack;
+    public event Action<WatchEvent>? HuntSeen;
     public event Action<string>? Failed;
     public event Action? ImageReadingStarted;
     public event Action? ImageNeedsReview;
@@ -120,6 +123,13 @@ public sealed class CaptureCoordinator : IDisposable
             case WatchEvent.SalesRead read:
                 HandleSales(read.Reading, gameArea, read.Region);
                 break;
+            case WatchEvent.HuntRead read:
+                hunt = (gameArea, read.Reading.Region.Offset(gameArea.X, gameArea.Y));
+                HuntSeen?.Invoke(read);
+                break;
+            case WatchEvent.HuntClosed:
+                HuntSeen?.Invoke(seen);
+                break;
             case WatchEvent.SalesClosed:
                 salesCapture.ForgetOpenWindow();
                 break;
@@ -129,6 +139,10 @@ public sealed class CaptureCoordinator : IDisposable
         }
         return Task.CompletedTask;
     }
+
+    public void ShowHunt(HuntNotice notice) => overlay.ShowHunt(notice.Heading, notice.Details, hunt.GameArea, hunt.Panel, notice.Copy, notice.IsBrief);
+
+    public void HideHunt() => overlay.HideHunt();
 
     public void PutBack(GameSaleMatch match) => sales.PutBack(match);
 
