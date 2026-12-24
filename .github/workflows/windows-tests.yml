@@ -32,7 +32,9 @@ jobs:
           $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
           function Test-French { [bool]([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Where-Object { $_.LanguageTag -like 'fr*' }) }
           if (Test-Path ocr-fr\MsOcrRes.orp) {
-            Copy-Item ocr-fr -Destination C:\Windows\OCR\fr-fr -Recurse -Force
+            robocopy ocr-fr C:\Windows\OCR\fr-fr /E /B /NJH /NJS /NP
+            if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+            $global:LASTEXITCODE = 0
             "Copied French OCR from the cache"
           }
           if (-not (Test-French)) {
