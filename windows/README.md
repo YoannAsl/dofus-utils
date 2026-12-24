@@ -32,6 +32,8 @@ node windows/parity/generate.mjs
 
 The OCR tests use Windows OCR, so they need Windows with French OCR installed.
 
+GitHub Actions runs the whole suite on Windows for every pull request and every push to `main` ([windows-tests.yml](../.github/workflows/windows-tests.yml)). It installs French OCR first and stops if Windows does not list it, so the OCR tests never fall back to another language. The test results are attached to each run as `test-results`.
+
 The matching tests use invented names. Another one simulates misreadings of every real item in about 50 seconds. It is skipped unless you point it at the list the app downloaded, which must not be committed:
 
 ```powershell
