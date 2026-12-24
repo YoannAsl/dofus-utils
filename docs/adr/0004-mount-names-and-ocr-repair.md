@@ -1,6 +1,6 @@
 # 4. Mount names and OCR repair
 
-Status: accepted
+Status: accepted. Written for the site; the app follows the same rules ([ADR 15](0015-windows-port-parity.md)).
 
 ## Context
 

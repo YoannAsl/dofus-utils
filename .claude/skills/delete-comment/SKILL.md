@@ -5,7 +5,7 @@ description: Find the code comments left in this repo, sort each into tautology,
 
 # Delete comments
 
-This repo bans code comments (`docs/adr/0001-no-code-comments.md`). `scripts/comments.mjs` finds them in TS/TSX/JS, CSS, HTML, Python (docstrings included), PowerShell and TOML, and skips tool directives (`@ts-expect-error`, `# noqa`, shebangs…) and generated code (`routeTree.gen.ts`, `components/ui/`). `comments-baseline.json` is the ratchet: how many comments each file may still hold.
+This repo bans code comments (`docs/adr/0001-no-code-comments.md`). `scripts/comments.mjs` finds them in C#, XAML and project files, and in JS/TS, CSS, HTML, Python, PowerShell and TOML if some are added. It skips tool directives (shebangs, `@ts-expect-error`, `# noqa`…). `comments-baseline.json` is the ratchet: how many comments each file may still hold.
 
 Arguments, if any, narrow the run to those paths. Otherwise, take every comment.
 
@@ -22,7 +22,7 @@ Read each comment with the code around it. Don't classify from the comment text 
 
 Put each comment in exactly one bucket:
 
-- **Tautology**: the name, signature or type already says it ("Ajoute un arc et renvoie son indice." above `addEdge(): number`). Section banners count as tautology too.
+- **Tautology**: the name, signature or type already says it ("Ajoute un arc et renvoie son indice." above `int AddEdge()`). Section banners count as tautology too.
 - **Stale**: describes code, behaviour or history that no longer holds. Check with grep: a renamed field, a tuple that is now an object, "the original app", a package docstring narrower than the package.
 - **Excuse**: explains away code that should change: magic numbers named only in a comment, a positional tuple whose order lives in a comment, `null`/`""` sentinels with a meaning only the comment gives, state used as an event channel, compatibility shims for things that can't happen any more.
 - **Decision record**: a non-obvious reason the code is the way it is, which someone could break by "simplifying": an external quirk (OCR misreads, DofusDB formats, Win32 rules), a formula and why it differs from another tool's, a compatibility promise for stored data, a performance trade-off with its numbers.
@@ -40,7 +40,7 @@ When unsure between tautology and decision record, ask: would a competent reader
 Then delete them all in one pass:
 
 ```sh
-node scripts/comments.mjs delete path/to/file.ts:12 other/file.py:40   # by start line, as `list` printed it
+node scripts/comments.mjs delete path/to/File.cs:12 other/View.xaml:40   # by start line, as `list` printed it
 node scripts/comments.mjs delete --all                                 # every comment
 ```
 
@@ -51,11 +51,10 @@ node scripts/comments.mjs delete --all                                 # every c
 ```sh
 node scripts/comments.mjs tighten   # lowers comments-baseline.json to the new counts
 node scripts/comments.mjs check
-cd front && npm run typecheck && npm test
-cd server && PYTHONPATH=src python -m unittest discover -s tests
+dotnet test windows
 ```
 
-A Python function or class whose only statement was its docstring becomes a syntax error: give it a body (`...`) or remove it. Commit `comments-baseline.json` with the deletions.
+Commit `comments-baseline.json` with the deletions.
 
 ## 5. Report
 

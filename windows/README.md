@@ -1,6 +1,6 @@
 # Atelier Dofus for Windows
 
-The native Windows app (C#, .NET 10, WPF). It watches the auction house while you play and saves the prices it reads. The site's tools are being added to it; [`docs/windows-parity.md`](../docs/windows-parity.md) lists what is there. See [ADR 12](../docs/adr/0012-native-windows-app.md).
+A native Windows app (C#, .NET 10, WPF). It watches the auction house while you play and saves the prices it reads. [`docs/windows-parity.md`](../docs/windows-parity.md) lists its features. See [ADR 12](../docs/adr/0012-native-windows-app.md).
 
 Building needs the .NET 10 SDK. Run the commands from the repository root.
 
@@ -24,11 +24,7 @@ Closing the window leaves the app in the tray. Quit from the tray icon's menu.
 dotnet test windows
 ```
 
-The calculations are also compared with the site's ([ADR 15](../docs/adr/0015-windows-port-parity.md)). After changing one on the site, generate the expected results again:
-
-```powershell
-node windows/parity/generate.mjs
-```
+The calculations are also compared with those of the former site ([ADR 15](../docs/adr/0015-windows-port-parity.md)). The expected results, in `Fixtures/parity`, were produced from the release `site-v1.0` and are frozen. Its `windows/parity/generate.mjs` can write a larger set to another folder, which the tests read when `PARITY_DIR` names it.
 
 The OCR tests use Windows OCR, so they need Windows with French OCR installed.
 
@@ -62,6 +58,4 @@ French OCR reads item names best. If Windows does not have it, add French in Set
 
 To restore a backup, quit the app from the tray and copy the backup over `atelier.db`.
 
-The web app reads and writes the same database through its local server ([ADR 13](../docs/adr/0013-shared-data.md)), so prices, shatters, coefficients, trades, the craft list, open smithmagic sessions and stables are the same on both sides. A new schema version must also be added to `SUPPORTED_SCHEMA_VERSIONS` in `server/src/dofus_ocr/shared_data.py`.
-
-To bring data from another machine's web app, export it there, then use « Gérer les prix » on the Prix page. The export holds prices, shatters, coefficients and trades. It leaves out the craft list, open smithmagic sessions and everything from Élevage.
+To bring data from another machine, or from the former site, export it there, then use « Gérer les prix » on the Prix page. The export holds prices, shatters, coefficients and trades. It leaves out the craft list, open smithmagic sessions and everything from Élevage.

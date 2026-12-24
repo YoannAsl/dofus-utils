@@ -1,6 +1,6 @@
 # 12. Native Windows app
 
-Status: accepted
+Status: accepted. [ADR 18](0018-windows-app-only.md) ends the coexistence with the web app and the server: only the app remains, and its lists are compared with a frozen copy of the site's.
 
 ## Context
 

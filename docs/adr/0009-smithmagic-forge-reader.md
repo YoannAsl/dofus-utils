@@ -1,6 +1,6 @@
 # 9. Smithmagic (forgemagie) forge reader
 
-Status: accepted
+Status: accepted. Written for the site; the app follows the same rules ([ADR 15](0015-windows-port-parity.md)). The reader is now in `AtelierDofus.Core/Smithmagic`; the Python file and `/api` refer to `site-v1.0` ([ADR 18](0018-windows-app-only.md)).
 
 ## Context
 

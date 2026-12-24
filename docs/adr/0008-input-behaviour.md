@@ -1,6 +1,6 @@
 # 8. Input behaviour
 
-Status: accepted
+Status: accepted. Written for the site; the rule on the page's URL only applies to `site-v1.0` ([ADR 18](0018-windows-app-only.md)).
 
 ## Decision
 

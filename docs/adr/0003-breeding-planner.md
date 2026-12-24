@@ -1,6 +1,6 @@
 # 3. Breeding planner: linear program over a short horizon
 
-Status: accepted
+Status: accepted. Written for the site; the app's planner is a port that gives the same plans, checked by `BreedingParityTests` ([ADR 15](0015-windows-port-parity.md)). File names and the Web Worker refer to `site-v1.0` ([ADR 18](0018-windows-app-only.md)).
 
 ## Context
 
@@ -41,9 +41,12 @@ The Élevage planner chooses which mounts to pair at each step to earn généton
 - A G1 with parents of other colours aims worse at the right colour, and so does a Pourpre born of Pourpre × Orchidée: the plan leaves such impure mounts aside.
 - "Rich" leftovers still pair: with a mount giving a recipe, a G1, or a mount whose colour has too many of that sex.
 - Mounts at the end of a lineage (colours that parent no recipe) pair once more among themselves, by generation, before shattering.
-- A sex potion is advised when the target colour, even, has three more mounts of one sex than the other.
+- A sex potion is advised for the sex whose partners are already waiting in the stable, so that the baby does not stay without one. This rule is ours, not dragodinde.fr's. It replaces an earlier one that compared the number of males and females of the target colour.
+  - A G1, or a colour that pairs with a G1, never gets one: a partner can always be captured.
+  - Free partners are the mounts of the other sex that no other mount of the stable needs, found by maximum flow.
+  - Pairings of one target colour are taken from the highest chance down. A potion is advised when it lowers the expected number of babies without a partner by at least 0.1.
 - The plan lists pairings by the generation of the targeted baby, highest first: a success there pays the most.
 
 ## Consequences
 
-Changing the colour order, `p`, or the rounding changes plans; compare with the site before changing behaviour.
+Changing the colour order, `p`, or the rounding changes plans; compare with dragodinde.fr before changing behaviour.
