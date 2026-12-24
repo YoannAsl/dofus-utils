@@ -7,14 +7,10 @@ Building needs the .NET 10 SDK. Run the commands from the repository root.
 ## Run
 
 ```powershell
-dotnet run --project windows/src/AtelierDofus.App
-```
-
-To keep your real data out of a test run, use another folder:
-
-```powershell
 dotnet run --project windows/src/AtelierDofus.App -- --data-dir C:\Temp\atelier-test
 ```
+
+A development build, from `dotnet run` or an exe under `bin`, needs `--data-dir`. Without it, it writes why to the console and exits with code 2, before touching anything in `%LOCALAPPDATA%\AtelierDofus`. Only a build made with `dotnet publish` opens your real data when started without the option.
 
 Closing the window leaves the app in the tray. Quit from the tray icon's menu.
 
