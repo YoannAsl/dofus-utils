@@ -1,0 +1,38 @@
+name: Windows tests
+
+on:
+  push:
+    branches: [main, windows-tests-ci]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install French OCR
+        shell: powershell
+        run: |
+          Add-WindowsCapability -Online -Name 'Language.OCR~~~fr-FR~0.0.1.0' | Out-Null
+          $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+          $languages = [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object LanguageTag
+          "OCR languages: $($languages -join ', ')"
+          if (-not ($languages | Where-Object { $_ -like 'fr*' })) { throw 'French OCR is not available' }
+      - name: Test
+        run: dotnet test windows --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: TestResults
