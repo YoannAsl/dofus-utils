@@ -2,7 +2,7 @@ name: Windows tests
 
 on:
   push:
-    branches: [main, windows-tests-ci]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -24,11 +24,7 @@ jobs:
       - name: Install French OCR
         shell: powershell
         run: |
-          $start = Get-Date
           Add-WindowsCapability -Online -Name 'Language.OCR~~~fr-FR~0.0.1.0' | Out-Null
-          Get-ChildItem C:\Windows, 'C:\Program Files', C:\ProgramData -Recurse -File -Force -ErrorAction SilentlyContinue |
-            Where-Object { ($_.LastWriteTime -gt $start -or $_.CreationTime -gt $start) -and $_.FullName -notmatch '\\(Logs|Temp|Prefetch|SoftwareDistribution|ServiceProfiles|WER)\\' } |
-            ForEach-Object { "$($_.Length) $($_.FullName)" }
       - name: Check OCR languages
         shell: powershell
         run: |
