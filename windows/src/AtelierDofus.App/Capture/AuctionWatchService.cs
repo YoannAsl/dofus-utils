@@ -21,12 +21,20 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
     private static readonly TimeSpan PauseAfterFailure = TimeSpan.FromSeconds(3);
 
     private CancellationTokenSource? running;
+    private volatile WatchTargets targets;
 
     public event Action<WatchStatus>? StatusChanged;
 
     public WatchStatus Status { get; private set; }
 
-    public void Start()
+    public void Watch(WatchTargets wanted)
+    {
+        targets = wanted;
+        if (wanted == WatchTargets.None) Stop();
+        else Start();
+    }
+
+    private void Start()
     {
         if (running is not null) return;
         running = new();
@@ -35,9 +43,10 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
         _ = Task.Run(() => WatchAsync(cancellation), cancellation);
     }
 
-    public void Stop()
+    private void Stop()
     {
-        running?.Cancel();
+        if (running is null) return;
+        running.Cancel();
         running = null;
         Report(WatchStatus.Off);
     }
@@ -47,7 +56,7 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
     private async Task WatchAsync(CancellationToken cancellation)
     {
         using var grabber = new ScreenGrabber();
-        var watcher = new AuctionWatcher(reader);
+        var watcher = new AuctionWatcher(reader, targets: targets);
         nint watchedWindow = 0;
         var lastLook = Stopwatch.GetTimestamp();
         var holdsMemory = false;
@@ -67,11 +76,12 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
                     continue;
                 }
 
-                if (window.Handle != watchedWindow)
+                if (window.Handle != watchedWindow || watcher.Targets != targets)
                 {
                     watchedWindow = window.Handle;
-                    watcher = new(reader);
+                    watcher = new(reader, targets: targets);
                     await onEvent(new WatchEvent.PopupClosed(), window.ClientArea);
+                    await onEvent(new WatchEvent.HuntClosed(), window.ClientArea);
                 }
 
                 var started = lastLook = Stopwatch.GetTimestamp();

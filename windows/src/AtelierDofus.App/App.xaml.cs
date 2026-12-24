@@ -12,6 +12,7 @@ using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Smithmagic;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
+using AtelierDofus.Core.TreasureHunts;
 
 namespace AtelierDofus.App;
 
@@ -130,6 +131,9 @@ public partial class App : Application
 
         var breedingPage = Own(new BreedingViewModel(stables, prices, book, reader, notifications, new BirthWatchService(reader, Dispatcher), Names.TryCopy));
 
+        var huntPage = Own(new TreasureHuntViewModel(new HuntTracker(new ClueBook(catalog, new(database.Directory.HuntCluesFile))), new HuntPictures(database.Directory.UnknownHuntsFolder, new PngFiles()), Names.TryCopy, () => DofusWindow.InForeground() is not null, coordinator.ShowHunt));
+        coordinator.HuntSeen += huntPage.Handle;
+
         pricesSection = new("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
         shatterSection = new("Calcul de brisage", "\uE8EF", shatterPage);
@@ -141,11 +145,18 @@ public partial class App : Application
             reviews.ExpandCommand.Execute(null);
         };
         shell = new ShellViewModel(
-            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), shatterSection, new("Élevage", "\uEB51", breedingPage), trackingSection, new("Réglages", "\uE713", settingsPage)],
+            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), shatterSection, new("Élevage", "\uEB51", breedingPage), trackingSection, new("Chasse au trésor", "\uE707", huntPage), new("Réglages", "\uE713", settingsPage)],
             reviews,
             notifications,
             settings,
             coordinator.Watch);
+        huntPage.IsOn = shell.IsFollowingHunts;
+        shell.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(ShellViewModel.IsFollowingHunts)) return;
+            huntPage.IsOn = shell.IsFollowingHunts;
+            if (!huntPage.IsOn) coordinator.HideHunt();
+        };
 
         var window = new MainWindow(shell, coordinator);
         MainWindow = window;

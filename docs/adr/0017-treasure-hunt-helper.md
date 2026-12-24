@@ -1,0 +1,40 @@
+# 17. Follow treasure hunts and copy the travel command
+
+Status: accepted. Extends [ADR 12](0012-native-windows-app.md).
+
+## Context
+
+A legendary hunt gives a start, an arrow and a clue. The player looks the clue up on DofusDB and types `/travel x y`. The app can read the panel and do the lookup, but a wrong position costs an attempt, so a doubtful reading must never be copied.
+
+## Decision
+
+### Reading
+
+- The hôtel de vente watcher also finds the « CHASSE LÉGENDAIRE » panel in the frames it already takes. There is no second capture loop. The panel is read again only when it changes.
+- Two readings must agree. Coordinates are also checked against the shapes of the glyphs, because OCR reads the closing bracket as a 1.
+- The marker at the right of a clue says whether it is found: white is not found, yellow is found. Another colour is an unknown state. « EN COURS » is on every line and does not mark the current clue.
+- A panel that does not fit these rules is refused. The app keeps a crop of the panel alone, 5 at most, so that the unknown state can be studied.
+
+### Chain of positions
+
+- Each clue starts from the position of the previous one, the first from « Départ ». The chain is rebuilt from the visible lines, so the app can start in the middle of a step.
+- The target is the nearest map that has the clue in the direction of the arrow.
+- A « Phorreur » has no fixed place. The next clue starts from the player's map when its marker is clicked, if that map is on the line. If the app started later, the player's current map is used only if it is on the line, and the app says it is an assumption. Otherwise the user types the position.
+- After a failed attempt or with an unknown marker, nothing is copied until a position is corrected.
+
+### Clipboard
+
+- The command is copied once per clue, only while Dofus is in the foreground. The app never sends keys, clicks or messages to the game.
+
+### DofusDB answers
+
+- Answers are kept in `indices-chasse.json`, outside the database, by start and direction. One answer holds every clue on the line.
+- An answer is never reused for another start on the same line. DofusDB does not return the maps that have no clue, so a missing map cannot be told from an empty one, and a farther match could be chosen.
+- An answer older than 30 days is asked again. If DofusDB is silent, the old one is used and its date is shown.
+- A clue missing from a kept answer is asked for once more before the app says it is missing.
+
+## Consequences
+
+- Following hunts has its own switch. Until it is used, it starts in the same state as the hôtel de vente watching.
+- The look of a failed attempt, of other marker colours and of long clue names has not been seen. They are refused or shown as unknown.
+- If DofusDB refuses requests made outside its site, the lookup stops and the app says DofusDB does not answer.
