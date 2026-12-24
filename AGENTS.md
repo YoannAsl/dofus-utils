@@ -5,21 +5,28 @@ These rules apply to every agent, including one that received its task from anot
 ## Tests
 
 - While you work, run the tests for what you changed.
-- Run the full suite once, at the end. Do not repeat it on a commit where it already passed.
+- Run the full suite once, before the work is merged. For a feature, that is after the user has tried the first version. Do not repeat it on a commit where it already passed.
 - Check as much as you need to when the user's saved data is at risk, such as a database migration, or when a bug is hard to reproduce.
 
 ## Scope
 
 - Do what was asked. If you find another bug or a possible improvement, leave it alone and list it in your final report. The user decides.
 
+## Features
+
+1. Build the smallest version that works, run only the tests for what you changed, commit and stop.
+2. Give it to the user to try, and say that it has not been reviewed yet.
+3. Do the critique, the polish and the full suite after their feedback.
+
+If the user's saved data could be at risk, finish those safety checks before they try it.
+
 ## Windows app screens
 
-After adding a screen or changing how one looks or works:
+After the user's feedback on a screen you added or changed:
 
-1. As soon as it works and the tests for the change pass, give the user a first version to try. Do not wait for the critique, and say that the screens are not reviewed yet. If their saved data could be at risk, finish those checks first.
-2. While they try it, have an agent that did not work on it critique the running app.
-3. Fix what the critique found, in two rounds at most.
-4. Show the user screenshots. Passing tests do not prove that a screen is clear or pleasant to use.
+1. Have an agent that did not work on it critique the running app.
+2. Fix what the critique found, in two rounds at most.
+3. Show the user screenshots. Passing tests do not prove that a screen is clear or pleasant to use.
 
 ## Progress updates
 
