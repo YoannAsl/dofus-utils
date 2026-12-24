@@ -21,6 +21,13 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <ProjectReference Include="..\AtelierDofus.Core\AtelierDofus.Core.csproj" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <OutputPath>bin\published\$(Configuration)\</OutputPath>
+    <IntermediateOutputPath>obj\published\$(Configuration)\</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_IsPublishing)' == 'true'">
+    <AssemblyMetadata Include="AtelierDofus.Build" Value="Published" />
+  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AtelierDofus.Tests" />
   </ItemGroup>

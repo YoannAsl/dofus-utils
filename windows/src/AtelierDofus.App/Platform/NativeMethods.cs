@@ -22,6 +22,8 @@ internal static partial class NativeMethods
     public const int WmSysKeyUp = 0x0105;
     public const uint WmQuit = 0x0012;
     public const uint SourceCopy = 0x00CC0020;
+    public const int StdErrorHandle = -12;
+    public const uint AttachParentProcess = uint.MaxValue;
     public static readonly nint HwndTopmost = -1;
     public static readonly nint HwndMessageOnly = -3;
 
@@ -70,6 +72,13 @@ internal static partial class NativeMethods
     }
 
     public delegate nint HookProcedure(int code, nint wParam, nint lParam);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nint GetStdHandle(int handle);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool AttachConsole(uint processId);
 
     [LibraryImport("user32.dll", EntryPoint = "SetWindowsHookExW", SetLastError = true)]
     public static partial nint SetWindowsHookEx(int kind, nint procedure, nint module, uint threadId);
