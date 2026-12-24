@@ -21,27 +21,14 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - id: ocr-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ocr-fr
-          key: windows-ocr-fr-v1
       - name: Install French OCR
         shell: powershell
         run: |
-          $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
-          function Test-French { [bool]([Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Where-Object { $_.LanguageTag -like 'fr*' }) }
-          if (Test-Path ocr-fr\MsOcrRes.orp) {
-            robocopy ocr-fr C:\Windows\OCR\fr-fr /E /B /NJH /NJS /NP
-            if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
-            $global:LASTEXITCODE = 0
-            "Copied French OCR from the cache"
-          }
-          if (-not (Test-French)) {
-            "Installing French OCR from Windows Update"
-            Add-WindowsCapability -Online -Name 'Language.OCR~~~fr-FR~0.0.1.0' | Out-Null
-            Copy-Item C:\Windows\OCR\fr-fr -Destination ocr-fr -Recurse -Force
-          }
+          $start = Get-Date
+          Add-WindowsCapability -Online -Name 'Language.OCR~~~fr-FR~0.0.1.0' | Out-Null
+          Get-ChildItem C:\Windows, 'C:\Program Files', C:\ProgramData -Recurse -File -Force -ErrorAction SilentlyContinue |
+            Where-Object { ($_.LastWriteTime -gt $start -or $_.CreationTime -gt $start) -and $_.FullName -notmatch '\\(Logs|Temp|Prefetch|SoftwareDistribution|ServiceProfiles|WER)\\' } |
+            ForEach-Object { "$($_.Length) $($_.FullName)" }
       - name: Check OCR languages
         shell: powershell
         run: |
@@ -49,11 +36,6 @@ jobs:
           $languages = [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | ForEach-Object LanguageTag
           "OCR languages: $($languages -join ', ')"
           if (-not ($languages -like 'fr*')) { throw 'French OCR is not available' }
-      - if: steps.ocr-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ocr-fr
-          key: windows-ocr-fr-v1
       - name: Test
         run: dotnet test windows --logger trx --results-directory TestResults
       - uses: actions/upload-artifact@v4
