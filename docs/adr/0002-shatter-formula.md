@@ -1,6 +1,6 @@
 # 2. Shatter (brisage) formula and rune values
 
-Status: accepted
+Status: accepted. Written for the site; the app follows the same rules, checked by `ShatterParityTests` ([ADR 15](0015-windows-port-parity.md)). File names and `/api` refer to `site-v1.0` ([ADR 18](0018-windows-app-only.md)).
 
 ## Context
 

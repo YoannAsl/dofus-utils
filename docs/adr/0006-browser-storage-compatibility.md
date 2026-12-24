@@ -1,6 +1,6 @@
 # 6. Browser storage and backward compatibility
 
-Status: accepted
+Status: replaced by [ADR 12](0012-native-windows-app.md) and [ADR 18](0018-windows-app-only.md). It only concerns the site, except two rules the app keeps: it imports the first export format, a bare map of rune prices, and it drops a stored plan that did not record each pairing's target.
 
 ## Context
 

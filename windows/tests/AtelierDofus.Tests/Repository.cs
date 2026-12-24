@@ -11,11 +11,11 @@ internal static class Repository
 
     public static string ReadText(params string[] path) => File.ReadAllText(Path.Combine([Root, .. path]));
 
-    public static string ServerFixture(string name) => Path.Combine(Root, "server", "tests", "fixtures", name);
+    public static string ScreenFixture(string name) => Path.Combine(Root, "windows", "tests", "AtelierDofus.Tests", "Fixtures", "screens", name);
 
     public static OcrDocument OcrFixture(string name)
     {
-        using var json = JsonDocument.Parse(File.ReadAllText(ServerFixture($"{name}_windows_ocr.json")));
+        using var json = JsonDocument.Parse(File.ReadAllText(ScreenFixture($"{name}_windows_ocr.json")));
         return new([.. json.RootElement.GetProperty("lines").EnumerateArray().Select(line => new OcrLine(line.GetProperty("text").GetString()!, [.. line.GetProperty("words").EnumerateArray().Select(Word)]))]);
     }
 

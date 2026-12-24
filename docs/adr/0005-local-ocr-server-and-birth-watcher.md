@@ -1,6 +1,6 @@
 # 5. Local OCR server and birth watcher
 
-Status: accepted
+Status: partly replaced by [ADR 18](0018-windows-app-only.md), which removes the server. The app keeps the rules on reading births, on the keyboard and clipboard, on cut names and on when a price is applied. What concerns `/api`, ShareX, the browser, Python and PowerShell only applies to `site-v1.0`. [ADR 12](0012-native-windows-app.md) describes how the app reads the auction house.
 
 ## Context
 

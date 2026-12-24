@@ -1,6 +1,6 @@
-# Site features in the Windows app
+# Features of the Windows app, compared with the former site
 
-Everything the site does, read from its code, and where it stands in the Windows app. `[x]` works in the app, `[ ]` is still to do. Differences are written next to the feature.
+The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 18](adr/0018-windows-app-only.md)). This page lists what the app does. « The site » is that release, and the differences are kept as a record of deliberate choices. `[x]` works in the app.
 
 ## 1. Suivi des objets (`/ventes`)
 
@@ -46,7 +46,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 ### How it was checked
 
 - `TrackingParityTests` compares ledgers, totals, sorting, amounts, dates, forge labels and stock counting with the site's modules, on random logs ([ADR 15](adr/0015-windows-port-parity.md)).
-- `ForgeReadingTests` reads the server's forge screenshots, once with recorded OCR and once with Windows OCR.
+- `ForgeReadingTests` reads forge screenshots, once with recorded OCR and once with Windows OCR.
 - `TrackingTests` covers the forms, the recorder, editing, frozen prices and changes written by the site.
 - Screens looked at in the real app with a temporary database, in both themes.
 - `SalesHistoryTests` reads a crop of a real sales history with Windows OCR, and covers scrolling, filtering, doubtful readings, matching and undo.
@@ -95,6 +95,8 @@ Everything the site does, read from its code, and where it stands in the Windows
 ### Open points
 
 - The site also reads a ShareX capture of the item. In the app, Win+Shift+S then Ctrl+V does it. The app's own capture key still reads the auction house only: finding a tooltip in the whole game window needs real screenshots to be reliable.
+- The label « Le coefficient actuel est rentable. » compares with the rounded break-even coefficient. At 100 %, an item that costs 1 004 k and yields 1 000 k needs 100.4 %, rounded to 100 %, so it is called profitable. The profit shown is right.
+- ADR 2 says that rune counts are rounded to whole runes. The forecast keeps hundredths, and « Noter ce brisage » rounds them: 75.5 runes at 10 k are worth 755 k in the calculator and 760 k in the log.
 
 ## 3. Ressources (`/prix`) and Équipements (`/equipements`)
 
@@ -194,7 +196,7 @@ Everything the site does, read from its code, and where it stands in the Windows
 
 - `BreedingParityTests` compares with the site, on random stables of the three families: plans with both objectives and their potions, the order of the pairings, the births of a couple, built names, typed lists, repaired names, stable captures, births read on a card and fuel costs. It also replays whole listening sessions (births, twins, late sexes, pastes, F8, copied names, ticked rows, busy clipboard) and compares the clipboard, the queue, the ticked rows and the log after each event.
 - About 7,200 generated plans were identical, up to 400 names each, before the page was built. The later comparisons ran on the committed set and on three larger ones.
-- `BirthScreenTests` reads the server's birth screenshots, with recorded OCR and with Windows OCR. `StableStoreTests` covers changes made by the site to another field. `StablePageTests` covers the page.
+- `BirthScreenTests` reads birth screenshots, with recorded OCR and with Windows OCR. `StableStoreTests` covers changes made by the site to another field. `StablePageTests` covers the page.
 - A plan written by the app was read back with the server's and the site's own code.
 - Screens looked at in the real app with a temporary database: all four tabs in both themes.
 - Not checked: a real stable capture, a real birth, and Ctrl+V and F8 pressed in a window in front. Only the choice of keys and what follows them are tested.
@@ -202,6 +204,9 @@ Everything the site does, read from its code, and where it stands in the Windows
 ### Open points
 
 - A small birth card in a 2560 px wide window can be missed, on the site as in the app: at that width the picture is only enlarged twice before Windows reads it.
+- A stable capture is read enlarged, then at its own size if a row is unreadable, and only the reading with the most names is kept. A name read only by the other one is lost.
+- Clearing the stable cancels the plan being computed, but not a capture being read: its names are still added.
+- ADR 3 leaves aside impure G1, such as a Pourpre born of Pourpre × Orchidée. The planner only looks for them among the mounts left after pairing, so it can pair FPOPOPOPOOROR with MININSAUVSAUV.
 
 ### Differences
 
@@ -225,8 +230,8 @@ Everything the site does, read from its code, and where it stands in the Windows
 - [x] Capture to check: reduce the panel, enlarge the capture, message while an image is being read.
 - [x] Export, import and clear prices.
 - [x] Light, dark or system theme.
-- [x] Prices, log and coefficients shared with the site.
-- [x] Craft list, smithmagic sessions and stables stored in the shared database and followed by the site (ADR 14).
+- [x] Prices, log, coefficients, craft list, smithmagic sessions and stables stored in one database ([ADR 13](adr/0013-shared-data.md), [ADR 14](adr/0014-shared-work-in-progress.md)).
+- [x] Changes made to the database by another program picked up while the app runs.
 - ShareX import is not needed: the app reads the screen itself.
 
 ### Differences

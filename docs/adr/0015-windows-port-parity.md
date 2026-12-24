@@ -1,6 +1,6 @@
 # 15. Port the site's tools to the Windows app and compare the results
 
-Status: accepted. Extends [ADR 12](0012-native-windows-app.md) and [ADR 13](0013-shared-data.md).
+Status: accepted. Extends [ADR 12](0012-native-windows-app.md) and [ADR 13](0013-shared-data.md). Since [ADR 18](0018-windows-app-only.md), the site and the generators are only in the release `site-v1.0`, and the expected results are frozen.
 
 ## Context
 

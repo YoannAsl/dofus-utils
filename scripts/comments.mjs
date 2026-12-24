@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const baselinePath = join(root, "comments-baseline.json");
 
-const SKIPPED = [/(^|\/)routeTree\.gen\.ts$/, /^front\/src\/components\/ui\//];
 const PRAGMAS = [
   /^\s*(\/\/|\/\*)\s*(@ts-|eslint-|prettier-|oxlint-|biome-|@vite-ignore|#region|#endregion)/,
   /^\s*\/\/\/\s*<reference/,
@@ -282,7 +281,7 @@ export function commentsIn(path, src) {
 function trackedFiles() {
   return execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" })
     .split("\n")
-    .filter((p) => p && lexers[extname(p)] && !SKIPPED.some((s) => s.test(p)) && existsSync(join(root, p)));
+    .filter((p) => p && lexers[extname(p)] && existsSync(join(root, p)));
 }
 
 function collect() {

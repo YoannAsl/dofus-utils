@@ -1,19 +1,9 @@
 # Dofus utils
 
-Tools for Dofus: market prices and crafting costs, shattering, and breeding (Élevage).
+Atelier Dofus is a Windows app for Dofus: market prices and crafting costs, shattering, smithmagic, breeding (Élevage) and treasure hunts. It reads the game's screen with Windows OCR and never sends it input.
 
-- [`front/`](front/README.md): the web app (Vite, React, TypeScript).
-- [`server/`](server/README.md): the local Python server. It serves the built front, reads screenshots with Windows OCR, receives ShareX captures, and watches the game while breeding.
-- [`windows/`](windows/README.md): the native Windows app. It watches the auction house, shares its data with the web app, and is getting the web app's tools ([progress](docs/windows-parity.md)).
+[`windows/README.md`](windows/README.md) explains how to run, test and publish it.
 
-## Run
-
-```powershell
-.\start.ps1
-```
-
-It rebuilds `front/dist` when the front sources changed, then starts the server on `http://127.0.0.1:8765/`. Extra arguments go to the server, for example `.\start.ps1 --port 9000`.
-
-Once the Windows app has run, both apps use the same data ([ADR 13](docs/adr/0013-shared-data.md)). To try the server without your real data, add `--data-dir` with another folder.
+The project used to include a web app and a local Python server. Their last version is the release [`site-v1.0`](https://github.com/YoannAsl/dofus-utils/releases/tag/site-v1.0) ([ADR 18](docs/adr/0018-windows-app-only.md)).
 
 Design decisions are recorded in [`docs/adr/`](docs/adr). Code comments are banned; `node scripts/comments.mjs check` enforces it.
