@@ -36,11 +36,17 @@
                 </Button>
                 <StackPanel Margin="8,0" Visibility="{Binding HasShortMenu, ElementName=Shell, Converter={StaticResource VisibleWhenFalse}}">
                     <CheckBox Content="Surveiller l’hôtel de vente" IsChecked="{Binding IsWatching}" />
+                    <CheckBox Content="Suivre les chasses au trésor" IsChecked="{Binding IsFollowingHunts}" />
                     <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding WatchStatusText}" />
                 </StackPanel>
                 <ToggleButton HorizontalAlignment="Center" AutomationProperties.Name="Surveiller l’hôtel de vente" IsChecked="{Binding IsWatching}" Style="{StaticResource WatchToggle}" Visibility="{Binding HasShortMenu, ElementName=Shell, Converter={StaticResource VisibleWhenTrue}}">
                     <ToggleButton.ToolTip>
                         <TextBlock><Run Text="Surveiller l’hôtel de vente" /><LineBreak /><Run Text="{Binding WatchStatusText, Mode=OneWay}" /></TextBlock>
+                    </ToggleButton.ToolTip>
+                </ToggleButton>
+                <ToggleButton HorizontalAlignment="Center" AutomationProperties.Name="Suivre les chasses au trésor" IsChecked="{Binding IsFollowingHunts}" Style="{StaticResource HuntToggle}" Visibility="{Binding HasShortMenu, ElementName=Shell, Converter={StaticResource VisibleWhenTrue}}">
+                    <ToggleButton.ToolTip>
+                        <TextBlock><Run Text="Suivre les chasses au trésor" /><LineBreak /><Run Text="{Binding WatchStatusText, Mode=OneWay}" /></TextBlock>
                     </ToggleButton.ToolTip>
                 </ToggleButton>
             </StackPanel>

@@ -1,0 +1,97 @@
+<UserControl x:Class="AtelierDofus.App.Views.TreasureHuntPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="720" Margin="12,16,16,16" HorizontalAlignment="Stretch">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Chasse au trésor" />
+
+            <CheckBox Margin="0,16,0,0" Content="Suivre les chasses au trésor" IsChecked="{Binding DataContext.IsFollowingHunts, RelativeSource={RelativeSource AncestorType=Window}}" Visibility="{Binding DataContext.IsFollowingHunts, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleWhenFalse}}" />
+
+            <StackPanel Visibility="{Binding DataContext.IsFollowingHunts, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource VisibleWhenTrue}}">
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource Secondary}" Text="{Binding StepText}" Visibility="{Binding StepText, Converter={StaticResource VisibleWhenPresent}}" />
+
+                <Border Margin="0,16,0,0" Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <TextBlock AutomationProperties.LiveSetting="Polite" FontSize="16" FontWeight="SemiBold" Text="{Binding Heading}" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Secondary}" Text="{Binding Details}" Visibility="{Binding Details, Converter={StaticResource VisibleWhenPresent}}" />
+                        <WrapPanel Margin="0,12,0,0" Visibility="{Binding TravelCommand, Converter={StaticResource VisibleWhenPresent}}">
+                            <TextBox Margin="0,0,8,0" MinWidth="140" VerticalAlignment="Center" AutomationProperties.Name="Commande de voyage" FontFamily="Consolas" IsReadOnly="True" Text="{Binding TravelCommand, Mode=OneWay}" />
+                            <Button x:Name="CopyButton" Margin="0,0,12,0" Command="{Binding CopyAgainCommand}" Content="Copier" />
+                            <TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding CopyStatus}" />
+                        </WrapPanel>
+                        <StackPanel Margin="0,4,0,0" Visibility="{Binding IsCorrecting, Converter={StaticResource VisibleWhenTrue}}">
+                            <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" Text="{Binding CorrectionLabel}" TextWrapping="Wrap" Visibility="{Binding CorrectionLabel, Converter={StaticResource VisibleWhenPresent}}" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <ItemsControl AutomationProperties.Name="Positions proposées" Focusable="False" ItemsSource="{Binding SuggestedPositions}">
+                                    <ItemsControl.Style>
+                                        <Style TargetType="ItemsControl">
+                                            <Style.Triggers>
+                                                <Trigger Property="HasItems" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ItemsControl.Style>
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Margin="0,0,8,0" Command="{Binding DataContext.UseSuggestionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Content="{Binding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBox x:Name="CorrectionField" Width="110" Margin="0,0,8,0" AutomationProperties.Name="{Binding CorrectionName}" Text="{Binding CorrectionText, UpdateSourceTrigger=PropertyChanged}">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding UsePositionCommand}" />
+                                        <KeyBinding Key="Escape" Command="{Binding StopCorrectingCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                                <Button Margin="0,0,8,0" Command="{Binding UsePositionCommand}" Content="Utiliser" />
+                                <Button Command="{Binding StopCorrectingCommand}" Content="Fermer" />
+                            </WrapPanel>
+                            <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding CorrectionProblem}" TextWrapping="Wrap" Visibility="{Binding CorrectionProblem, Converter={StaticResource VisibleWhenPresent}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <ItemsControl x:Name="Clues" Margin="0,16,0,0" AutomationProperties.Name="Indices de l’étape" Focusable="False" ItemsSource="{Binding Lines}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border MinHeight="46" Padding="16,6" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                                <DockPanel>
+                                    <TextBlock Width="28" VerticalAlignment="Center" AutomationProperties.Name="{Binding ArrowText}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="{Binding Arrow}" />
+                                    <Button DockPanel.Dock="Right" Command="{Binding DataContext.CorrectCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Click="OnCorrect" Content="Corriger" AutomationProperties.Name="{Binding Name, StringFormat='Corriger la position de {0}'}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CanCorrect}" Value="False">
+                                                        <Setter Property="Visibility" Value="Hidden" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <TextBlock DockPanel.Dock="Right" Margin="12,0" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="{Binding PositionText}" />
+                                    <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

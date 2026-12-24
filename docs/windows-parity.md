@@ -236,3 +236,12 @@ Everything the site does, read from its code, and where it stands in the Windows
 - The site shows one capture at a time. The app keeps every capture to check, the latest first, even after a restart.
 - An import that is not valid changes nothing in the app and says why.
 - As on the site, the export leaves out the craft list, smithmagic sessions and stables. The daily backups hold everything.
+
+## Treasure hunts (app only)
+
+- [x] The « CHASSE LÉGENDAIRE » panel is read wherever it is, and `/travel x y` for the next clue is copied once ([ADR 17](adr/0017-treasure-hunt-helper.md)).
+- [x] The overlay and the « Chasse au trésor » page show the clue, distance, direction and target, and can copy again.
+- [x] Any found clue can have its position corrected.
+- [x] DofusDB answers are kept on disk and reused without network.
+- `TreasureHuntTests` reads crops of real panels with Windows OCR, and covers the chain, the clipboard, doubtful readings and the kept answers.
+- Not checked: a hunt followed live in the game, and the look of a failed attempt.
