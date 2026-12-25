@@ -48,6 +48,14 @@ public sealed class FrameMotion
         }
     }
 
+    public void MarkAsChanged(PixelRect area)
+    {
+        for (var tile = 0; tile < waitingToBeRead.Length; tile++)
+        {
+            if (TileBounds(tile).Intersects(area)) changedNow[tile] = waitingToBeRead[tile] = true;
+        }
+    }
+
     private void StartOver(PixelImage frame)
     {
         (width, height) = (frame.Width, frame.Height);
