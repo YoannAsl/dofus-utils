@@ -10,6 +10,7 @@ using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Ocr;
 using AtelierDofus.Core.Storage;
+using AtelierDofus.Core.Text;
 
 namespace AtelierDofus.Tests;
 
@@ -55,6 +56,33 @@ public sealed class ReviewPanelTests : IDisposable
         Assert.Equal(("3 442 288", "Enregistrer"), (panel.PriceText, panel.SaveLabel));
         panel.SaveCommand.Execute(null);
         Assert.Equal(3_442_288, prices.Get(289));
+    }
+
+    [Fact]
+    public async Task Choosing_the_item_keeps_a_typed_price()
+    {
+        await FailAsync(7000, [new(1, 288)]);
+        var panel = new ReviewsViewModel(capture, matcher, new()) { PriceText = "300" };
+
+        panel.SelectedItem = Wheat;
+        Assert.Equal("300", panel.PriceText);
+
+        panel.PriceText = "";
+        panel.SelectedItem = Wheat with { Name = "Blé bis" };
+        Assert.Equal("288", panel.PriceText);
+    }
+
+    [Fact]
+    public async Task The_offered_price_follows_the_item_even_once_it_is_spaced()
+    {
+        await FailAsync(null, [new(1, 7288), new(10, 50_000)], AuctionWarning.QuantitiesAssumed);
+        var panel = new ReviewsViewModel(capture, matcher, new());
+        var offered = long.Parse(panel.PriceText);
+        Assert.NotEqual(7288, offered);
+
+        panel.PriceText = French.Number(offered);
+        panel.SelectedItem = GameData.BreedingFuels[0].ToItem();
+        Assert.Equal("7288", panel.PriceText);
     }
 
     [Fact]
