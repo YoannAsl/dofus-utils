@@ -24,13 +24,15 @@ public sealed class TrackingTests : IDisposable
     private readonly TradeLog log;
     private readonly SmithmagicSessionStore sessions;
     private readonly GameSaleStore sales;
-    private readonly DofusDbClient dofusDb = new FakeDofusDb((7, "anneau brule", "Anneau Brûlé")).Client();
+    private readonly FakeDofusDb catalogue = new((7, "anneau brule", "Anneau Brûlé"));
+    private readonly DofusDbClient dofusDb;
     private readonly Notifications notifications = new();
     private readonly RecorderViewModel recorder;
     private readonly TrackingViewModel page;
 
     public TrackingTests()
     {
+        dofusDb = catalogue.Client();
         database = data.Open(clock);
         prices = new(database, clock);
         log = new(database, prices);
@@ -276,6 +278,34 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public async Task An_exact_known_name_wins_over_a_look_alike_in_the_log()
+    {
+        log.Save(ALookAlike);
+        log.Save(ACraft("exact", 500));
+
+        Assert.Equal((7L, 0), (await RecognisedAsync("ANNEAU BRULÉ"), catalogue.Requests));
+    }
+
+    [Fact]
+    public async Task A_look_alike_in_the_log_gives_way_to_the_exact_name_on_DofusDb()
+    {
+        log.Save(ALookAlike);
+
+        Assert.Equal((7L, 1), (await RecognisedAsync("ANNEAU BRULÉ"), catalogue.Requests));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_misread_name_falls_back_on_the_log(bool isOffline)
+    {
+        catalogue.IsOffline = isOffline;
+        log.Save(ACraft("known", 500));
+
+        Assert.Equal((7L, 1), (await RecognisedAsync("ANNEAU BRULX"), catalogue.Requests));
+    }
+
+    [Fact]
     public async Task A_saved_smithmagic_resumes_with_its_frozen_prices()
     {
         log.Save(new Trade("fm", "2026-11-30T10:00:00.000Z", TradeKind.Smithmagic, 7, "Anneau Brûlé", 70, 60, 1, 60, 0, [new(VitalityRune, 3, 20)]));
@@ -394,8 +424,18 @@ public sealed class TrackingTests : IDisposable
 
     private static Trade ACraft(string id, long amount) => new(id, "2026-11-30T10:00:00.000Z", TradeKind.Craft, 7, "Anneau Brûlé", 70, 60, 1, amount, 0, []);
 
-    private static ForgeUpdate Seen(int stock) =>
-        new(ForgeStatus.Watching, new("ANNEAU BRULÉ", null, [new(71, 100, 43, false, "Vitalité", "43 Vitalité") { Stock = [stock, 0, 0] }]));
+    private static Trade ALookAlike => ACraft("look-alike", 500) with { Date = "2026-12-01T10:00:00.000Z", ItemId = 8, ItemName = "Anneau Brulo" };
+
+    private async Task<long?> RecognisedAsync(string name)
+    {
+        recorder.StartCommand.Execute(null);
+        for (var stock = 100; stock > 95; stock--) await recorder.Handle(Seen(stock, name));
+        for (var wait = 0; wait < 100 && sessions.All[0].Item is null; wait++) await Task.Delay(20);
+        return Assert.Single(sessions.All).Item?.Id;
+    }
+
+    private static ForgeUpdate Seen(int stock, string name = "ANNEAU BRULÉ") =>
+        new(ForgeStatus.Watching, new(name, null, [new(71, 100, 43, false, "Vitalité", "43 Vitalité") { Stock = [stock, 0, 0] }]));
 
     private sealed class NoForgeWatch : IForgeWatch
     {

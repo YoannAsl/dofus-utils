@@ -28,7 +28,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 ### Smithmagic recorder
 
 - [x] Start and stop; status of the reading; item in the forge; warning when the stocks cannot be read.
-- [x] Optional item chosen before starting; otherwise recognised by its ranges, then its name, a known craft first.
+- [x] Optional item chosen before starting; otherwise recognised by the exact name of a known craft, then on DofusDB by its ranges and its name, then by the close name of a known craft.
 - [x] Counts runes from the fall of their stocks, with the rules of ADR 10.
 - [x] Sessions kept until saved or removed: change the item, correct a quantity, add a rune by hand (transcendence included), set missing prices.
 - [x] Remove a session with undo, resume it, save it as a smithmagic entry with frozen prices.
