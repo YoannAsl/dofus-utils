@@ -67,9 +67,9 @@ public partial class MainWindow : Window
     private Task ReadImagesAsync(IEnumerable<PixelImage> images)
     {
         var page = ((ShellViewModel)DataContext).Current.Page;
-        if (page is IReadsSeveralImages { ReadsImagesNow: true } several) return several.ReadImagesAsync(images);
+        if (page is BreedingViewModel { ReadsImagesNow: true } breeding) return breeding.ReadImagesAsync(images);
         if (images.FirstOrDefault() is not { } image) return Task.CompletedTask;
-        return page is IReadsImages single ? single.ReadImageAsync(image) : coordinator.ReadImageAsync(image);
+        return page is ShatterCalculatorViewModel calculator ? calculator.ReadImageAsync(image) : coordinator.ReadImageAsync(image);
     }
 
     protected override void OnPreviewDragOver(DragEventArgs e)

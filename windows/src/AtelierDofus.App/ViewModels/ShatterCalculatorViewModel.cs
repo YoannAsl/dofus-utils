@@ -17,7 +17,7 @@ public sealed record ShatterNote(GameItem Item, long? UnitCost, double? Coeffici
 
 public sealed record FocusChoice(ShatterLineViewModel? Line, string Label);
 
-public sealed partial class ShatterCalculatorViewModel : ObservableObject, IReadsImages
+public sealed partial class ShatterCalculatorViewModel : ObservableObject
 {
     private const double UsualCoefficient = 100;
     private const int RankedOptions = 3;
