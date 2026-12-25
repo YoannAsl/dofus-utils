@@ -33,6 +33,19 @@ $env:ATELIER_CATALOGUE = "$env:LOCALAPPDATA\AtelierDofus\catalogue-objets.json"
 dotnet test windows -c Release --logger "console;verbosity=detailed" --filter whole_catalogue
 ```
 
+## Screenshots
+
+`windows/tools/AtelierDofus.Screenshots` runs the app on a hidden desktop, does the steps you list and saves pictures. It never uses your screen, mouse, keyboard or clipboard, and it refuses the real data folder.
+
+```powershell
+dotnet build windows/tools/AtelierDofus.Screenshots
+windows/tools/AtelierDofus.Screenshots/bin/Debug/net10.0-windows10.0.19041.0/AtelierDofus.Screenshots.exe --data-dir C:\Temp\atelier-test --out C:\Temp\captures "theme dark" "page Suivi des objets" "press Historique" "shot historique" "theme light" "shot historique-clair"
+```
+
+Run it without arguments to list the steps. It waits until the page has finished loading and moving before each step, so do not add pauses. A step that fails is named on the console, and the exit code is not 0. Put the pages, sizes and themes you need in one run, because starting the app takes most of a short run.
+
+A picture shows the window without its title bar. Its text has slightly more contrast than on screen, so check a faint colour in the real app. System dialogs, such as the one that confirms a deletion, are not drawn: a step that opens one fails.
+
 ## Publish
 
 ```powershell
