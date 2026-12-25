@@ -192,6 +192,23 @@ public sealed class ShatterCalculatorTests : IDisposable
         Assert.Equal("Jets lus sur la capture. 1 exo ajouté. Non lu : Vitalité. Vérifie ce jet.", page.Status);
     }
 
+    [Theory]
+    [InlineData("60", "70", "50")]
+    [InlineData("20", "10", "30")]
+    public async Task A_captured_jet_outside_its_range_changes_only_when_it_is_typed(string captured, string typed, string limited)
+    {
+        screen.Lines = ["Anneau Brûlé", "Niveau 60", $"{captured} Vitalité", "5 Force"];
+        await page.ReadImageAsync(new PixelImage(10, 10));
+        var line = page.Lines[0];
+
+        line.FinishJetCommand.Execute(null);
+        Assert.Equal((captured, long.Parse(captured)), (line.JetText, line.Line.Jet));
+
+        line.JetText = typed;
+        line.FinishJetCommand.Execute(null);
+        Assert.Equal((limited, long.Parse(limited)), (line.JetText, line.Line.Jet));
+    }
+
     [Fact]
     public async Task An_unknown_capture_keeps_its_jets_for_the_item_picked_next()
     {
@@ -200,5 +217,52 @@ public sealed class ShatterCalculatorTests : IDisposable
         Assert.StartsWith("« Bague Perdue » non reconnu.", page.Status);
         page.Picker.PickCommand.Execute(Ring);
         Assert.Equal("12", page.Lines[1].JetText);
+    }
+
+    [Fact]
+    public async Task A_capture_waits_for_its_item_while_DofusDb_is_down()
+    {
+        await CaptureWhileTheItemIsUnavailableAsync();
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("Objet indisponible sur DofusDB. Réessaie.", page.Status);
+
+        dofusDb.FailsAfter = null;
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("12", page.Lines[1].JetText);
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("5", page.Lines[1].JetText);
+    }
+
+    [Fact]
+    public async Task A_capture_that_failed_is_not_applied_to_another_item()
+    {
+        dofusDb.Effects[8] = dofusDb.Effects[7];
+        await CaptureWhileTheItemIsUnavailableAsync();
+
+        dofusDb.FailsAfter = null;
+        page.Picker.PickCommand.Execute(new GameItem(8, "Anneau Brisé"));
+        Assert.Equal("5", page.Lines[1].JetText);
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("5", page.Lines[1].JetText);
+    }
+
+    [Fact]
+    public async Task A_new_capture_replaces_the_one_that_failed()
+    {
+        await CaptureWhileTheItemIsUnavailableAsync();
+
+        dofusDb.FailsAfter = null;
+        screen.Lines = ["Rien à lire"];
+        await page.ReadImageAsync(new PixelImage(10, 10));
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("5", page.Lines[1].JetText);
+    }
+
+    private async Task CaptureWhileTheItemIsUnavailableAsync()
+    {
+        screen.Lines = ["Anneau Brûlé", "Niveau 60", "12 Force"];
+        dofusDb.FailsAfter = dofusDb.Requests + 1;
+        await page.ReadImageAsync(new PixelImage(10, 10));
+        Assert.Equal("Objet indisponible sur DofusDB. Réessaie.", page.Status);
     }
 }

@@ -13,6 +13,32 @@ public sealed class StorageTests : IDisposable
     public void Dispose() => data.Dispose();
 
     [Fact]
+    public void A_known_type_name_survives_an_item_seen_without_it()
+    {
+        var wheat = new GameItem(289, "Blé", 1, 34, "Céréale");
+        using (var database = data.Open())
+        {
+            var items = new KnownItemStore(database);
+            items.Remember([wheat]);
+            items.Remember([wheat with { Level = 2, TypeName = null }]);
+            Assert.Equal(wheat with { Level = 2 }, items.Find(289));
+        }
+
+        using var reopened = data.Open();
+        Assert.Equal(wheat with { Level = 2 }, new KnownItemStore(reopened).Find(289));
+    }
+
+    [Fact]
+    public void An_item_that_changes_type_does_not_keep_the_name_of_the_old_one()
+    {
+        using var database = data.Open();
+        var items = new KnownItemStore(database);
+        items.Remember([new(289, "Blé", 1, 34, "Céréale")]);
+        items.Remember([new(289, "Blé", 1, 35)]);
+        Assert.Null(items.Find(289)!.TypeName);
+    }
+
+    [Fact]
     public void Keeps_prices_items_and_settings_between_runs()
     {
         var wheat = new GameItem(289, "Blé", 1, 34, "Céréale", false, "https://api.dofusdb.fr/img/items/34009.png");

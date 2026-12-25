@@ -13,6 +13,7 @@ public sealed partial class ShatterLineViewModel : ObservableObject
     private readonly Action changed;
     private ShatterLine line;
     private bool isTyping;
+    private string shownJet = "";
 
     public ShatterLineViewModel(ShatterLine line, bool isUnread, PriceBook book, Action changed)
     {
@@ -111,7 +112,10 @@ public sealed partial class ShatterLineViewModel : ObservableObject
     private void Increase() => Step(1);
 
     [RelayCommand]
-    private void FinishJet() => ShowJet(line.Clamp(JetText.Trim().Length == 0 ? line.Jet : Typed(JetText) ?? 0));
+    private void FinishJet()
+    {
+        if (JetText != shownJet) ShowJet(line.Clamp(JetText.Trim().Length == 0 ? line.Jet : Typed(JetText) ?? 0));
+    }
 
     partial void OnJetTextChanged(string value)
     {
@@ -129,7 +133,7 @@ public sealed partial class ShatterLineViewModel : ObservableObject
     private void ShowJet(long jet)
     {
         isTyping = true;
-        JetText = Signed(jet).ToString(CultureInfo.InvariantCulture);
+        JetText = shownJet = Signed(jet).ToString(CultureInfo.InvariantCulture);
         isTyping = false;
         if (jet != line.Jet) Line = line with { Jet = jet };
     }

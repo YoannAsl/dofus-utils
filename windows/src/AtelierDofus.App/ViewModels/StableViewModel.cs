@@ -50,12 +50,16 @@ public sealed class ObtainedGenerationViewModel(IGrouping<int, MountColour> gene
 
 public sealed partial class StableViewModel : ObservableObject
 {
+    private static readonly CaptureReport NothingRead = new(0, 0, [], []);
+
     private readonly MountFamily family;
     private readonly StableStore store;
     private readonly IScreenTextReader reader;
     private readonly Notifications notifications;
     private readonly Action planReady;
     private readonly SemaphoreSlim oneBatchAtATime = new(1, 1);
+    private int batchesToRead;
+    private CaptureReport earlierBatches = NothingRead;
     private CancellationTokenSource? planning;
     private Stable stable;
     private HashSet<string> obtained;
@@ -158,23 +162,22 @@ public sealed partial class StableViewModel : ObservableObject
 
     public async Task ReadImagesAsync(IEnumerable<PixelImage> images)
     {
+        if (batchesToRead++ == 0)
+        {
+            earlierBatches = NothingRead;
+            (Problem, CorrectedText, UnreadableText) = (null, null, null);
+        }
         await oneBatchAtATime.WaitAsync();
-        var (added, read) = (0, 0);
-        List<NameCorrection> corrected = [];
-        List<string> unreadable = [];
-        (Problem, CorrectedText, UnreadableText) = (null, null, null);
+        var batch = NothingRead;
         CaptureStatus = "Lecture de la capture…";
         try
         {
             foreach (var image in images)
             {
                 var capture = await StableCapture.ReadAsync(reader, image, family);
-                read++;
                 if (capture.Names.Count > 0) store.AddNames(family, capture.Names);
-                added += capture.Names.Count;
-                corrected.AddRange(capture.Corrected);
-                unreadable.AddRange(capture.Unreadable);
-                CaptureStatus = $"Lecture des captures… {BreedingText.Counted(added, "monture ajoutée", "montures ajoutées")}.";
+                batch = batch.And(new(1, capture.Names.Count, capture.Corrected, capture.Unreadable));
+                CaptureStatus = $"Lecture des captures… {BreedingText.Counted(earlierBatches.Added + batch.Added, "monture ajoutée", "montures ajoutées")}.";
             }
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -185,11 +188,17 @@ public sealed partial class StableViewModel : ObservableObject
         finally
         {
             reader.ReleaseBuffers();
+            Show(earlierBatches = earlierBatches.And(batch));
+            batchesToRead--;
             oneBatchAtATime.Release();
         }
-        CaptureStatus = added > 0 ? $"{BreedingText.Counted(added, "monture ajoutée", "montures ajoutées")}." : read > 0 ? "Aucun nom de monture lu sur cette capture." : null;
-        CorrectedText = corrected.Count > 0 ? $"Corrigés, à vérifier : {string.Join("   ", corrected.Select(name => $"{name.From} → {name.To}"))}" : null;
-        UnreadableText = unreadable.Count > 0 ? $"Illisibles, à ajouter à la main : {string.Join(", ", unreadable)}" : null;
+    }
+
+    private void Show(CaptureReport report)
+    {
+        CaptureStatus = report.Added > 0 ? $"{BreedingText.Counted(report.Added, "monture ajoutée", "montures ajoutées")}." : report.Read > 0 ? "Aucun nom de monture lu sur cette capture." : null;
+        CorrectedText = report.Corrected.Count > 0 ? $"Corrigés, à vérifier : {string.Join("   ", report.Corrected.Select(name => $"{name.From} → {name.To}"))}" : null;
+        UnreadableText = report.Unreadable.Count > 0 ? $"Illisibles, à ajouter à la main : {string.Join(", ", report.Unreadable)}" : null;
     }
 
     [RelayCommand(CanExecute = nameof(HasNames), AllowConcurrentExecutions = true)]
@@ -233,6 +242,7 @@ public sealed partial class StableViewModel : ObservableObject
         planning?.Cancel();
         var cleared = stable;
         store.Clear(family);
+        earlierBatches = NothingRead;
         (CaptureStatus, CorrectedText, UnreadableText, Problem) = (null, null, null, null);
         notifications.Show($"Étable vidée · {family.Label}", () => store.PutBack(family, cleared));
     }
@@ -253,5 +263,10 @@ public sealed partial class StableViewModel : ObservableObject
         }
         foreach (var name in new[] { nameof(IsForGenetons), nameof(IsForSuccess), nameof(AvoidsObtained), nameof(MissingText) }) OnPropertyChanged(name);
         ClearCommand.NotifyCanExecuteChanged();
+    }
+
+    private sealed record CaptureReport(int Read, int Added, IReadOnlyList<NameCorrection> Corrected, IReadOnlyList<string> Unreadable)
+    {
+        public CaptureReport And(CaptureReport next) => new(Read + next.Read, Added + next.Added, [.. Corrected, .. next.Corrected], [.. Unreadable, .. next.Unreadable]);
     }
 }

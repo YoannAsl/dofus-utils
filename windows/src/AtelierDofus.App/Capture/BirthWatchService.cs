@@ -106,9 +106,9 @@ public sealed partial class BirthWatchService : IBirthWatch
         }
     }
 
-    private async Task WatchAsync(Task previous, IBirthWatchListener watching, CancellationToken cancellation)
+    internal async Task WatchAsync(Task previous, IBirthWatchListener watching, CancellationToken cancellation)
     {
-        await previous;
+        await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         using var grabber = new ScreenGrabber();
         var last = BirthWatchStatus.Starting;
         try
@@ -117,16 +117,25 @@ public sealed partial class BirthWatchService : IBirthWatch
             {
                 var started = Stopwatch.GetTimestamp();
                 var (status, births) = await LookAsync(grabber, cancellation);
-                if (status != last || births.Count > 0)
+                var hasFailed = status == BirthWatchStatus.Failing;
+                try
                 {
-                    await dispatcher.InvokeAsync(() =>
+                    if (status != last || births.Count > 0)
                     {
-                        watching.ShowStatus(status);
-                        foreach (var birth in births) watching.NoteBirth(birth);
-                    }, DispatcherPriority.Normal, cancellation);
+                        await dispatcher.InvokeAsync(() =>
+                        {
+                            watching.ShowStatus(status);
+                            foreach (var birth in births) watching.NoteBirth(birth);
+                        }, DispatcherPriority.Normal, cancellation);
+                    }
+                    last = status;
                 }
-                last = status;
-                var pause = (status == BirthWatchStatus.Failing ? PauseAfterFailure : LookInterval) - Stopwatch.GetElapsedTime(started);
+                catch (Exception error) when (error is not OperationCanceledException || !cancellation.IsCancellationRequested)
+                {
+                    Trace.TraceError($"Naissances : {error}");
+                    hasFailed = true;
+                }
+                var pause = (hasFailed ? PauseAfterFailure : LookInterval) - Stopwatch.GetElapsedTime(started);
                 if (pause > TimeSpan.Zero) await Task.Delay(pause, cancellation);
             }
         }

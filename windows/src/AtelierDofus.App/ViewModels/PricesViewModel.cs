@@ -31,6 +31,7 @@ public sealed partial class PricesViewModel : ObservableObject
     private readonly Action<GameItem, long?> noteSale;
     private readonly DispatcherTimer passingTime = new() { Interval = TimeSpan.FromMinutes(1) };
     private IReadOnlyList<ItemType> itemTypes = [];
+    private Task<IReadOnlyList<ItemType>>? typesForSavedPrices;
     private CancellationTokenSource? loading;
 
     public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, CraftListStore crafts, Notifications notifications, TradeLog log, Action<GameItem, bool> openShatter, Action<GameItem, long?> noteSale)
@@ -282,7 +283,21 @@ public sealed partial class PricesViewModel : ObservableObject
             cancellation.ThrowIfCancellationRequested();
             ShowSavedPrices();
         }
+        if (itemTypes.Count == 0 && Rows.Any(row => row.Item is { TypeName: null, TypeId: not null })) await NameTypesAsync(cancellation);
         await LoadCraftCostsAsync(cancellation);
+    }
+
+    private async Task NameTypesAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            itemTypes = await (typesForSavedPrices ??= catalog.GetItemTypesAsync(CancellationToken.None)).WaitAsync(cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            ShowSavedPrices();
+        }
+        catch (HttpRequestException)
+        {
+        }
     }
 
     private void ShowSavedPrices()
@@ -293,7 +308,8 @@ public sealed partial class PricesViewModel : ObservableObject
             .Select(id => knownItems.Find(id) ?? new GameItem((int)id, GameItem.FallbackName(id)))
             .Where(item => GameText.Normalize(item.Name).Contains(wanted, StringComparison.Ordinal) || $"{item.Id}" == wanted)
             .OrderBy(item => item.Name, StringComparer.Create(French.Culture, ignoreCase: true));
-        Show(items, item => item.TypeName ?? "–");
+        var typeNames = itemTypes.ToDictionary(type => type.Id, type => type.Name);
+        Show(items, item => item.TypeName ?? (item.TypeId is { } typeId ? typeNames.GetValueOrDefault(typeId) : null) ?? "–");
         Status = $"{French.Number(Rows.Count)} prix {French.Plural(Rows.Count, "enregistré")}";
         EmptyMessage = Rows.Count > 0 ? null
             : prices.All.Count > 0 ? "Aucun prix enregistré pour cette recherche."

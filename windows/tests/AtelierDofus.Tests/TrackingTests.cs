@@ -242,6 +242,32 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public void Choosing_the_shattered_item_keeps_a_typed_unit_cost()
+    {
+        prices.Set(Ring.Id, 500);
+        page.Shatter.UnitCost = "1234";
+        page.Shatter.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("1234", page.Shatter.UnitCost);
+
+        page.Shatter.ClearCommand.Execute(null);
+        page.Shatter.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("500", page.Shatter.UnitCost);
+    }
+
+    [Fact]
+    public void A_unit_cost_filled_for_an_item_gives_way_to_the_one_of_the_next_item()
+    {
+        prices.Set(Ring.Id, 500);
+        prices.Set(8, 700);
+        page.Shatter.Picker.PickCommand.Execute(Ring);
+        page.Shatter.Picker.PickCommand.Execute(new GameItem(8, "Anneau Brisé"));
+        Assert.Equal("700", page.Shatter.UnitCost);
+
+        page.Shatter.Picker.PickCommand.Execute(new GameItem(9, "Anneau Perdu"));
+        Assert.Equal("", page.Shatter.UnitCost);
+    }
+
+    [Fact]
     public void A_rune_typed_without_its_prefix_is_understood_and_an_unknown_one_is_named()
     {
         page.Shatter.Start(Ring, 1, 0);
@@ -303,6 +329,42 @@ public sealed class TrackingTests : IDisposable
         log.Save(ACraft("known", 500));
 
         Assert.Equal((7L, 1), (await RecognisedAsync("ANNEAU BRULX"), catalogue.Requests));
+    }
+
+    [Fact]
+    public async Task An_item_not_found_while_DofusDb_was_down_is_looked_up_again_later()
+    {
+        catalogue.IsOffline = true;
+        recorder.StartCommand.Execute(null);
+        await recorder.Handle(Seen(100));
+        await recorder.Handle(Seen(99));
+        Assert.Equal((null, 1), (sessions.All[0].Item, catalogue.Requests));
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await recorder.Handle(Seen(98));
+        Assert.Equal(2, catalogue.Requests);
+
+        catalogue.IsOffline = false;
+        clock.Advance(TimeSpan.FromSeconds(29));
+        await recorder.Handle(Seen(97));
+        Assert.Equal(2, catalogue.Requests);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await recorder.Handle(Seen(96));
+        for (var wait = 0; wait < 100 && sessions.All[0].Item is null; wait++) await Task.Delay(20);
+        Assert.Equal((7L, 3), (sessions.All[0].Item?.Id, catalogue.Requests));
+    }
+
+    [Fact]
+    public async Task An_item_DofusDb_does_not_know_is_looked_up_once()
+    {
+        recorder.StartCommand.Execute(null);
+        for (var stock = 100; stock > 95; stock--)
+        {
+            await recorder.Handle(Seen(stock, "BAGUE PERDUE"));
+            clock.Advance(TimeSpan.FromMinutes(1));
+        }
+        Assert.Equal((null, 1), (sessions.All[0].Item, catalogue.Requests));
     }
 
     [Fact]

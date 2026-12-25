@@ -85,6 +85,33 @@ public sealed class PricesPageTests : IDisposable
         Assert.Null(page.EmptyMessage);
     }
 
+    [Fact]
+    public async Task Items_priced_from_the_game_show_their_type_with_one_request_in_all()
+    {
+        dofusDb.TypeNames[33] = "Pain";
+        knownItems.Remember([new(500, "Pain au Blé", 10, TypeId: 33), new(501, "Pain aux Noix", 20, TypeId: 33)]);
+        prices.Set(289, 10);
+        Assert.Equal(0, dofusDb.TypeRequests);
+
+        prices.Set(500, 10);
+        await WaitFor(() => page.Rows.Any(row => row.TypeName == "Pain"));
+        prices.Set(501, 10);
+        await WaitFor(() => page.Rows.Count(row => row.TypeName == "Pain") == 2);
+        Assert.Equal(1, dofusDb.TypeRequests);
+    }
+
+    [Fact]
+    public void Offline_the_saved_prices_stay_and_the_types_are_asked_for_once()
+    {
+        dofusDb.IsOffline = true;
+        knownItems.Remember([new(500, "Pain au Blé", 10, TypeId: 33), new(501, "Pain aux Noix", 20, TypeId: 33)]);
+        prices.Set(500, 10);
+        prices.Set(501, 10);
+
+        Assert.Equal(["–", "–"], page.Rows.Select(row => row.TypeName));
+        Assert.Equal((false, 1), (page.HasFailed, dofusDb.TypeRequests));
+    }
+
     [Theory]
     [InlineData(0.5, "à l’instant")]
     [InlineData(59, "il y a 59 min")]

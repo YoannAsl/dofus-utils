@@ -20,6 +20,8 @@ public sealed partial class ReviewsViewModel : ObservableObject
     private readonly Notifications notifications;
     private CancellationTokenSource? search;
     private bool? isReducedByHand;
+    private bool isOffering;
+    private bool isPriceTyped;
 
     public ReviewsViewModel(PriceCapture capture, MarketItemMatcher matcher, Notifications notifications)
     {
@@ -83,13 +85,18 @@ public sealed partial class ReviewsViewModel : ObservableObject
 
     partial void OnSelectedItemChanged(GameItem? value)
     {
-        if (value is not null && Review is { Reading.HasUnreadPrices: false }) OfferPrice();
+        if (value is not null && !isPriceTyped && Review is { Reading.HasUnreadPrices: false }) OfferPrice();
+    }
+
+    partial void OnPriceTextChanged(string oldValue, string newValue)
+    {
+        var isOnlySpaced = PriceRules.Parse(newValue) is { } price && price == PriceRules.Parse(oldValue);
+        if (!isOffering && !isOnlySpaced) isPriceTyped = newValue.Trim().Length > 0;
     }
 
     partial void OnSearchTextChanged(string value)
     {
         search?.Cancel();
-        if (value == Review?.Reading.ItemName) return;
         search = new();
         _ = SearchAsync(value, TypingPause, search.Token);
     }
@@ -142,11 +149,11 @@ public sealed partial class ReviewsViewModel : ObservableObject
             return;
         }
         if (next is null) ForgetAnOpeningByHand();
-        search?.Cancel();
         Review = next;
         SearchStatus = null;
         Preview = next is not null && capture.LoadImage(next) is { } image ? ImageConversion.ToBitmap(image) : null;
         SearchText = next?.Reading.ItemName ?? "";
+        search?.Cancel();
         Suggestions = [];
         SelectedItem = null;
         OfferPrice();
@@ -155,7 +162,12 @@ public sealed partial class ReviewsViewModel : ObservableObject
         _ = SuggestAsync(next, search.Token);
     }
 
-    private void OfferPrice() => PriceText = OfferedPrice?.ToString() ?? "";
+    private void OfferPrice()
+    {
+        isOffering = true;
+        PriceText = OfferedPrice?.ToString() ?? "";
+        isOffering = isPriceTyped = false;
+    }
 
     private async Task SuggestAsync(CaptureReview review, CancellationToken cancellation)
     {
@@ -186,7 +198,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
         }
         catch (System.Net.Http.HttpRequestException)
         {
-            SearchStatus = "Catalogue DofusDB indisponible.";
+            if (!cancellation.IsCancellationRequested) SearchStatus = "Catalogue DofusDB indisponible.";
         }
     }
 }
