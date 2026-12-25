@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using AtelierDofus.App.Capture;
 using AtelierDofus.App.Platform;
@@ -100,8 +100,8 @@ public partial class MainWindow : Window
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        var pastesImage = e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && Clipboard.ContainsImage() && !Clipboard.ContainsText();
-        if (!pastesImage || Clipboard.GetImage() is not { } image) return;
+        if (e.Key != Key.V || Keyboard.Modifiers != ModifierKeys.Control) return;
+        if (ClipboardImage.Paste(ClipboardImage.Read, Keyboard.FocusedElement is TextBoxBase, ((ShellViewModel)DataContext).Notifications) is not { } image) return;
         e.Handled = true;
         _ = ReadImagesAsync([ImageConversion.FromBitmap(image)]);
     }
