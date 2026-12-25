@@ -82,6 +82,42 @@ public sealed class StablePageTests : IDisposable
     }
 
     [Fact]
+    public async Task Captures_queued_behind_others_share_their_report_and_the_next_ones_start_clean()
+    {
+        await ReadTwoBatchesAsync();
+        Assert.Equal(("2 montures ajoutées.", "Corrigés, à vérifier : MP0POSAUVSAUV → MPOPOSAUVSAUV", "Illisibles, à ajouter à la main : MXXXXSAUVSAUV"), (page.Stable.CaptureStatus, page.Stable.CorrectedText, page.Stable.UnreadableText));
+
+        await page.ReadImagesAsync([Picture]);
+        Assert.Equal(("1 monture ajoutée.", null, null), (page.Stable.CaptureStatus, page.Stable.CorrectedText, page.Stable.UnreadableText));
+    }
+
+    [Fact]
+    public async Task A_batch_that_failed_still_says_so_after_the_one_queued_behind_it()
+    {
+        await ReadTwoBatchesAsync(Broken());
+        Assert.Equal(("Lecture impossible : fichier illisible", "2 montures ajoutées."), (page.Stable.Problem, page.Stable.CaptureStatus));
+
+        static IEnumerable<PixelImage> Broken()
+        {
+            yield return Picture;
+            throw new InvalidOperationException("fichier illisible");
+        }
+    }
+
+    [Fact]
+    public async Task Emptying_the_stable_forgets_the_report_of_the_captures_read_before()
+    {
+        await ReadTwoBatchesAsync(secondBatch: EmptyTheStableFirst());
+        Assert.Equal(("1 monture ajoutée.", null, null), (page.Stable.CaptureStatus, page.Stable.CorrectedText, page.Stable.UnreadableText));
+
+        IEnumerable<PixelImage> EmptyTheStableFirst()
+        {
+            page.Stable.ClearCommand.Execute(null);
+            yield return Picture;
+        }
+    }
+
+    [Fact]
     public async Task A_capture_that_cannot_be_read_keeps_the_names()
     {
         page.Stable.Draft = "MPOPOSAUVSAUV";
@@ -343,6 +379,19 @@ public sealed class StablePageTests : IDisposable
     [InlineData(0x77, false, false, true, null)]
     [InlineData(0x77, true, false, false, null)]
     public void Only_the_queue_keys_are_followed(int key, bool control, bool shift, bool alt, GameKey? expected) => Assert.Equal(expected, GameKeyboard.ActionOf(key, control, shift, alt));
+
+    private async Task ReadTwoBatchesAsync(IEnumerable<PixelImage>? firstBatch = null, IEnumerable<PixelImage>? secondBatch = null)
+    {
+        var ready = new TaskCompletionSource();
+        screen.Answers = ready.Task;
+        var first = page.ReadImagesAsync(firstBatch ?? [Picture]);
+        var second = page.ReadImagesAsync(secondBatch ?? [Picture]);
+        screen.Next.Enqueue(["MP0POSAUVSAUV GEN. 5", "MXXXXSAUVSAUV GEN. 1"]);
+        screen.Next.Enqueue(["MP0POSAUVSAUV GEN. 5", "MXXXXSAUVSAUV GEN. 1"]);
+        screen.Next.Enqueue(["FAMAMSAUVSAUV GEN. 1"]);
+        ready.SetResult();
+        await Task.WhenAll(first, second);
+    }
 
     private async Task ListenToOneCouple()
     {
