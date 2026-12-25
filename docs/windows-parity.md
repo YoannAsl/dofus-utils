@@ -231,7 +231,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Export, import and clear prices.
 - [x] Light, dark or system theme.
 - [x] Prices, log, coefficients, craft list, smithmagic sessions and stables stored in one database ([ADR 13](adr/0013-shared-data.md), [ADR 14](adr/0014-shared-work-in-progress.md)).
-- [x] Changes made to the database by another program picked up while the app runs.
+- Changes made to the database by another program are not picked up while the app runs. Only one app at a time uses a data folder.
 - ShareX import is not needed: the app reads the screen itself.
 
 ### Differences

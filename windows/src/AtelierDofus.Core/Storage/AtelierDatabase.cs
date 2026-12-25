@@ -63,8 +63,6 @@ public sealed class AtelierDatabase : IDisposable
         transaction.Commit();
     }
 
-    public long ExternalChanges() => Query("PRAGMA data_version", row => row.GetInt64(0)).Single();
-
     public int Execute(string sql, params (string Name, object? Value)[] parameters)
     {
         using var command = Command(sql, parameters);

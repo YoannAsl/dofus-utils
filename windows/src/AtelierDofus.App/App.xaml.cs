@@ -79,7 +79,6 @@ public partial class App : Application
         var crafts = new CraftListStore(database);
         var stables = new StableStore(database);
         var gameSales = new GameSaleStore(database, log);
-        Own(new SharedDataWatch(prices, log, gameSales, sessions, crafts, stables));
         var knownItems = new KnownItemStore(database);
         var catalog = new DofusDbClient(Own(DofusDbClient.CreateHttpClient()));
         var notifications = new Notifications();

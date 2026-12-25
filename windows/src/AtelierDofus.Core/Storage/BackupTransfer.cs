@@ -32,7 +32,6 @@ public sealed class BackupTransfer(AtelierDatabase database, PriceStore prices, 
 
     public WebBackup Snapshot()
     {
-        prices.PickUpExternalChanges();
         var content = TradeLog.ReadFrom(database);
         return new(new Dictionary<long, long>(prices.All), content.Shatters, content.Coefficients, content.Trades);
     }

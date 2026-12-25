@@ -5,7 +5,6 @@ using AtelierDofus.Core.Smithmagic;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
 using AtelierDofus.Core.Trading;
-using Microsoft.Data.Sqlite;
 
 namespace AtelierDofus.Tests;
 
@@ -459,25 +458,6 @@ public sealed class TrackingTests : IDisposable
         recorder.Sessions[1].Runes[0].Count = "8";
 
         Assert.Equal([("new", 1L), ("old", 8L)], sessions.All.Select(session => (session.Id, session.Runes[0].Count)));
-    }
-
-    [Fact]
-    public void What_the_site_writes_appears_without_restarting()
-    {
-        using (var site = new SqliteConnection($"Data Source={data.Directory.DatabaseFile};Pooling=False"))
-        {
-            site.Open();
-            using var command = site.CreateCommand();
-            command.CommandText = """
-                INSERT INTO trades VALUES ('site', '2026-12-01T09:00:00.000Z', 'craft', 7, 'Anneau Brûlé', 70, 60, 1, 400, 0);
-                INSERT INTO smithmagic_sessions VALUES ('fm', '2026-12-01T09:00:00.000Z', 'ANNEAU', NULL, NULL, NULL, NULL);
-                """;
-            command.ExecuteNonQuery();
-        }
-        log.PickUpExternalChanges();
-        sessions.PickUpExternalChanges();
-
-        Assert.Equal(("site", "ANNEAU", "Choisis l’objet forgemagé."), (page.History.Shown[0].Id, recorder.Sessions[0].Name, recorder.Sessions[0].BlockedText));
     }
 
     private static Rune RuneOf(int id) => GameData.SmithmagicRune(id)!;
