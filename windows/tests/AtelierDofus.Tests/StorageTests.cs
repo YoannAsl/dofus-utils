@@ -143,14 +143,69 @@ public sealed class StorageTests : IDisposable
         Assert.Equal((25, 1234, 98000), (prices.Get(1519), prices.Get(289), prices.Get(33401)));
         Assert.Single(data.Backups);
         var expected = JsonNode.Parse(webExport)!.AsObject();
-        var actual = JsonNode.Parse(transfer.ExportForWebApp())!.AsObject();
+        var actual = JsonNode.Parse(transfer.ExportForWebApp(transfer.Snapshot()))!.AsObject();
         expected.Remove("exportedAt");
         actual.Remove("exportedAt");
         Assert.True(JsonNode.DeepEquals(expected, actual), actual.ToJsonString());
     }
 
     [Fact]
-    public void Importing_merges_over_existing_data_and_can_be_repeated()
+    public void An_import_only_adds_the_missing_prices_and_dates_them_from_the_export()
+    {
+        var now = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+        var clock = new ManualClock(now);
+        using var database = data.Open(clock);
+        var prices = new PriceStore(database, clock);
+        prices.Set(289, 1);
+        var log = new TradeLog(database, prices);
+
+        var imported = new BackupTransfer(database, prices, log, clock).Import(WebBackupReader.Read(WebExport()));
+
+        var exported = new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero);
+        Assert.Equal(new ImportedPrices(2, 1), imported);
+        Assert.Equal((1, now), (prices.Get(289), prices.DateOf(289)));
+        Assert.Equal((98000, exported), (prices.Get(33401), prices.DateOf(33401)));
+        Assert.Equal((2, 3), (log.Shatters.Count, log.Trades.Count));
+        var saved = new PriceStore(database);
+        Assert.Equal((1, now, exported), (saved.Get(289), saved.DateOf(289), saved.DateOf(1519)));
+    }
+
+    [Fact]
+    public void An_import_leaves_alone_a_price_that_only_the_database_knows()
+    {
+        using var database = data.Open();
+        var prices = new PriceStore(database);
+        database.Execute("INSERT INTO prices VALUES (289, 1, '1970-01-01T00:00:00.0000000+00:00')");
+
+        var imported = new BackupTransfer(database, prices, new TradeLog(database, prices)).Import(WebBackupReader.Read("""{"itemPrices":{"289":1234}}"""));
+
+        Assert.Equal(new ImportedPrices(0, 1), imported);
+        Assert.Equal((1, DateTimeOffset.UnixEpoch), (prices.Get(289), prices.DateOf(289)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"exportedAt\":null,")]
+    [InlineData("\"exportedAt\":2026,")]
+    [InlineData("\"exportedAt\":{},")]
+    [InlineData("\"exportedAt\":\"\",")]
+    [InlineData("\"exportedAt\":\"hier\",")]
+    [InlineData("\"exportedAt\":\"\\ud800\",")]
+    [InlineData("\"exportedAt\":\"0001-01-01T00:00:00+14:00\",")]
+    [InlineData("\"exportedAt\":\"2026-12-25T12:00:01.000Z\",")]
+    public void Prices_from_an_export_without_a_usable_date_are_dated_now(string exportedAt)
+    {
+        var clock = new ManualClock(new(2026, 12, 25, 12, 0, 0, TimeSpan.Zero));
+        using var database = data.Open(clock);
+        var prices = new PriceStore(database, clock);
+
+        new BackupTransfer(database, prices, new TradeLog(database, prices), clock).Import(WebBackupReader.Read("{" + exportedAt + "\"prices\":{\"1519\":10}}"));
+
+        Assert.Equal((10, clock.GetUtcNow()), (prices.Get(1519), prices.DateOf(1519)));
+    }
+
+    [Fact]
+    public void Importing_adds_to_existing_data_and_can_be_repeated()
     {
         using var database = data.Open();
         var prices = new PriceStore(database);
@@ -161,7 +216,7 @@ public sealed class StorageTests : IDisposable
         transfer.Import(WebBackupReader.Read(WebExport()));
         transfer.Import(WebBackupReader.Read(WebExport()));
 
-        Assert.Equal((1234, 700), (prices.Get(289), prices.Get(44)));
+        Assert.Equal((1, 700, 98000), (prices.Get(289), prices.Get(44), prices.Get(33401)));
         var snapshot = transfer.Snapshot();
         Assert.Equal((2, 3), (snapshot.Shatters.Count, snapshot.Trades.Count));
     }

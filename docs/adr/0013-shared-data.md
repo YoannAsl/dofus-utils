@@ -1,6 +1,6 @@
 # 13. Data shared by the site and the Windows app
 
-Status: accepted. Replaces the part of [ADR 12](0012-native-windows-app.md) that kept the two apps' data apart. The site's side is replaced by [ADR 18](0018-windows-app-only.md), which removes the site. The app keeps its own: it alone creates and migrates the database, an older price never replaces a newer one, changes made by another program are picked up, and the journal mode stays the default.
+Status: accepted. Replaces the part of [ADR 12](0012-native-windows-app.md) that kept the two apps' data apart. The site's side is replaced by [ADR 18](0018-windows-app-only.md), which removes the site. The app keeps its own: it alone creates and migrates the database, an older price never replaces a newer one, and the journal mode stays the default.
 
 ## Context
 

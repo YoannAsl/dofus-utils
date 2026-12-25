@@ -73,4 +73,4 @@ French OCR reads item names best. If Windows does not have it, add French in Set
 
 To restore a backup, quit the app from the tray and copy the backup over `atelier.db`.
 
-To bring data from another machine, or from the former site, export it there, then use « Gérer les prix » on the Prix page. The export holds prices, shatters, coefficients and trades. It leaves out the craft list, open smithmagic sessions and everything from Élevage.
+To bring data from another machine, or from the former site, export it there, then use « Gérer les prix » on the Prix page. An import only adds the prices you do not have yet, dated from the export. The export holds prices, shatters, coefficients and trades. It leaves out the craft list, open smithmagic sessions and everything from Élevage.

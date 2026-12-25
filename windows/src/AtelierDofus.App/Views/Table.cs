@@ -153,7 +153,7 @@ public static class Table
     {
         if (e.Property != ItemsControl.ItemsSourceProperty || sender is not DataGrid grid) return;
         if (GetRows(grid) is { } rows) ShowDirection(grid, rows);
-        if (FindScroller(grid) is not { } scroller) return;
+        if (VisualSearch.FirstIn<ScrollViewer>(grid) is not { } scroller) return;
         var offset = scroller.VerticalOffset;
         grid.Dispatcher.InvokeAsync(() => scroller.ScrollToVerticalOffset(offset), System.Windows.Threading.DispatcherPriority.Loaded);
     }
@@ -164,15 +164,5 @@ public static class Table
         {
             column.SortDirection = column.SortMemberPath == rows.SortedBy ? rows.IsDescending ? ListSortDirection.Descending : ListSortDirection.Ascending : null;
         }
-    }
-
-    private static ScrollViewer? FindScroller(DependencyObject parent)
-    {
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, index);
-            if (child is ScrollViewer scroller || (scroller = FindScroller(child)!) is not null) return scroller;
-        }
-        return null;
     }
 }

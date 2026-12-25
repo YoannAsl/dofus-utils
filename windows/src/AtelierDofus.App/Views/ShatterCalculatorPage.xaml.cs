@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
 using AtelierDofus.App.ViewModels;
 
@@ -40,19 +39,9 @@ public partial class ShatterCalculatorPage : UserControl
         if (line is null) return;
         LineTable.ScrollIntoView(line);
         LineTable.UpdateLayout();
-        if (LineTable.ItemContainerGenerator.ContainerFromItem(line) is not DataGridRow row || PriceBoxIn(row) is not { } box) return;
+        if (LineTable.ItemContainerGenerator.ContainerFromItem(line) is not DataGridRow row || VisualSearch.FirstIn<PriceBox>(row) is not { } box) return;
         box.BringIntoView();
         box.Focus();
-    }
-
-    private static PriceBox? PriceBoxIn(DependencyObject parent)
-    {
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, index);
-            if ((child as PriceBox ?? PriceBoxIn(child)) is { } box) return box;
-        }
-        return null;
     }
 
     private void OnReadImage(object sender, RoutedEventArgs e) => this.ReadPickedImage();

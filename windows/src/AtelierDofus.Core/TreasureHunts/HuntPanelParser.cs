@@ -207,14 +207,8 @@ public static partial class HuntPanelParser
 
     private static bool IsYellow(OcrBox box, PixelImage frame)
     {
-        var (ink, yellow) = CountYellow(PixelRect.FromEdges((int)box.X, (int)box.Y, (int)box.Right, (int)box.Bottom), frame);
-        return ink > 0 && yellow * 2 > ink;
-    }
-
-    private static (int Ink, int Yellow) CountYellow(PixelRect area, PixelImage frame)
-    {
         const int brightInk = 120, yellowness = 60;
-        area = area.Intersect(frame.Bounds);
+        var area = PixelRect.FromEdges((int)box.X, (int)box.Y, (int)box.Right, (int)box.Bottom).Intersect(frame.Bounds);
         int ink = 0, yellow = 0;
         for (var y = area.Y; y < area.Bottom; y++)
         {
@@ -226,7 +220,7 @@ public static partial class HuntPanelParser
                 if (Math.Min(red, green) - blue > yellowness) yellow++;
             }
         }
-        return (ink, yellow);
+        return ink > 0 && yellow * 2 > ink;
     }
 
     private static bool IsInCapitals(string text) => text.Any(char.IsUpper) && !text.Any(char.IsLower);

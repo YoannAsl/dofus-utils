@@ -16,7 +16,7 @@ public enum BreedingTab
     Fuels,
 }
 
-public sealed partial class BreedingViewModel : ObservableObject, IReadsSeveralImages, IDisposable
+public sealed partial class BreedingViewModel : ObservableObject, IDisposable
 {
     private readonly Dictionary<MountFamily, FamilyPages> pages;
     private readonly Notifications notifications;

@@ -6,34 +6,38 @@ using AtelierDofus.Core.Text;
 
 namespace AtelierDofus.Core.Storage;
 
+public sealed record ImportedPrices(int Added, int AlreadySaved);
+
 public sealed class BackupTransfer(AtelierDatabase database, PriceStore prices, TradeLog log, TimeProvider? clock = null)
 {
     private static readonly JsonSerializerOptions Readable = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    public void Import(WebBackup backup)
+    public ImportedPrices Import(WebBackup backup)
     {
+        var now = (clock ?? TimeProvider.System).GetUtcNow();
+        var date = backup.ExportedAt is { } exportedAt && exportedAt <= now ? exportedAt : now;
+        var added = 0;
         database.BackUp("avant-import");
         database.InTransaction(() =>
         {
-            foreach (var (id, price) in backup.Prices) prices.Upsert(id, price);
+            foreach (var (id, price) in backup.Prices) added += prices.AddIfMissing(id, price, date) ? 1 : 0;
             foreach (var (id, coefficient) in backup.ShatterCoefficients) TradeLog.UpsertCoefficient(database, id, coefficient);
             foreach (var shatter in backup.Shatters) TradeLog.Upsert(database, shatter);
             foreach (var trade in backup.Trades) TradeLog.Upsert(database, trade);
         });
         prices.ReloadAfterImport();
         log.Reload();
+        return new(added, backup.Prices.Count - added);
     }
 
     public WebBackup Snapshot()
     {
-        prices.PickUpExternalChanges();
         var content = TradeLog.ReadFrom(database);
         return new(new Dictionary<long, long>(prices.All), content.Shatters, content.Coefficients, content.Trades);
     }
 
-    public string ExportForWebApp()
+    public string ExportForWebApp(WebBackup backup)
     {
-        var backup = Snapshot();
         var root = new JsonObject
         {
             ["exportedAt"] = SiteDate.Now(clock ?? TimeProvider.System),

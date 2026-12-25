@@ -1,3 +1,4 @@
+using System.IO;
 using AtelierDofus.App.ViewModels;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Storage;
@@ -14,6 +15,7 @@ public sealed class PricesPageTests : IDisposable
     private readonly PriceStore prices;
     private readonly KnownItemStore knownItems;
     private readonly FakeDofusDb dofusDb = new((289, "ble", "Blé"));
+    private readonly Notifications notifications = new();
     private readonly PricesViewModel page;
 
     public PricesPageTests()
@@ -23,7 +25,7 @@ public sealed class PricesPageTests : IDisposable
         knownItems = new(database);
         knownItems.Remember([Wheat]);
         var log = new TradeLog(database, prices);
-        page = new(dofusDb.Client(), prices, knownItems, new(database, prices, log), new(database), new(), log, (_, _) => { }, (_, _) => { });
+        page = new(dofusDb.Client(), prices, knownItems, new(database, prices, log), new(database), notifications, log, (_, _) => { }, (_, _) => { });
     }
 
     public void Dispose()
@@ -110,6 +112,37 @@ public sealed class PricesPageTests : IDisposable
 
         Assert.Equal(["–", "–"], page.Rows.Select(row => row.TypeName));
         Assert.Equal((false, 1), (page.HasFailed, dofusDb.TypeRequests));
+    }
+
+    [Theory]
+    [InlineData("""{"prices":{"1519":10}}""", "Import terminé : 1 prix ajouté, 0 brisages, 0 coefficients, 0 opérations de suivi.")]
+    [InlineData("""{"prices":{"1519":10},"itemPrices":{"289":5},"brisageCoefficients":{"44":80}}""", "Import terminé : 1 prix ajouté (1 déjà enregistré), 0 brisages, 1 coefficient, 0 opérations de suivi.")]
+    [InlineData("""{"itemPrices":{"289":5,"44":6}}""", "Import terminé : 0 prix ajoutés (2 déjà enregistrés), 0 brisages, 0 coefficients, 0 opérations de suivi.")]
+    public void Says_what_an_import_added_and_what_it_left_alone(string export, string text)
+    {
+        prices.Set(289, 10);
+        if (!export.Contains("1519")) prices.Set(44, 10);
+        var file = Path.Combine(data.Directory.Path, "export.json");
+        File.WriteAllText(file, export);
+
+        page.Import(file);
+
+        Assert.Equal((text, 10), (notifications.Message, prices.Get(289)));
+    }
+
+    [Theory]
+    [InlineData("""{"prices":{"1519":10}}""", "Export terminé : 1 prix, 0 brisages, 0 coefficients, 0 opérations de suivi.")]
+    [InlineData("""{"prices":{"1519":10},"itemPrices":{"289":5},"brisageCoefficients":{"44":80}}""", "Export terminé : 2 prix, 0 brisages, 1 coefficient, 0 opérations de suivi.")]
+    public void Says_everything_an_export_holds(string saved, string text)
+    {
+        var file = Path.Combine(data.Directory.Path, "export.json");
+        File.WriteAllText(file, saved);
+        page.Import(file);
+
+        page.Export(file);
+
+        Assert.Equal(text, notifications.Message);
+        Assert.Equal(prices.All, WebBackupReader.Read(File.ReadAllText(file)).Prices);
     }
 
     [Theory]

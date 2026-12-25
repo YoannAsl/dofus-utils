@@ -1,7 +1,6 @@
 using System.Text.Json;
 using AtelierDofus.Core.Breeding;
 using AtelierDofus.Core.Storage;
-using Microsoft.Data.Sqlite;
 
 namespace AtelierDofus.Tests;
 
@@ -13,13 +12,11 @@ public sealed class StableStoreTests : IDisposable
     private readonly TemporaryData data = new();
     private readonly AtelierDatabase database;
     private readonly StableStore stables;
-    private int changes;
 
     public StableStoreTests()
     {
         database = data.Open();
         stables = new(database);
-        stables.Changed += () => changes++;
     }
 
     public void Dispose()
@@ -55,25 +52,9 @@ public sealed class StableStoreTests : IDisposable
     }
 
     [Fact]
-    public void A_field_changed_on_the_site_survives_a_change_of_another_field()
+    public void Names_already_typed_are_kept_when_a_capture_adds_some()
     {
-        stables.SetDraft(Family, "MPOPOSAUVSAUV");
-        Elsewhere("UPDATE stables SET mode = 'success', obtained = '[\"roux\"]', done = '[2]' WHERE family = 'dragodinde'");
-
-        stables.SetDraft(Family, "FORORSAUVSAUV");
-        stables.SetDone(Family, 3, true);
-
-        var stable = stables.Of(Family);
-        Assert.Equal(("FORORSAUVSAUV", BreedingObjective.Success), (stable.Draft, stable.Objective));
-        Assert.Equal(["roux"], stable.Obtained);
-        Assert.Equal([2, 3], stable.Done);
-    }
-
-    [Fact]
-    public void Names_typed_on_the_site_are_kept_when_a_capture_adds_some()
-    {
-        stables.SetDraft(Family, "MPOPOSAUVSAUV\r\n\r\n");
-        Elsewhere("UPDATE stables SET draft = draft || 'FORORSAUVSAUV' WHERE family = 'dragodinde'");
+        stables.SetDraft(Family, "MPOPOSAUVSAUV\r\n\r\nFORORSAUVSAUV");
 
         stables.AddNames(Family, ["FAMAMSAUVSAUV"]);
 
@@ -81,20 +62,23 @@ public sealed class StableStoreTests : IDisposable
     }
 
     [Fact]
-    public void Picks_up_a_plan_made_on_the_site()
+    public void Changing_another_field_does_not_read_the_plan_again()
     {
         stables.SetPlan(Family, StablePlanner.Plan(new(Family, Names)));
         var before = stables.Of(Family).Plan;
         stables.SetDone(Family, 0, true);
         Assert.Same(before, stables.Of(Family).Plan);
-        changes = 0;
+    }
 
-        Elsewhere("""UPDATE stables SET done = '[]', plan = '{"family":"dragodinde","read":2,"rejected":[],"pairings":[{"pair":["MPOPOSAUVSAUV","FORORSAUVSAUV"],"potion":"F","final":false,"target":"roux","intended":"roux"}],"unmatched":1,"rebalance":[],"rebalanceNote":null,"impures":[]}' WHERE family = 'dragodinde'""");
-        stables.PickUpExternalChanges();
+    [Fact]
+    public void Reads_a_plan_made_on_the_site()
+    {
+        stables.SetPlan(Family, StablePlanner.Plan(new(Family, Names)));
+        database.Execute("""UPDATE stables SET done = '[]', plan = '{"family":"dragodinde","read":2,"rejected":[],"pairings":[{"pair":["MPOPOSAUVSAUV","FORORSAUVSAUV"],"potion":"F","final":false,"target":"roux","intended":"roux"}],"unmatched":1,"rebalance":[],"rebalanceNote":null,"impures":[]}' WHERE family = 'dragodinde'""");
 
-        var plan = stables.Of(Family).Plan!;
-        Assert.Equal((1, 1, Sex.Female), (changes, plan.Unmatched, plan.Pairings.Single().Potion));
-        Assert.Empty(stables.Of(Family).Done);
+        var stable = new StableStore(database).Of(Family);
+        Assert.Equal((1, Sex.Female), (stable.Plan!.Unmatched, stable.Plan.Pairings.Single().Potion));
+        Assert.Empty(stable.Done);
     }
 
     [Theory]
@@ -106,12 +90,12 @@ public sealed class StableStoreTests : IDisposable
     public void An_unreadable_plan_is_no_plan(string text)
     {
         stables.SetDraft(Family, "MPOPOSAUVSAUV");
-        Elsewhere($"UPDATE stables SET plan = '{text}', obtained = 'x' WHERE family = 'dragodinde'");
-        stables.PickUpExternalChanges();
+        database.Execute($"UPDATE stables SET plan = '{text}', obtained = 'x' WHERE family = 'dragodinde'");
 
-        Assert.Null(stables.Of(Family).Plan);
-        Assert.Empty(stables.Of(Family).Obtained);
-        Assert.Equal("MPOPOSAUVSAUV", stables.Of(Family).Draft);
+        var stable = new StableStore(database).Of(Family);
+        Assert.Null(stable.Plan);
+        Assert.Empty(stable.Obtained);
+        Assert.Equal("MPOPOSAUVSAUV", stable.Draft);
     }
 
     [Fact]
@@ -128,14 +112,5 @@ public sealed class StableStoreTests : IDisposable
 
         stables.PutBack(Family, before);
         Assert.Equal(JsonSerializer.Serialize(before), JsonSerializer.Serialize(stables.Of(Family)));
-    }
-
-    private void Elsewhere(string sql)
-    {
-        using var connection = new SqliteConnection($"Data Source={data.Directory.DatabaseFile};Pooling=False");
-        connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        command.ExecuteNonQuery();
     }
 }

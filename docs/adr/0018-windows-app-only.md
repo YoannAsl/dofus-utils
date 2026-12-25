@@ -9,7 +9,7 @@ The Windows app has every tool of the site ([windows-parity.md](../windows-parit
 ## Decision
 
 - The web app (`front/`), the local server (`server/`), `start.ps1` and the tools that only served them are removed. Their last version is the release `site-v1.0`.
-- The app's behaviour, database schema and import and export stay as they are. Code written to share data with the site is left in place, and can be simplified later.
+- The app's behaviour, database schema and import and export stay as they are. The checks for changes made by the site have been removed since: only one app at a time uses a data folder.
 - The expected results in `Fixtures/parity` are frozen: they come from the site as released in `site-v1.0`. So does `Fixtures/site-lists.json`, the ids and names of runes and fuels, which catches a wrong edit of the embedded lists. The generators need the site's code, so they are only in that release.
 - From now on, a calculation may move away from the site's on purpose. The change then updates the expected results it affects, and says why.
 - Older ADRs stay as history. Their status says what no longer applies. Paths under `front/` and `server/`, and names of TypeScript or Python files, refer to `site-v1.0`.

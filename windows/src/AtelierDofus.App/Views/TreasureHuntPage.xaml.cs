@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
 using AtelierDofus.App.ViewModels;
 
@@ -51,17 +50,7 @@ public partial class TreasureHuntPage : UserControl
         await Task.WhenAny(hunt.Work, Task.Delay(500));
         await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
         if (hunt.IsCorrecting || !IsVisible) return;
-        if (lineCorrected < Clues.Items.Count && ButtonIn(Clues.ItemContainerGenerator.ContainerFromIndex(lineCorrected)) is { IsVisible: true } button) button.Focus();
+        if (lineCorrected < Clues.Items.Count && VisualSearch.FirstIn<Button>(Clues.ItemContainerGenerator.ContainerFromIndex(lineCorrected)) is { IsVisible: true } button) button.Focus();
         else if (CopyButton.IsVisible) CopyButton.Focus();
-    }
-
-    private static Button? ButtonIn(DependencyObject? parent)
-    {
-        for (var at = 0; parent is not null && at < VisualTreeHelper.GetChildrenCount(parent); at++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, at);
-            if ((child as Button ?? ButtonIn(child)) is { } button) return button;
-        }
-        return null;
     }
 }

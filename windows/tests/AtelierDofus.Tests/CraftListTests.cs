@@ -105,15 +105,6 @@ public sealed class CraftListTests : IDisposable
         Assert.Equal("≥ 2", page.ShoppingText);
     }
 
-    [Fact]
-    public void Follows_what_the_site_writes()
-    {
-        Add(Ring);
-        using (var site = AtelierDatabase.Open(data.Directory)) new CraftListStore(site).SetQuantity(store.Entries[0].Key, 9);
-        store.PickUpExternalChanges();
-        Assert.Equal("9", page.Lines[0].QuantityText);
-    }
-
     private void Add(params GameItem[] items)
     {
         foreach (var item in items) page.Picker.PickCommand.Execute(item);

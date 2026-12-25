@@ -40,8 +40,6 @@ public sealed class SalesCapture(GameSaleStore sales, TradeLog log, ItemCatalogu
 
     public SalesOutcome Handle(SalesHistoryReading reading)
     {
-        sales.PickUpExternalChanges();
-        log.PickUpExternalChanges();
         var crafted = CraftedItems.In(log.Trades);
         if (reading.Lines.Count == 0 || reading.Sold == 0 || crafted.IsEmpty) return new SalesOutcome.NothingNew();
         if (catalogue.Names is not { } names) return NotSaved(SalesProblem.CatalogueMissing);

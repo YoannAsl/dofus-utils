@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Prices;
+using AtelierDofus.Core.Text;
 
 namespace AtelierDofus.Core.Storage;
 
@@ -56,8 +57,11 @@ public sealed class WebBackupReader
         var shatters = ReadEntries(root, "brisages", ReadShatter);
         var trades = ReadEntries(root, "trades", ReadTrade);
         if (problems.Count > 0) throw new InvalidBackupException(problems);
-        return new(prices, shatters, coefficients, trades);
+        return new(prices, shatters, coefficients, trades, ExportDate(root));
     }
+
+    private static DateTimeOffset? ExportDate(JsonElement root) =>
+        Field(root, "exportedAt") is { ValueKind: JsonValueKind.String } text ? SiteDate.Parse(text.GetRawText().Trim('"')) : null;
 
     private JsonElement? Section(JsonElement root, string name, JsonValueKind kind)
     {

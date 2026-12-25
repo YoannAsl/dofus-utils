@@ -19,7 +19,8 @@ public sealed record WebBackup(
     IReadOnlyDictionary<long, long> Prices,
     IReadOnlyList<Shatter> Shatters,
     IReadOnlyDictionary<long, double> ShatterCoefficients,
-    IReadOnlyList<Trade> Trades);
+    IReadOnlyList<Trade> Trades,
+    DateTimeOffset? ExportedAt = null);
 
 public sealed class InvalidBackupException(IReadOnlyList<string> problems) : Exception(string.Join(Environment.NewLine, problems))
 {
