@@ -11,6 +11,7 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
     public bool IsOffline { get; set; }
     public int? FailsAfter { get; set; }
     public string GameVersion { get; set; } = "3.8.4.9";
+    public byte[] Icon { get; set; } = [];
     public int Requests { get; private set; }
 
     public Dictionary<int, ItemEffect[]> Effects { get; } = [];
@@ -35,6 +36,8 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
     {
         if (IsOffline || Requests > FailsAfter) throw new HttpRequestException("offline");
         if (request.RequestUri!.AbsolutePath == "/version") return Reply(GameVersion);
+
+        if (request.RequestUri.AbsolutePath.StartsWith("/img/", StringComparison.Ordinal)) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Icon) });
 
         var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
         if (Regex.Match(request.RequestUri.AbsolutePath, @"^/items/(\d+)$") is { Success: true } one)

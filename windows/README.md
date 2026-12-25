@@ -68,6 +68,8 @@ Everything is in `%LOCALAPPDATA%\AtelierDofus`:
 - `equipements`: the equipment listed by Items FM, one file per type, downloaded on the first search. It can be deleted.
 - `indices-chasse.json`: the DofusDB answers for treasure hunts, asked again after 30 days. It can be deleted.
 - `chasses-a-verifier`: images of hunt panels the app did not understand, 5 at most. They show only the panel.
+- `objets-personnages`: the inventory and bank cells seen for each character, one file per character. It can be deleted.
+- `icones`: the icons of the items searched on the Multicompte page. It can be deleted.
 
 French OCR reads item names best. If Windows does not have it, add French in Settings > Time & language > Language & region.
 

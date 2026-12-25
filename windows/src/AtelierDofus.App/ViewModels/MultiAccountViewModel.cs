@@ -42,10 +42,11 @@ public sealed partial class MultiAccountViewModel : ObservableObject, IDisposabl
     private readonly DispatcherTimer bannerTimer = new() { Interval = BannerPace };
     private PixelRect? gameArea;
 
-    public MultiAccountViewModel(SettingsStore settings, AccountSwitcher switcher, CaptureOverlay overlay, Dispatcher dispatcher)
+    public MultiAccountViewModel(SettingsStore settings, AccountSwitcher switcher, ItemFinderViewModel finder, CaptureOverlay overlay, Dispatcher dispatcher)
     {
         this.settings = settings;
         this.switcher = switcher;
+        Finder = finder;
         this.overlay = overlay;
         clicks = new((isDown, x, y) => dispatcher.InvokeAsync(() => OnLeftButton(isDown, x, y), DispatcherPriority.Input));
         afterClick.Tick += (_, _) => FinishClick();
@@ -55,6 +56,8 @@ public sealed partial class MultiAccountViewModel : ObservableObject, IDisposabl
         HasShortcuts = settings.ReadFlag(ShortcutsSetting, fallback: true);
         Refresh();
     }
+
+    public ItemFinderViewModel Finder { get; }
 
     public ObservableCollection<AccountRowViewModel> Accounts { get; } = [];
 

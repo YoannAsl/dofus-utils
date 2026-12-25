@@ -59,7 +59,7 @@ public sealed class GameWindows : IGameWindows
         return DofusWindow.RunsDofus(processId) == true;
     }
 
-    private static unsafe string TitleOf(nint window)
+    internal static unsafe string TitleOf(nint window)
     {
         var text = stackalloc char[LongestTitle];
         return new(text, 0, NativeMethods.GetWindowText(window, text, LongestTitle));

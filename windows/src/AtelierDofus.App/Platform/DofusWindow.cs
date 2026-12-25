@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using AtelierDofus.Core.Imaging;
+using AtelierDofus.Core.MultiAccount;
 
 namespace AtelierDofus.App.Platform;
 
@@ -19,6 +20,8 @@ public sealed record DofusWindow(nint Handle, PixelRect ClientArea)
         var area = new PixelRect(origin.X, origin.Y, client.Right, client.Bottom);
         return area.IsEmpty ? null : new(window, area);
     }
+
+    public string? Character => Account.CharacterIn(GameWindows.TitleOf(Handle));
 
     internal static bool IsDofusProcess(string name) =>
         name.StartsWith("dofus", StringComparison.OrdinalIgnoreCase) && !name.Contains("launcher", StringComparison.OrdinalIgnoreCase);

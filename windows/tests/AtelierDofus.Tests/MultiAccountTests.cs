@@ -126,6 +126,15 @@ public sealed class MultiAccountTests : IDisposable
     }
 
     [Fact]
+    public void A_character_is_brought_forward_by_name_only_while_it_is_open()
+    {
+        Open((1, "Alba"), (2, "Brune"));
+        Assert.Equal((SwitchResult.Switched, 2), (switcher.GoTo("Brune"), desktop.Front));
+        Open((1, "Alba"));
+        Assert.Equal((SwitchResult.None, 1), (switcher.GoTo("Brune"), desktop.Front));
+    }
+
+    [Fact]
     public void Nothing_happens_without_a_game() => Assert.Equal(SwitchResult.None, switcher.Step(1));
 
     [Fact]

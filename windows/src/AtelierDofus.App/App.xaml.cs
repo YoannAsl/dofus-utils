@@ -8,6 +8,7 @@ using AtelierDofus.App.Platform;
 using AtelierDofus.App.ViewModels;
 using AtelierDofus.App.Views;
 using AtelierDofus.Core.Capture;
+using AtelierDofus.Core.Inventories;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.MultiAccount;
 using AtelierDofus.Core.Smithmagic;
@@ -143,7 +144,10 @@ public partial class App : Application
         var huntPage = Own(new TreasureHuntViewModel(new HuntTracker(new ClueBook(catalog, new(database.Directory.HuntCluesFile))), new HuntPictures(database.Directory.UnknownHuntsFolder, new PngFiles()), Names.TryCopy, () => DofusWindow.InForeground() is not null, coordinator.ShowHunt));
         coordinator.HuntSeen += huntPage.Handle;
 
-        var accountsPage = Own(new MultiAccountViewModel(settings, new AccountSwitcher(new GameWindows(), new AccountRoster(settings)), overlay, Dispatcher));
+        var seenItems = new CharacterItemsArchive(database.Directory.CharacterItemsFolder);
+        var accounts = new AccountSwitcher(new GameWindows(), new AccountRoster(settings));
+        var itemFinder = Own(new ItemFinderViewModel(settings, seenItems, items, new ItemIconStore(catalog, database.Directory.IconsFolder, ImageConversion.WithTransparency), accounts, new InventoryWatchService(reader, seenItems), Dispatcher));
+        var accountsPage = Own(new MultiAccountViewModel(settings, accounts, itemFinder, overlay, Dispatcher));
 
         pricesSection = new("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);

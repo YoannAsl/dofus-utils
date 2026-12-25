@@ -54,6 +54,9 @@ public sealed partial class ItemNameIndex
             .Select(item => item.ToItem())];
     }
 
+    public IReadOnlyList<string> NamesWithIcon(int iconId, int otherThanId) =>
+        [.. entries.SelectMany(entry => entry.Items).Where(item => item.IconId == iconId && item.Id != otherThanId).Select(item => item.Name).Distinct()];
+
     public GameItem? Recognize(string read, int? level = null)
     {
         var key = KeyOf(read);

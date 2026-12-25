@@ -258,5 +258,8 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Ctrl+Alt+1 to 4 go straight to the first four accounts, only while Dofus is in front.
 - [x] « Clic puis fenêtre suivante » brings the next account forward after each click, and stops after one round. Ctrl+Alt+C starts and stops it.
 - [x] The shortcuts can be turned off, and one taken by another program is named on the page.
+- [x] The app keeps the pictures, quantities and times of the cells shown in « Inventaire » and « Banque », by character, and joins scrolled views ([ADR 20](adr/0020-find-an-item-among-characters.md)). A checkbox turns this off.
+- [x] « Retrouver un objet » lists the characters where an item was seen, with the quantity or « Quantité non lue », the place and the age of the reading. Close pictures show « À vérifier ». A click brings the character's window forward or says that it is not open.
+- `InventoryTests` covers quantities, cut and covered cells, joined and filtered views, damaged files and uncertain matches, on crops of real grids.
 - `MultiAccountTests` covers names, order, switching and rounds with invented windows.
 - Not checked: the title of a real window, and everything that needs the real game, mouse or keyboard.

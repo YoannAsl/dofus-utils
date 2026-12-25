@@ -11,5 +11,7 @@ public sealed record DataDirectory(string Path)
     public string ReviewsFolder => System.IO.Path.Combine(Path, "a-verifier");
     public string HuntCluesFile => System.IO.Path.Combine(Path, "indices-chasse.json");
     public string UnknownHuntsFolder => System.IO.Path.Combine(Path, "chasses-a-verifier");
+    public string CharacterItemsFolder => System.IO.Path.Combine(Path, "objets-personnages");
+    public string IconsFolder => System.IO.Path.Combine(Path, "icones");
     public string BackupsFolder => System.IO.Path.Combine(Path, "sauvegardes");
 }
