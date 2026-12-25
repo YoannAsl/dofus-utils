@@ -24,7 +24,7 @@ The calculations are also compared with those of the former site ([ADR 15](../do
 
 The OCR tests use Windows OCR, so they need Windows with French OCR installed.
 
-GitHub Actions runs the whole suite on Windows after each push to `main`, not on pull requests, because a run takes about 17 minutes ([windows-tests.yml](../.github/workflows/windows-tests.yml)). It installs French OCR first and stops if Windows does not list it, so the OCR tests never fall back to another language. The test results are attached to each run as `test-results`.
+GitHub Actions runs the whole suite on Windows after each push to `main`, not on pull requests ([windows-tests.yml](../.github/workflows/windows-tests.yml)). A run takes 2 to 3 minutes when it restores French OCR from the cache, and 12 to 22 minutes when it has to install it. It installs French OCR if the cache is missing or does not work, and stops if Windows cannot read a French sample, so the OCR tests never fall back to another language. The test results are attached to each run as `test-results`.
 
 The matching tests use invented names. Another one simulates misreadings of every real item in about 50 seconds. It is skipped unless you point it at the list the app downloaded, which must not be committed:
 
