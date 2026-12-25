@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Ocr;
@@ -29,7 +31,7 @@ internal sealed class GameScene : IScreenTextReader
             var box = OcrBox.Union(text.OnScreen.Lines.Select(line => line.Box));
             Fill(frame, Area(box).Expand(20, 20, 20, 20), 0xFF353850);
         }
-        foreach (var word in lines.SelectMany(line => line.Words)) Fill(frame, Area(word.Box), 0xFF000000 | (uint)StringComparer.Ordinal.GetHashCode(word.Text) | 0x808080);
+        foreach (var word in lines.SelectMany(line => line.Words)) Fill(frame, Area(word.Box), ColourOf(word.Text));
         documents[frame] = new(lines);
         return frame;
     }
@@ -56,6 +58,8 @@ internal sealed class GameScene : IScreenTextReader
             System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(image.Bgra.AsSpan(y * image.Stride, image.Stride)).Slice(visible.X, visible.Width).Fill(color);
         }
     }
+
+    private static uint ColourOf(string text) => 0xFF808080 | BitConverter.ToUInt32(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
     private static PixelRect Area(OcrBox box) => PixelRect.FromEdges((int)box.X, (int)box.Y, (int)box.Right, (int)box.Bottom);
 }
