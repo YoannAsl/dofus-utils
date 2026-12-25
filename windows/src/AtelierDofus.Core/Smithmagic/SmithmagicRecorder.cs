@@ -6,6 +6,9 @@ namespace AtelierDofus.Core.Smithmagic;
 
 public sealed class SmithmagicRecorder(SmithmagicSessionStore sessions, TradeLog log, DofusDbClient dofusDb, TimeProvider? clock = null)
 {
+    private static readonly TimeSpan PauseAfterFailure = TimeSpan.FromSeconds(30);
+
+    private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly List<TrackedItem> seenItems = [];
     private RuneStockTracker stocks = new();
     private TrackedItem? inForge;
@@ -63,9 +66,7 @@ public sealed class SmithmagicRecorder(SmithmagicSessionStore sessions, TradeLog
     {
         var forge = tracked.Forge;
         if (tracked.Item is not null || (forge.Ranges.Count <= tracked.RangesTried && (forge.Name.Length == 0 || tracked.IsNameTried))) return;
-        tracked.RangesTried = forge.Ranges.Count;
-        tracked.IsNameTried = forge.Name.Length > 0;
-        var found = KnownCraft(forge.Name, ForgeItem.IsExactName) ?? await FindAsync(forge) ?? KnownCraft(forge.Name, ForgeItem.IsSameName);
+        var found = KnownCraft(forge.Name, ForgeItem.IsExactName) ?? await FindAsync(tracked, forge) ?? KnownCraft(forge.Name, ForgeItem.IsSameName);
         if (found is null || tracked.Item is not null) return;
         tracked.Item = found;
         if (sessions.Find(tracked.SessionId) is { Item: null } session) sessions.Save(session with { Item = found });
@@ -77,8 +78,11 @@ public sealed class SmithmagicRecorder(SmithmagicSessionStore sessions, TradeLog
     private SessionItem? KnownCraft(string name, Func<string, string, bool> matches) =>
         log.Trades.FirstOrDefault(trade => matches(trade.ItemName, name)) is { } trade ? new(trade.ItemId, trade.ItemName, trade.IconId, trade.Level) : null;
 
-    private async Task<SessionItem?> FindAsync(ForgeItem forge)
+    private async Task<SessionItem?> FindAsync(TrackedItem tracked, ForgeItem forge)
     {
+        if (clock.GetUtcNow() < tracked.NextLookup) return null;
+        tracked.RangesTried = forge.Ranges.Count;
+        tracked.IsNameTried = forge.Name.Length > 0;
         try
         {
             foreach (var ranges in forge.IdentifyingRanges())
@@ -90,6 +94,9 @@ public sealed class SmithmagicRecorder(SmithmagicSessionStore sessions, TradeLog
         }
         catch (HttpRequestException)
         {
+            tracked.RangesTried = 0;
+            tracked.IsNameTried = false;
+            tracked.NextLookup = clock.GetUtcNow() + PauseAfterFailure;
             return null;
         }
     }
@@ -97,7 +104,7 @@ public sealed class SmithmagicRecorder(SmithmagicSessionStore sessions, TradeLog
     private void Record(TrackedItem tracked, IReadOnlyList<RuneUse> uses)
     {
         var open = sessions.Find(tracked.SessionId) ?? sessions.All.FirstOrDefault(session => tracked.Item is not null && session.Item?.Id == tracked.Item.Id);
-        var session = open ?? new SmithmagicSession(Guid.NewGuid().ToString(), SiteDate.Now(clock ?? TimeProvider.System), tracked.Forge.Name, tracked.Item, []);
+        var session = open ?? new SmithmagicSession(Guid.NewGuid().ToString(), SiteDate.Now(clock), tracked.Forge.Name, tracked.Item, []);
         foreach (var use in uses) session = session.Using(use.RuneId, session.CountOf(use.RuneId) + use.Count);
         if (open is null && session.Runes.Count == 0) return;
         tracked.SessionId = session.Id;
@@ -111,5 +118,6 @@ public sealed class SmithmagicRecorder(SmithmagicSessionStore sessions, TradeLog
         public string? SessionId { get; set; }
         public int RangesTried { get; set; }
         public bool IsNameTried { get; set; }
+        public DateTimeOffset NextLookup { get; set; }
     }
 }

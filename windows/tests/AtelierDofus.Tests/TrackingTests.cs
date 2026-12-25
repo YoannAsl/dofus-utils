@@ -332,6 +332,42 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public async Task An_item_not_found_while_DofusDb_was_down_is_looked_up_again_later()
+    {
+        catalogue.IsOffline = true;
+        recorder.StartCommand.Execute(null);
+        await recorder.Handle(Seen(100));
+        await recorder.Handle(Seen(99));
+        Assert.Equal((null, 1), (sessions.All[0].Item, catalogue.Requests));
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await recorder.Handle(Seen(98));
+        Assert.Equal(2, catalogue.Requests);
+
+        catalogue.IsOffline = false;
+        clock.Advance(TimeSpan.FromSeconds(29));
+        await recorder.Handle(Seen(97));
+        Assert.Equal(2, catalogue.Requests);
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await recorder.Handle(Seen(96));
+        for (var wait = 0; wait < 100 && sessions.All[0].Item is null; wait++) await Task.Delay(20);
+        Assert.Equal((7L, 3), (sessions.All[0].Item?.Id, catalogue.Requests));
+    }
+
+    [Fact]
+    public async Task An_item_DofusDb_does_not_know_is_looked_up_once()
+    {
+        recorder.StartCommand.Execute(null);
+        for (var stock = 100; stock > 95; stock--)
+        {
+            await recorder.Handle(Seen(stock, "BAGUE PERDUE"));
+            clock.Advance(TimeSpan.FromMinutes(1));
+        }
+        Assert.Equal((null, 1), (sessions.All[0].Item, catalogue.Requests));
+    }
+
+    [Fact]
     public async Task A_saved_smithmagic_resumes_with_its_frozen_prices()
     {
         log.Save(new Trade("fm", "2026-11-30T10:00:00.000Z", TradeKind.Smithmagic, 7, "Anneau Brûlé", 70, 60, 1, 60, 0, [new(VitalityRune, 3, 20)]));
