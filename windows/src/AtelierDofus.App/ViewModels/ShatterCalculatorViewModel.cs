@@ -32,7 +32,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
     private readonly IScreenTextReader reader;
     private readonly Action<ShatterNote> note;
     private FocusChoice? chosenFocus;
-    private ItemCapture? pendingCapture;
+    private (ItemCapture Capture, int? ItemId)? pending;
     private IReadOnlyList<RecipeIngredient>? recipe;
     private int latestLoad;
     private bool isCoefficientEdited;
@@ -48,7 +48,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
         this.reader = reader;
         this.note = note;
         Picker = new(items.EquipmentAsync, "Objet à briser", "Aucun équipement trouvé.");
-        Picker.Picked += item => _ = SelectAsync(item, pendingCapture);
+        Picker.Picked += item => _ = SelectAsync(item, pending is { } waiting && (waiting.ItemId ?? item.Id) == item.Id ? waiting.Capture : null);
         prices.Changed += Refresh;
         log.Changed += ShowSavedCoefficient;
     }
@@ -142,6 +142,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
     public async Task ReadImageAsync(PixelImage image)
     {
         var load = ++latestLoad;
+        pending = null;
         Status = "Lecture de la capture…";
         try
         {
@@ -163,7 +164,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
                 await SelectAsync(found, capture);
                 return;
             }
-            pendingCapture = capture;
+            pending = (capture, null);
             Status = $"{(capture.Name.Length > 0 ? $"« {capture.Name} » non reconnu." : "Nom de l’objet illisible.")} Choisis l’objet : les jets lus y seront appliqués.";
             Picker.Fill(null);
             SearchRequested?.Invoke();
@@ -229,7 +230,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
     private async Task SelectAsync(GameItem item, ItemCapture? capture)
     {
         var load = ++latestLoad;
-        pendingCapture = null;
+        pending = null;
         Item = null;
         recipe = null;
         Status = "Chargement des caractéristiques…";
@@ -250,7 +251,9 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject, IRead
         }
         catch (HttpRequestException)
         {
-            if (load == latestLoad) Status = "Objet indisponible sur DofusDB. Réessaie.";
+            if (load != latestLoad) return;
+            if (capture is not null) pending = (capture, item.Id);
+            Status = "Objet indisponible sur DofusDB. Réessaie.";
         }
     }
 

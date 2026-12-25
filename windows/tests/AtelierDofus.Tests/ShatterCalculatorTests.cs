@@ -218,4 +218,51 @@ public sealed class ShatterCalculatorTests : IDisposable
         page.Picker.PickCommand.Execute(Ring);
         Assert.Equal("12", page.Lines[1].JetText);
     }
+
+    [Fact]
+    public async Task A_capture_waits_for_its_item_while_DofusDb_is_down()
+    {
+        await CaptureWhileTheItemIsUnavailableAsync();
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("Objet indisponible sur DofusDB. Réessaie.", page.Status);
+
+        dofusDb.FailsAfter = null;
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("12", page.Lines[1].JetText);
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("5", page.Lines[1].JetText);
+    }
+
+    [Fact]
+    public async Task A_capture_that_failed_is_not_applied_to_another_item()
+    {
+        dofusDb.Effects[8] = dofusDb.Effects[7];
+        await CaptureWhileTheItemIsUnavailableAsync();
+
+        dofusDb.FailsAfter = null;
+        page.Picker.PickCommand.Execute(new GameItem(8, "Anneau Brisé"));
+        Assert.Equal("5", page.Lines[1].JetText);
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("5", page.Lines[1].JetText);
+    }
+
+    [Fact]
+    public async Task A_new_capture_replaces_the_one_that_failed()
+    {
+        await CaptureWhileTheItemIsUnavailableAsync();
+
+        dofusDb.FailsAfter = null;
+        screen.Lines = ["Rien à lire"];
+        await page.ReadImageAsync(new PixelImage(10, 10));
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("5", page.Lines[1].JetText);
+    }
+
+    private async Task CaptureWhileTheItemIsUnavailableAsync()
+    {
+        screen.Lines = ["Anneau Brûlé", "Niveau 60", "12 Force"];
+        dofusDb.FailsAfter = dofusDb.Requests + 1;
+        await page.ReadImageAsync(new PixelImage(10, 10));
+        Assert.Equal("Objet indisponible sur DofusDB. Réessaie.", page.Status);
+    }
 }
