@@ -29,8 +29,9 @@ public sealed partial class Notifications : ObservableObject
     [RelayCommand]
     private void Undo()
     {
-        undo?.Invoke();
+        var chosen = undo;
         Dismiss();
+        chosen?.Invoke();
     }
 
     [RelayCommand]
