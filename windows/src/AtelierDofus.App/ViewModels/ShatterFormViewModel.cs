@@ -40,6 +40,8 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     private readonly CraftCosts costs;
     private readonly Notifications notifications;
     private readonly TimeProvider clock;
+    private bool isFillingCost;
+    private bool isCostTyped;
 
     public ShatterFormViewModel(TradeLog log, PriceBook book, CraftCosts costs, ItemSuggestions items, Notifications notifications, TimeProvider? clock = null)
     {
@@ -186,7 +188,12 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     }
 
     partial void OnQuantityChanged(string value) => OnEdited();
-    partial void OnUnitCostChanged(string value) => OnEdited();
+    partial void OnUnitCostChanged(string value)
+    {
+        isCostTyped = !isFillingCost && value.Trim().Length > 0;
+        OnEdited();
+    }
+
     partial void OnCoefficientChanged(string value) => OnEdited();
 
     private void Fill(GameItem? item, long quantity, string unitCost, double? coefficient, IEnumerable<(Rune Rune, long Quantity)> runes)
@@ -194,12 +201,19 @@ public sealed partial class ShatterFormViewModel : ObservableObject
         Editing = null;
         Picker.Fill(item);
         Quantity = $"{quantity}";
-        UnitCost = unitCost;
+        FillCost(unitCost);
         Coefficient = coefficient?.ToString(CultureInfo.InvariantCulture).Replace('.', ',') ?? "";
         Runes.Clear();
         foreach (var (rune, count) in runes) Runes.Add(new(OnEdited, rune, count));
         if (Runes.Count == 0) Runes.Add(NewRune());
         OnEdited();
+    }
+
+    private void FillCost(string unitCost)
+    {
+        isFillingCost = true;
+        UnitCost = unitCost;
+        isFillingCost = isCostTyped = false;
     }
 
     private ObtainedRuneViewModel NewRune() => new(OnEdited);
@@ -230,9 +244,9 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     private async Task OnItemPickedAsync(GameItem item)
     {
         var known = Stock?.UnitCost ?? book.Get(item);
-        UnitCost = known is { } cost ? French.Number((long)cost) : "";
+        if (!isCostTyped) FillCost(known is { } cost ? French.Number((long)cost) : "");
         FocusRequested?.Invoke(FormField.Quantity);
-        if (known is not null) return;
-        if (await costs.KnownCostAsync(item) is { } craftCost && Picker.Item == item && UnitCost.Trim().Length == 0) UnitCost = French.Number(craftCost);
+        if (isCostTyped || known is not null) return;
+        if (await costs.KnownCostAsync(item) is { } craftCost && Picker.Item == item && UnitCost.Trim().Length == 0) FillCost(French.Number(craftCost));
     }
 }

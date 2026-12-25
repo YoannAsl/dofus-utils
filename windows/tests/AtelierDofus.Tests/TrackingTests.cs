@@ -242,6 +242,32 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public void Choosing_the_shattered_item_keeps_a_typed_unit_cost()
+    {
+        prices.Set(Ring.Id, 500);
+        page.Shatter.UnitCost = "1234";
+        page.Shatter.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("1234", page.Shatter.UnitCost);
+
+        page.Shatter.ClearCommand.Execute(null);
+        page.Shatter.Picker.PickCommand.Execute(Ring);
+        Assert.Equal("500", page.Shatter.UnitCost);
+    }
+
+    [Fact]
+    public void A_unit_cost_filled_for_an_item_gives_way_to_the_one_of_the_next_item()
+    {
+        prices.Set(Ring.Id, 500);
+        prices.Set(8, 700);
+        page.Shatter.Picker.PickCommand.Execute(Ring);
+        page.Shatter.Picker.PickCommand.Execute(new GameItem(8, "Anneau Brisé"));
+        Assert.Equal("700", page.Shatter.UnitCost);
+
+        page.Shatter.Picker.PickCommand.Execute(new GameItem(9, "Anneau Perdu"));
+        Assert.Equal("", page.Shatter.UnitCost);
+    }
+
+    [Fact]
     public void A_rune_typed_without_its_prefix_is_understood_and_an_unknown_one_is_named()
     {
         page.Shatter.Start(Ring, 1, 0);
