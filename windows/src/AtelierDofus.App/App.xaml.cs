@@ -50,10 +50,10 @@ public partial class App : Application
         {
             Compose(Own(AtelierDatabase.Open(directory)));
         }
-        catch (Exception error) when (error is UnsupportedDatabaseException or Microsoft.Data.Sqlite.SqliteException or System.IO.IOException or UnauthorizedAccessException)
+        catch (Exception error)
         {
             Trace.TraceError(error.ToString());
-            MessageBox.Show($"{error.Message}\n\nTes données sont dans {directory.Path}.\nLes sauvegardes automatiques sont dans {directory.BackupsFolder}.", "Atelier Dofus ne peut pas démarrer", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(StartupFailure.Message(error, directory), "Atelier Dofus ne peut pas démarrer", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }
