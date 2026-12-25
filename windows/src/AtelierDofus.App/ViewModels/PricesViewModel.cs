@@ -186,8 +186,9 @@ public sealed partial class PricesViewModel : ObservableObject
         try
         {
             var backup = WebBackupReader.Read(File.ReadAllText(path));
-            transfer.Import(backup);
-            notifications.Show($"Import terminé : {backup.Prices.Count} prix, {backup.Shatters.Count} {French.Plural(backup.Shatters.Count, "brisage")}, {backup.Trades.Count} {French.Plural(backup.Trades.Count, "opération")} de suivi.");
+            var imported = transfer.Import(backup);
+            var alreadySaved = imported.AlreadySaved > 0 ? $" ({French.Number(imported.AlreadySaved)} {French.Plural(imported.AlreadySaved, "déjà enregistré")})" : "";
+            notifications.Show($"Import terminé : {French.Number(imported.Added)} prix {French.Plural(imported.Added, "ajouté")}{alreadySaved}, {LogText(backup)}.");
         }
         catch (InvalidBackupException error)
         {
@@ -218,6 +219,9 @@ public sealed partial class PricesViewModel : ObservableObject
         prices.Clear();
         notifications.Show("Prix effacés.");
     }
+
+    private static string LogText(WebBackup backup) =>
+        $"{French.Number(backup.Shatters.Count)} {French.Plural(backup.Shatters.Count, "brisage")}, {French.Number(backup.ShatterCoefficients.Count)} {French.Plural(backup.ShatterCoefficients.Count, "coefficient")}, {French.Number(backup.Trades.Count)} {French.Plural(backup.Trades.Count, "opération")} de suivi";
 
     private void OnPricesChanged()
     {

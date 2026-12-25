@@ -24,7 +24,7 @@ The tools run as a web app beside a local Python server. A browser cannot see th
 
 - Data is a SQLite file, `%LOCALAPPDATA%\AtelierDofus\atelier.db`, with its schema version in `user_version`. A database from a newer version or a damaged one is refused, not replaced.
 - A backup is made once a day at start, and before each migration, import or clearing of prices. The last 30 are kept.
-- An import is validated in full, then written in one transaction. A malformed entry rejects the whole file, unlike the web app, which drops it (ADR 6): importing replaces data, so a partial read would lose some silently.
+- An import is validated in full, then written in one transaction. A malformed entry rejects the whole file, unlike the web app, which drops it (ADR 6): importing replaces data, so a partial read would lose some silently. Prices are the exception: an import only adds the missing ones, dated from the export, because the file may be older than the saved prices.
 - `--data-dir` points the app at another folder. The single instance is per folder, so a test run never touches real data.
 - Only a build made with `dotnet publish` may open the default folder. Publishing marks the assembly and builds into its own `bin\published` and `obj\published` folders, so a plain build never reuses a marked one. Any other build exits with code 2 without `--data-dir`, so an agent testing the app cannot open the real data by forgetting the option.
 

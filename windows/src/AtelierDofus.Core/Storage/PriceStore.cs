@@ -66,12 +66,15 @@ public sealed class PriceStore : ISharedStore
         Changed?.Invoke();
     }
 
-    internal void Upsert(long itemId, long price) => Upsert(itemId, price, clock.GetUtcNow());
+    internal bool AddIfMissing(long itemId, long price, DateTimeOffset date) =>
+        database.Execute("INSERT INTO prices (item_id, price, updated_at) VALUES ($id, $price, $date) ON CONFLICT (item_id) DO NOTHING", ("$id", itemId), ("$price", price), ("$date", Stamp(date))) > 0;
 
     private void Upsert(long itemId, long price, DateTimeOffset date) =>
         database.Execute(
             "INSERT INTO prices (item_id, price, updated_at) VALUES ($id, $price, $now) ON CONFLICT (item_id) DO UPDATE SET price = excluded.price, updated_at = excluded.updated_at",
-            ("$id", itemId), ("$price", price), ("$now", date.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)));
+            ("$id", itemId), ("$price", price), ("$now", Stamp(date)));
+
+    private static string Stamp(DateTimeOffset date) => date.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
 
     internal void ReloadAfterImport()
     {

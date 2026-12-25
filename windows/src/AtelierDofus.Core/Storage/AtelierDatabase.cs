@@ -65,10 +65,10 @@ public sealed class AtelierDatabase : IDisposable
 
     public long ExternalChanges() => Query("PRAGMA data_version", row => row.GetInt64(0)).Single();
 
-    public void Execute(string sql, params (string Name, object? Value)[] parameters)
+    public int Execute(string sql, params (string Name, object? Value)[] parameters)
     {
         using var command = Command(sql, parameters);
-        command.ExecuteNonQuery();
+        return command.ExecuteNonQuery();
     }
 
     public List<T> Query<T>(string sql, Func<SqliteDataReader, T> read, params (string Name, object? Value)[] parameters)
