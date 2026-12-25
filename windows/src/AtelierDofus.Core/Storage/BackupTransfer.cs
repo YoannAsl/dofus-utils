@@ -37,9 +37,8 @@ public sealed class BackupTransfer(AtelierDatabase database, PriceStore prices, 
         return new(new Dictionary<long, long>(prices.All), content.Shatters, content.Coefficients, content.Trades);
     }
 
-    public string ExportForWebApp()
+    public string ExportForWebApp(WebBackup backup)
     {
-        var backup = Snapshot();
         var root = new JsonObject
         {
             ["exportedAt"] = SiteDate.Now(clock ?? TimeProvider.System),

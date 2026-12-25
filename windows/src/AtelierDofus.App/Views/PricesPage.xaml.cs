@@ -37,7 +37,7 @@ public partial class PricesPage : UserControl
 
     private void OnExport(object sender, RoutedEventArgs e)
     {
-        var dialog = new SaveFileDialog { Filter = BackupFilter, FileName = "prix-dofus.json" };
+        var dialog = new SaveFileDialog { Filter = BackupFilter, FileName = "atelier-dofus.json" };
         if (dialog.ShowDialog(Window.GetWindow(this)) == true) Prices.Export(dialog.FileName);
     }
 

@@ -131,6 +131,21 @@ public sealed class PricesPageTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{"prices":{"1519":10}}""", "Export terminé : 1 prix, 0 brisages, 0 coefficients, 0 opérations de suivi.")]
+    [InlineData("""{"prices":{"1519":10},"itemPrices":{"289":5},"brisageCoefficients":{"44":80}}""", "Export terminé : 2 prix, 0 brisages, 1 coefficient, 0 opérations de suivi.")]
+    public void Says_everything_an_export_holds(string saved, string text)
+    {
+        var file = Path.Combine(data.Directory.Path, "export.json");
+        File.WriteAllText(file, saved);
+        page.Import(file);
+
+        page.Export(file);
+
+        Assert.Equal(text, notifications.Message);
+        Assert.Equal(prices.All, WebBackupReader.Read(File.ReadAllText(file)).Prices);
+    }
+
+    [Theory]
     [InlineData(0.5, "à l’instant")]
     [InlineData(59, "il y a 59 min")]
     [InlineData(60 * 23, "il y a 23 h")]

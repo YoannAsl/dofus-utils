@@ -205,8 +205,9 @@ public sealed partial class PricesViewModel : ObservableObject
     {
         try
         {
-            File.WriteAllText(path, transfer.ExportForWebApp());
-            notifications.Show("Prix exportés.");
+            var backup = transfer.Snapshot();
+            File.WriteAllText(path, transfer.ExportForWebApp(backup));
+            notifications.Show($"Export terminé : {French.Number(backup.Prices.Count)} prix, {LogText(backup)}.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

@@ -143,7 +143,7 @@ public sealed class StorageTests : IDisposable
         Assert.Equal((25, 1234, 98000), (prices.Get(1519), prices.Get(289), prices.Get(33401)));
         Assert.Single(data.Backups);
         var expected = JsonNode.Parse(webExport)!.AsObject();
-        var actual = JsonNode.Parse(transfer.ExportForWebApp())!.AsObject();
+        var actual = JsonNode.Parse(transfer.ExportForWebApp(transfer.Snapshot()))!.AsObject();
         expected.Remove("exportedAt");
         actual.Remove("exportedAt");
         Assert.True(JsonNode.DeepEquals(expected, actual), actual.ToJsonString());
