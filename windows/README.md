@@ -44,7 +44,7 @@ windows/tools/AtelierDofus.Screenshots/bin/Debug/net10.0-windows10.0.19041.0/Ate
 
 Run it without arguments to list the steps. It waits until the page has finished loading and moving before each step, so do not add pauses. A step that fails is named on the console, and the exit code is not 0. Put the pages, sizes and themes you need in one run, because starting the app takes most of a short run.
 
-A picture shows the window without its title bar. Its text has slightly more contrast than on screen, so check a faint colour in the real app. System dialogs, such as the one that confirms a deletion, are not drawn: a step that opens one fails.
+A picture shows the window without its title bar. Grey text has clearly more contrast than on screen, so do not judge from a picture whether a faint colour is readable. System dialogs, such as the one that confirms a deletion, are not drawn: a step that opens one fails.
 
 ## Publish
 
