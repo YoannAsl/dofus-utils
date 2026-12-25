@@ -29,13 +29,6 @@ public sealed record AuctionReading(
 
     public string RawText { get; init; } = "";
 
-    public LotOffer? BestLot => Lots.MinBy(lot => lot.UnitPrice);
-
-    public double? WeightedAverageUnitPrice =>
-        Lots.Count == 0 ? null : (double)Lots.Sum(lot => lot.TotalPrice) / Lots.Sum(lot => (long)lot.Quantity);
-
-    public double? SimpleAverageUnitPrice => Lots.Count == 0 ? null : Lots.Average(lot => lot.UnitPrice);
-
     public double? PracticalAverageUnitPrice => PracticalAverage.Of(Lots);
 
     public bool ShowsBuyButtons => Table is { BuyButtons: > 0 };

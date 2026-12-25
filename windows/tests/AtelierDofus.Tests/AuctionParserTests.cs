@@ -12,8 +12,6 @@ public class AuctionParserTests
         Assert.Equal("Blé", result.ItemName);
         Assert.Equal([new(1, 43), new(10, 979), new(100, 2397), new(1000, 6190)], result.Lots);
         Assert.Equal([43, 97.9, 23.97, 6.19], result.Lots.Select(lot => Math.Round(lot.UnitPrice, 6)));
-        Assert.Equal(1000, result.BestLot?.Quantity);
-        Assert.Equal(9609.0 / 1111, result.WeightedAverageUnitPrice!.Value, 7);
         Assert.Equal(6.19, result.PracticalAverageUnitPrice!.Value, 7);
         Assert.Empty(result.Warnings);
     }
@@ -26,8 +24,6 @@ public class AuctionParserTests
         Assert.Equal("Rune Fo", result.ItemName);
         Assert.Equal(35, result.DisplayedAveragePrice);
         Assert.Equal([new(1, 25), new(10, 276), new(100, 2977), new(1000, 31897)], result.Lots);
-        Assert.Equal(new(1, 25), result.BestLot);
-        Assert.Equal(35175.0 / 1111, result.WeightedAverageUnitPrice!.Value, 7);
         Assert.Equal((25 * 0.1 + 27.6) / 1.1, result.PracticalAverageUnitPrice!.Value, 7);
         Assert.Empty(result.Warnings);
     }
@@ -39,8 +35,6 @@ public class AuctionParserTests
 
         Assert.Equal("Rune Cri", result.ItemName);
         Assert.Equal([new(1, 2018), new(10, 21403), new(100, 218965)], result.Lots);
-        Assert.Equal(new(1, 2018), result.BestLot);
-        Assert.Equal(242386.0 / 111, result.WeightedAverageUnitPrice!.Value, 7);
         Assert.Equal((2018 * 0.1 + 2140.3 + 2189.65 * 2) / 3.1, result.PracticalAverageUnitPrice!.Value, 7);
         Assert.Empty(result.Warnings);
     }
