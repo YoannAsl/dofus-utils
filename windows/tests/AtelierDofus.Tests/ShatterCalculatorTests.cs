@@ -192,6 +192,23 @@ public sealed class ShatterCalculatorTests : IDisposable
         Assert.Equal("Jets lus sur la capture. 1 exo ajouté. Non lu : Vitalité. Vérifie ce jet.", page.Status);
     }
 
+    [Theory]
+    [InlineData("60", "70", "50")]
+    [InlineData("20", "10", "30")]
+    public async Task A_captured_jet_outside_its_range_changes_only_when_it_is_typed(string captured, string typed, string limited)
+    {
+        screen.Lines = ["Anneau Brûlé", "Niveau 60", $"{captured} Vitalité", "5 Force"];
+        await page.ReadImageAsync(new PixelImage(10, 10));
+        var line = page.Lines[0];
+
+        line.FinishJetCommand.Execute(null);
+        Assert.Equal((captured, long.Parse(captured)), (line.JetText, line.Line.Jet));
+
+        line.JetText = typed;
+        line.FinishJetCommand.Execute(null);
+        Assert.Equal((limited, long.Parse(limited)), (line.JetText, line.Line.Jet));
+    }
+
     [Fact]
     public async Task An_unknown_capture_keeps_its_jets_for_the_item_picked_next()
     {
