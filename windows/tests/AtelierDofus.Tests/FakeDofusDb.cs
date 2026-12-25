@@ -17,6 +17,8 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
     public Dictionary<int, (int Id, int Quantity)[]> Recipes { get; } = [];
 
     public Dictionary<int, int> Types { get; } = [];
+    public Dictionary<int, string> TypeNames { get; } = [];
+    public int TypeRequests { get; private set; }
     public Task Answers { get; set; } = Task.CompletedTask;
 
     public DofusDbClient Client() => new(new HttpClient(this));
@@ -24,6 +26,7 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests++;
+        if (request.RequestUri!.AbsolutePath == "/item-types") TypeRequests++;
         await Answers.WaitAsync(cancellationToken);
         return await AnswerAsync(request);
     }
@@ -38,6 +41,10 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
         {
             var id = int.Parse(one.Groups[1].Value);
             return Reply(new { id, name = new { fr = items.First(item => item.Id == id).Name }, level = 60, typeId = Types.GetValueOrDefault(id), effects = Effects.GetValueOrDefault(id) ?? [] });
+        }
+        if (request.RequestUri.AbsolutePath == "/item-types")
+        {
+            return Reply(new { data = TypeNames.Select(type => new { id = type.Key, categoryId = 2, name = new { fr = type.Value } }), total = TypeNames.Count });
         }
         if (request.RequestUri.AbsolutePath == "/recipes")
         {

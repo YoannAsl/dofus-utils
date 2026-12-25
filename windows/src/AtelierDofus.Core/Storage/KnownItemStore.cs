@@ -19,7 +19,7 @@ public sealed class KnownItemStore
 
     public void Remember(IEnumerable<GameItem> seen)
     {
-        var news = seen.Where(item => AddsSomething(item)).ToList();
+        var news = seen.Select(WithKnownTypeName).Where(AddsSomething).ToList();
         if (news.Count == 0) return;
         database.InTransaction(() =>
         {
@@ -32,6 +32,9 @@ public sealed class KnownItemStore
         });
         foreach (var item in news) items[item.Id] = item;
     }
+
+    private GameItem WithKnownTypeName(GameItem item) =>
+        item.TypeName is null && items.TryGetValue(item.Id, out var known) && (item.TypeId ?? known.TypeId) == (known.TypeId ?? item.TypeId) ? item with { TypeName = known.TypeName } : item;
 
     private bool AddsSomething(GameItem item) =>
         !items.TryGetValue(item.Id, out var known) || (known != item && (item.TypeId is not null || known.TypeId is null));
