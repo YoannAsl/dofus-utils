@@ -22,6 +22,8 @@ If the user's saved data could be at risk, finish those safety checks before the
 
 ## Windows app screens
 
+To look at a screen, use the screenshot tool described in `windows/README.md`. Do not write your own.
+
 After the user's feedback on a screen you added or changed:
 
 1. Have an agent that did not work on it critique the running app.
