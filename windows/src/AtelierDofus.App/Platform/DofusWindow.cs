@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using AtelierDofus.Core.Imaging;
 
@@ -25,19 +26,21 @@ public sealed record DofusWindow(nint Handle, PixelRect ClientArea)
     private static bool IsDofus(uint processId)
     {
         if (lastProcess.Id == processId) return lastProcess.IsDofus;
+        if (RunsDofus(processId) is not { } isDofus) return false;
+        lastProcess = (processId, isDofus);
+        return isDofus;
+    }
+
+    internal static bool? RunsDofus(uint processId)
+    {
         try
         {
             using var process = Process.GetProcessById((int)processId);
-            lastProcess = (processId, IsDofusProcess(process.ProcessName));
-            return lastProcess.IsDofus;
+            return IsDofusProcess(process.ProcessName);
         }
-        catch (ArgumentException)
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception)
         {
-            return false;
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
+            return null;
         }
     }
 }

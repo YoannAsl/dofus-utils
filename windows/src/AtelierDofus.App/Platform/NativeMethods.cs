@@ -10,17 +10,26 @@ internal static partial class NativeMethods
     public const int WmHotkey = 0x0312;
     public const int WmMouseActivate = 0x0021;
     public const int MaNoActivate = 3;
+    public const nint WsExTransparent = 0x00000020;
+    public const uint ModAlt = 0x0001;
     public const uint ModControl = 0x0002;
     public const uint ModShift = 0x0004;
     public const uint ModNoRepeat = 0x4000;
     public const uint SwpNoSize = 0x0001;
     public const uint SwpNoActivate = 0x0010;
     public const int WhKeyboardLowLevel = 13;
+    public const int WhMouseLowLevel = 14;
+    public const int WmLeftButtonDown = 0x0201;
+    public const int WmLeftButtonUp = 0x0202;
     public const int WmKeyDown = 0x0100;
     public const int WmKeyUp = 0x0101;
     public const int WmSysKeyDown = 0x0104;
     public const int WmSysKeyUp = 0x0105;
     public const uint WmQuit = 0x0012;
+    public const uint EventSystemForeground = 0x0003;
+    public const uint GetOwner = 4;
+    public const uint GetRoot = 2;
+    public const int ShowRestore = 9;
     public const uint SourceCopy = 0x00CC0020;
     public const int StdErrorHandle = -12;
     public const uint AttachParentProcess = uint.MaxValue;
@@ -41,6 +50,27 @@ internal static partial class NativeMethods
     {
         public int X;
         public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WindowPlacement
+    {
+        public uint Length;
+        public uint Flags;
+        public uint ShowCommand;
+        public Point MinimizedPosition;
+        public Point MaximizedPosition;
+        public Rect NormalPosition;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MouseEvent
+    {
+        public Point Position;
+        public uint Data;
+        public uint Flags;
+        public uint Time;
+        public nuint Extra;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -111,6 +141,45 @@ internal static partial class NativeMethods
 
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetForegroundWindow(nint window);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ShowWindowAsync(nint window, int command);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint SetWinEventHook(uint first, uint last, nint module, nint procedure, uint processId, uint threadId, uint flags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool UnhookWinEvent(nint hook);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static unsafe partial bool EnumWindows(delegate* unmanaged<nint, nint, int> procedure, nint data);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW")]
+    public static unsafe partial int GetWindowText(nint window, char* text, int capacity);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindowVisible(nint window);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetWindow(nint window, uint relation);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetAncestor(nint window, uint relation);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint WindowFromPoint(Point point);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetWindowPlacement(nint window, ref WindowPlacement placement);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

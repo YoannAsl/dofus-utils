@@ -250,3 +250,13 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] DofusDB answers are kept on disk and reused without network.
 - `TreasureHuntTests` reads crops of real panels with Windows OCR, and covers the chain, the clipboard, doubtful readings and the kept answers.
 - Not checked: a hunt followed live in the game, and the look of a failed attempt.
+
+## Multicompte (app only)
+
+- [x] The open Dofus windows are listed by character, in an order the user chooses and the app keeps ([ADR 19](adr/0019-multiple-accounts.md)).
+- [x] Ctrl+Alt+D and Ctrl+Alt+Maj+D bring the next and previous account forward. From another program, both go back to the last active account.
+- [x] Ctrl+Alt+1 to 4 go straight to the first four accounts, only while Dofus is in front.
+- [x] « Clic puis fenêtre suivante » brings the next account forward after each click, and stops after one round. Ctrl+Alt+C starts and stops it.
+- [x] The shortcuts can be turned off, and one taken by another program is named on the page.
+- `MultiAccountTests` covers names, order, switching and rounds with invented windows.
+- Not checked: the title of a real window, and everything that needs the real game, mouse or keyboard.

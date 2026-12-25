@@ -87,6 +87,7 @@ internal sealed record Request(string Pictures, IReadOnlyList<Step> Steps)
           "size 900x560"         resize the window
           "theme dark"           light or dark
           "game picture.png"     let the app read a picture of the game, as if it were on screen
+          "accounts Alba, Brune" list these made-up characters in Multicompte, as if their windows were open
           "focus"                write which control has the focus
           "shot name"            save name.png, the window without its title bar
           "overlay name"         save name.png, the message shown over the game

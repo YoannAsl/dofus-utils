@@ -2,6 +2,8 @@ using System.Windows.Interop;
 
 namespace AtelierDofus.App.Platform;
 
+public sealed record Shortcut(string Label, uint Modifiers, uint Key);
+
 public enum CaptureShortcut
 {
     None,
@@ -22,12 +24,13 @@ public static class CaptureShortcuts
         _ => "Aucun",
     };
 
-    internal static (uint Modifiers, uint Key) Keys(this CaptureShortcut shortcut) => shortcut switch
+    internal static Shortcut? Keys(this CaptureShortcut shortcut) => shortcut switch
     {
-        CaptureShortcut.CtrlF10 => (NativeMethods.ModControl, 0x79),
-        CaptureShortcut.CtrlF11 => (NativeMethods.ModControl, 0x7A),
-        CaptureShortcut.CtrlShiftF9 => (NativeMethods.ModControl | NativeMethods.ModShift, 0x78),
-        _ => (NativeMethods.ModControl, 0x78),
+        CaptureShortcut.None => null,
+        CaptureShortcut.CtrlF10 => new(shortcut.Label(), NativeMethods.ModControl, 0x79),
+        CaptureShortcut.CtrlF11 => new(shortcut.Label(), NativeMethods.ModControl, 0x7A),
+        CaptureShortcut.CtrlShiftF9 => new(shortcut.Label(), NativeMethods.ModControl | NativeMethods.ModShift, 0x78),
+        _ => new(shortcut.Label(), NativeMethods.ModControl, 0x78),
     };
 }
 
@@ -35,7 +38,6 @@ public sealed class GlobalHotkey : IDisposable
 {
     private const int HotkeyId = 1;
     private readonly HwndSource messages;
-    private bool registered;
 
     public GlobalHotkey()
     {
@@ -45,13 +47,16 @@ public sealed class GlobalHotkey : IDisposable
 
     public event Action? Pressed;
 
-    public bool Use(CaptureShortcut shortcut)
+    public bool IsHeld { get; private set; }
+
+    public bool Use(CaptureShortcut shortcut) => Use(shortcut.Keys());
+
+    public bool Use(Shortcut? shortcut)
     {
         Release();
-        if (shortcut == CaptureShortcut.None) return true;
-        var (modifiers, key) = shortcut.Keys();
-        registered = NativeMethods.RegisterHotKey(messages.Handle, HotkeyId, modifiers | NativeMethods.ModNoRepeat, key);
-        return registered;
+        if (shortcut is null) return true;
+        IsHeld = NativeMethods.RegisterHotKey(messages.Handle, HotkeyId, shortcut.Modifiers | NativeMethods.ModNoRepeat, shortcut.Key);
+        return IsHeld;
     }
 
     public void Dispose()
@@ -62,8 +67,8 @@ public sealed class GlobalHotkey : IDisposable
 
     private void Release()
     {
-        if (registered) NativeMethods.UnregisterHotKey(messages.Handle, HotkeyId);
-        registered = false;
+        if (IsHeld) NativeMethods.UnregisterHotKey(messages.Handle, HotkeyId);
+        IsHeld = false;
     }
 
     private nint OnMessage(nint window, int message, nint wParam, nint lParam, ref bool handled)

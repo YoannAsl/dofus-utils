@@ -1,0 +1,81 @@
+<UserControl x:Class="AtelierDofus.App.Views.MultiAccountPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="720" Margin="12,16,16,16" HorizontalAlignment="Stretch">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Multicompte" />
+
+            <TextBlock Margin="0,16,0,0" Style="{StaticResource Secondary}" Text="Aucune fenêtre Dofus ouverte." Visibility="{Binding Accounts.Count, Converter={StaticResource VisibleWhenZero}}" />
+            <ItemsControl Margin="0,12,0,0" AutomationProperties.Name="Comptes" Focusable="False" ItemsSource="{Binding Accounts}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border MinHeight="46" Padding="0,6" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" AutomationProperties.Name="{Binding Name, StringFormat='Descendre {0}'}" Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Content="&#xE70D;" IsEnabled="{Binding CanMoveDown}" ToolTip="Descendre">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                            <Style.Triggers>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter Property="Opacity" Value="0.3" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button DockPanel.Dock="Right" AutomationProperties.Name="{Binding Name, StringFormat='Monter {0}'}" Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Content="&#xE70E;" IsEnabled="{Binding CanMoveUp}" ToolTip="Monter">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                            <Style.Triggers>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter Property="Opacity" Value="0.3" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <TextBlock DockPanel.Dock="Right" Margin="12,0" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="{Binding Shortcut}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Margin="0,24,0,0" Style="{StaticResource Panel}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding ClickModeAction, StringFormat='{}{0} le mode clic puis fenêtre suivante'}" Command="{Binding ToggleClickModeCommand}" Content="{Binding ClickModeAction}" />
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" Text="Clic puis fenêtre suivante" />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Secondary}" Text="Après chaque clic dans Dofus, le compte suivant passe devant. S’arrête après un tour." />
+                        <TextBlock Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" Text="{Binding ClickModeStatus}" TextWrapping="Wrap" Visibility="{Binding ClickModeStatus, Converter={StaticResource VisibleWhenPresent}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <CheckBox Margin="0,24,0,0" Content="Raccourcis clavier" IsChecked="{Binding HasShortcuts}" />
+            <StackPanel Margin="0,4,0,0" Visibility="{Binding HasShortcuts, Converter={StaticResource VisibleWhenTrue}}">
+                <TextBlock Margin="0,0,0,8" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding ShortcutProblem}" TextWrapping="Wrap" Visibility="{Binding ShortcutProblem, Converter={StaticResource VisibleWhenPresent}}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Ctrl+Alt+D" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource Secondary}" Text="Compte suivant" />
+                    <TextBlock Grid.Row="1" Margin="0,4,0,0" Text="Ctrl+Alt+Maj+D" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,4,0,0" Style="{StaticResource Secondary}" Text="Compte précédent" />
+                    <TextBlock Grid.Row="2" Margin="0,4,0,0" Text="Ctrl+Alt+1 à 4" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,4,0,0" Style="{StaticResource Secondary}" Text="Un des quatre premiers comptes, seulement quand Dofus est devant" />
+                    <TextBlock Grid.Row="3" Margin="0,4,0,0" Text="Ctrl+Alt+C" />
+                    <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,4,0,0" Style="{StaticResource Secondary}" Text="Démarrer ou arrêter « Clic puis fenêtre suivante »" />
+                </Grid>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
