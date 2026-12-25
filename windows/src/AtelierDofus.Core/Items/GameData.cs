@@ -4,7 +4,7 @@ using AtelierDofus.Core.Text;
 
 namespace AtelierDofus.Core.Items;
 
-public sealed record RuneEffect(int Id, string Label, string Unit, double Weight, string Family);
+public sealed record RuneEffect(int Id, string Label, string Unit, double Weight);
 
 public sealed record Rune(int Id, string Name, int Level, string Img, int? EffectId, double Value, int? Characteristic)
 {
