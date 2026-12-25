@@ -245,7 +245,7 @@ public sealed partial class RecorderViewModel : ObservableObject, IDisposable
 
     public SmithmagicSession Reopen(Trade trade)
     {
-        var session = SmithmagicSession.Of(trade);
+        var session = sessions.Find(trade.Id) ?? SmithmagicSession.Of(trade);
         sessions.PutFirst(session);
         Reopened?.Invoke(session.Id);
         return session;

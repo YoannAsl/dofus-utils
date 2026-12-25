@@ -291,6 +291,26 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public void Editing_a_smithmagic_already_open_keeps_what_was_added_to_it()
+    {
+        log.Save(new Trade("fm", "2026-11-30T10:00:00.000Z", TradeKind.Smithmagic, 7, "Anneau Brûlé", 70, 60, 1, 60, 0, [new(VitalityRune, 3, 20)]));
+        page.EditCommand.Execute(page.History.Shown[0]);
+        Assert.Equal(new SessionRune(VitalityRune, 3, 20), Assert.Single(sessions.Find("fm")!.Runes));
+
+        var changed = sessions.Find("fm")! with { Item = new(8, "Anneau Brulo", 80, 60), Runes = [new(VitalityRune, 5, 20), new(StrengthRune, 2)] };
+        sessions.Save(changed);
+        sessions.Save(new("other", "2026-12-01T11:00:00.000Z", "", null, []));
+        var reopened = new List<string>();
+        recorder.Reopened += reopened.Add;
+        page.EditCommand.Execute(page.History.Shown[0]);
+
+        Assert.Equal(["fm", "other"], sessions.All.Select(session => session.Id));
+        Assert.Equal(changed.Item, sessions.All[0].Item);
+        Assert.Equal(changed.Runes, sessions.All[0].Runes);
+        Assert.Equal(["fm"], reopened);
+    }
+
+    [Fact]
     public void A_discarded_session_comes_back_with_undo()
     {
         sessions.Save(new("one", "2026-12-01T10:00:00.000Z", "", null, [new(VitalityRune, 3)]));
