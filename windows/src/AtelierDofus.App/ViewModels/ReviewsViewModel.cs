@@ -97,7 +97,6 @@ public sealed partial class ReviewsViewModel : ObservableObject
     partial void OnSearchTextChanged(string value)
     {
         search?.Cancel();
-        if (value == Review?.Reading.ItemName) return;
         search = new();
         _ = SearchAsync(value, TypingPause, search.Token);
     }
@@ -150,11 +149,11 @@ public sealed partial class ReviewsViewModel : ObservableObject
             return;
         }
         if (next is null) ForgetAnOpeningByHand();
-        search?.Cancel();
         Review = next;
         SearchStatus = null;
         Preview = next is not null && capture.LoadImage(next) is { } image ? ImageConversion.ToBitmap(image) : null;
         SearchText = next?.Reading.ItemName ?? "";
+        search?.Cancel();
         Suggestions = [];
         SelectedItem = null;
         OfferPrice();
@@ -199,7 +198,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
         }
         catch (System.Net.Http.HttpRequestException)
         {
-            SearchStatus = "Catalogue DofusDB indisponible.";
+            if (!cancellation.IsCancellationRequested) SearchStatus = "Catalogue DofusDB indisponible.";
         }
     }
 }

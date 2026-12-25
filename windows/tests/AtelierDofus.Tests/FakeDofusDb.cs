@@ -17,12 +17,19 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
     public Dictionary<int, (int Id, int Quantity)[]> Recipes { get; } = [];
 
     public Dictionary<int, int> Types { get; } = [];
+    public Task Answers { get; set; } = Task.CompletedTask;
 
     public DofusDbClient Client() => new(new HttpClient(this));
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests++;
+        await Answers.WaitAsync(cancellationToken);
+        return await AnswerAsync(request);
+    }
+
+    private Task<HttpResponseMessage> AnswerAsync(HttpRequestMessage request)
+    {
         if (IsOffline || Requests > FailsAfter) throw new HttpRequestException("offline");
         if (request.RequestUri!.AbsolutePath == "/version") return Reply(GameVersion);
 

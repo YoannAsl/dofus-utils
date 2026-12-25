@@ -18,6 +18,7 @@ public sealed class ReviewPanelTests : IDisposable
 {
     private static readonly GameItem Wheat = new(289, "Blé", 1);
 
+    private readonly FakeDofusDb dofusDb = new((289, "ble", "Blé"));
     private readonly TemporaryData data = new();
     private readonly AtelierDatabase database;
     private readonly PriceStore prices;
@@ -26,10 +27,10 @@ public sealed class ReviewPanelTests : IDisposable
 
     public ReviewPanelTests()
     {
-        var dofusDb = new FakeDofusDb((289, "ble", "Blé")).Client();
+        var client = dofusDb.Client();
         database = data.Open();
         prices = new(database);
-        matcher = new(dofusDb, new ItemCatalogue(dofusDb, data.Directory.CatalogueFile));
+        matcher = new(client, new ItemCatalogue(client, data.Directory.CatalogueFile));
         capture = new(prices, new(database), matcher, new(database, new PngFiles()));
     }
 
@@ -83,6 +84,36 @@ public sealed class ReviewPanelTests : IDisposable
         panel.PriceText = French.Number(offered);
         panel.SelectedItem = GameData.BreedingFuels[0].ToItem();
         Assert.Equal("7288", panel.PriceText);
+    }
+
+    [Fact]
+    public async Task Going_back_to_the_read_name_brings_back_its_suggestions()
+    {
+        await FailAsync(7000, [new(1, 288)]);
+        var panel = new ReviewsViewModel(capture, matcher, new());
+        await WaitFor(() => panel.Suggestions.Count == 1);
+
+        panel.SearchText = "zzz";
+        await WaitFor(() => panel.SearchStatus == "Aucun objet trouvé.");
+        Assert.Empty(panel.Suggestions);
+
+        panel.SearchText = "Blé";
+        await WaitFor(() => panel is { SearchStatus: null, Suggestions: [{ Id: 289 }] });
+    }
+
+    [Fact]
+    public async Task Going_back_to_the_read_name_ends_the_search_in_progress()
+    {
+        await FailAsync(7000, [new(1, 288)]);
+        var panel = new ReviewsViewModel(capture, matcher, new());
+        await WaitFor(() => panel.Suggestions.Count == 1);
+
+        dofusDb.Answers = new TaskCompletionSource().Task;
+        panel.SearchText = "zzz";
+        await WaitFor(() => panel.SearchStatus == "Recherche…");
+        dofusDb.Answers = Task.CompletedTask;
+        panel.SearchText = "Blé";
+        await WaitFor(() => panel is { SearchStatus: null, Suggestions: [{ Id: 289 }] });
     }
 
     [Fact]
@@ -151,6 +182,12 @@ public sealed class ReviewPanelTests : IDisposable
         Assert.Equal((ignored.Reading, ignored.SeenAt), (panel.Review!.Reading, panel.Review.SeenAt));
         Assert.NotNull(panel.Preview);
         Assert.Single(new ReviewStore(database, new PngFiles()).All);
+    }
+
+    private static async Task WaitFor(Func<bool> isTrue)
+    {
+        for (var attempt = 0; attempt < 100 && !isTrue(); attempt++) await Task.Delay(20);
+        Assert.True(isTrue());
     }
 
     private static void PressEnterIn(TextBox box)
