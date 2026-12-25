@@ -22,13 +22,13 @@ jobs:
           dotnet-version: 10.0.x
       - id: image
         shell: bash
-        run: echo "key=french-ocr-v1-$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+        run: echo "key=french-ocr-v2-$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
       - id: ocr-cache
         uses: actions/cache/restore@v4
         with:
           path: french-ocr
           key: ${{ steps.image.outputs.key }}
-          restore-keys: french-ocr-v1-
+          restore-keys: french-ocr-v2-
       - name: Restore French OCR
         id: restored
         if: steps.ocr-cache.outputs.cache-matched-key != ''
@@ -38,10 +38,27 @@ jobs:
           scripts/french-ocr.ps1 Restore
           powershell -NoProfile -File scripts/french-ocr.ps1 Check
           if ($LASTEXITCODE) { throw 'The cached French OCR does not work here' }
+      - name: Snapshot before
+        if: steps.restored.outcome != 'success'
+        shell: powershell
+        run: |
+          $null = New-Item -ItemType Directory -Force snapshot
+          Get-ChildItem C:\Windows\System32, C:\Windows\OCR, C:\Windows\Globalization -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.Length)" } | Set-Content snapshot\files-before.txt
+          reg query HKLM\SYSTEM\CurrentControlSet\Control\ContentIndex /s > snapshot\index-before.txt
+          reg query HKLM\SOFTWARE\Classes\CLSID /s /f NaturalLanguage6 /d > snapshot\classes-before.txt
       - name: Install French OCR
         if: steps.restored.outcome != 'success'
         shell: powershell
         run: Add-WindowsCapability -Online -Name 'Language.OCR~~~fr-FR~0.0.1.0' | Out-Null
+      - name: Compare after
+        if: steps.restored.outcome != 'success'
+        shell: powershell
+        run: |
+          $null = New-Item -ItemType Directory -Force snapshot
+          Get-ChildItem C:\Windows\System32, C:\Windows\OCR, C:\Windows\Globalization -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.Length)" } | Set-Content snapshot\files-after.txt
+          reg query HKLM\SYSTEM\CurrentControlSet\Control\ContentIndex /s > snapshot\index-after.txt
+          reg query HKLM\SOFTWARE\Classes\CLSID /s /f NaturalLanguage6 /d > snapshot\classes-after.txt
+          foreach ($kind in 'files', 'index', 'classes') { "== $kind"; Compare-Object (Get-Content snapshot\$kind-before.txt) (Get-Content snapshot\$kind-after.txt) | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" } }
       - name: Check French OCR
         shell: powershell
         run: scripts/french-ocr.ps1 Check

@@ -5,10 +5,29 @@ $places = @{
     'OCR'      = 'C:\Windows\OCR\fr-fr', '*'
     'System32' = 'C:\Windows\System32', 'NlsData000c.dll', 'NlsLexicons000c.dll'
 }
+$wordBreaker = 'HKLM\SYSTEM\CurrentControlSet\Control\ContentIndex\Language\French_French'
+$classes = 'HKLM\SOFTWARE\Classes\CLSID'
 
 function Copy-Place($from, $to, $files) {
     robocopy $from $to $files /B /R:1 /W:1 /NJH /NJS /NP
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }
+}
+
+function Invoke-Reg {
+    & reg.exe @args
+    if ($LASTEXITCODE) { throw "reg $args failed with exit code $LASTEXITCODE" }
+}
+
+function Save-WordBreaker($to) {
+    $null = New-Item -ItemType Directory -Force $to
+    $settings = Get-ItemProperty "Registry::$($wordBreaker -replace '^HKLM', 'HKEY_LOCAL_MACHINE')"
+    Invoke-Reg export $wordBreaker "$to\language.reg" /y
+    Invoke-Reg export "$classes\$($settings.WBreakerClass)" "$to\word-breaker.reg" /y
+    Invoke-Reg export "$classes\$($settings.StemmerClass)" "$to\stemmer.reg" /y
+}
+
+function Restore-WordBreaker($from) {
+    foreach ($name in 'language', 'word-breaker', 'stemmer') { Invoke-Reg import "$from\$name.reg" }
 }
 
 function Read-Text($text) {
@@ -38,8 +57,14 @@ function Read-Text($text) {
 }
 
 switch ($Action) {
-    'Collect' { foreach ($name in $places.Keys) { $from, $files = $places[$name]; Copy-Place $from "$Folder\$name" $files } }
-    'Restore' { foreach ($name in $places.Keys) { $to, $files = $places[$name]; Copy-Place "$Folder\$name" $to $files } }
+    'Collect' {
+        foreach ($name in $places.Keys) { $from, $files = $places[$name]; Copy-Place $from "$Folder\$name" $files }
+        Save-WordBreaker "$Folder\registry"
+    }
+    'Restore' {
+        foreach ($name in $places.Keys) { $to, $files = $places[$name]; Copy-Place "$Folder\$name" $to $files }
+        Restore-WordBreaker "$Folder\registry"
+    }
     'Check' {
         $expected = "Bois de Fr$([char]0xEA)ne " + "coup$([char]0xE9)"
         $read = Read-Text $expected
