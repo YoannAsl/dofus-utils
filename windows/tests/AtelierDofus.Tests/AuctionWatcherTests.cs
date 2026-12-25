@@ -188,6 +188,110 @@ public sealed class AuctionWatcherTests : IDisposable
         Assert.Equal(reads, scene.Reads.Count);
     }
 
+    public static TheoryData<int, int, int, int> OverlaysOnThePopup => new()
+    {
+        { 600, 560, 160, 90 },
+        { 700, 460, 360, 70 },
+        { 600, 200, 360, 130 },
+        { 1040, 500, 360, 70 },
+        { 700, 460, 360, 240 },
+    };
+
+    [Theory]
+    [MemberData(nameof(OverlaysOnThePopup))]
+    public async Task A_popup_opening_under_the_overlay_is_read_once_it_has_gone(int x, int y, int width, int height)
+    {
+        var overlay = new PixelRect(x, y, width, height);
+        await WatchAsync(scene.Frame(), ticks: 5);
+        var covered = Covered(overlay, Popup(Wheat));
+        Assert.Empty(await WatchAsync(covered, ticks: 10, overlay));
+        Assert.Null(watcher.PopupRegion);
+        var reads = scene.Reads.Count;
+        Assert.Empty(await WatchAsync(covered, ticks: 60, overlay));
+        Assert.Equal(reads, scene.Reads.Count);
+
+        var saved = Assert.IsType<CaptureOutcome.Saved>(Assert.Single(await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5))).Price;
+        Assert.Equal(("Blé", 6L), (saved.Item.Name, saved.Price));
+        Assert.Empty(capture.Reviews);
+    }
+
+    [Fact]
+    public async Task A_covered_popup_is_not_forgotten_when_something_else_appears()
+    {
+        var overlay = new PixelRect(400, 240, 360, 90);
+        var popup = new PlacedText(Wheat.ToSource(0.75, 0, 0), 400, 290);
+        await WatchAsync(scene.Frame(), ticks: 5);
+        await WatchAsync(Covered(overlay, popup), ticks: 6, overlay);
+        var (covered, uncovered) = (Covered(overlay, popup), scene.Frame(popup));
+        foreach (var frame in new[] { covered, uncovered }) GameScene.Fill(frame, new(1350, 850, 250, 150), 0xFFC08040);
+        Assert.Empty(await WatchAsync(covered, ticks: 12, overlay));
+
+        Assert.Single(await WatchAsync(uncovered, ticks: 6));
+    }
+
+    [Theory]
+    [MemberData(nameof(OverlaysOnThePopup))]
+    public async Task A_popup_waits_while_the_overlay_covers_it(int x, int y, int width, int height)
+    {
+        var overlay = new PixelRect(x, y, width, height);
+        await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5);
+        var region = watcher.PopupRegion;
+        var reads = scene.Reads.Count;
+        for (var tick = 0; tick < 20; tick++) Assert.Null(await ObserveAsync(Covered(overlay, Popup(With(Wheat, "190", "990"))), overlay));
+        Assert.Equal((region, reads), (watcher.PopupRegion, scene.Reads.Count));
+
+        var saved = Assert.IsType<CaptureOutcome.Saved>(Assert.Single(await WatchAsync(scene.Frame(Popup(With(Wheat, "190", "990"))), ticks: 5))).Price;
+        Assert.Equal((7, 6L), (saved.Price, saved.Previous));
+    }
+
+    [Fact]
+    public async Task A_popup_closed_under_the_overlay_is_noticed_once_it_has_gone()
+    {
+        var overlay = new PixelRect(700, 460, 360, 70);
+        await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5);
+        await WatchAsync(Covered(overlay), ticks: 10, overlay);
+        Assert.NotNull(watcher.PopupRegion);
+
+        await WatchAsync(scene.Frame(), ticks: 4);
+        Assert.Null(watcher.PopupRegion);
+    }
+
+    [Fact]
+    public async Task A_popup_beside_the_overlay_is_read_as_fast_as_without_it()
+    {
+        var overlay = new PixelRect(600, 24, 360, 70);
+        await WatchAsync(Covered(overlay), ticks: 5, overlay);
+
+        Assert.IsType<CaptureOutcome.Saved>(Assert.Single(await WatchAsync(Covered(overlay, Popup(Wheat)), ticks: 3, overlay)));
+    }
+
+    [Fact]
+    public async Task A_popup_opening_elsewhere_is_read_while_the_overlay_covers_the_last_one()
+    {
+        var overlay = new PixelRect(700, 460, 360, 70);
+        await WatchAsync(scene.Frame(Popup(Wheat)), ticks: 5);
+        var outcomes = await WatchAsync(Covered(overlay, new PlacedText(RuneFo, 60, 40)), ticks: 5, overlay);
+
+        Assert.Equal("Rune Fo", Assert.IsType<CaptureOutcome.Saved>(Assert.Single(outcomes)).Price.Item.Name);
+    }
+
+    [Fact]
+    public async Task Small_movements_in_a_covered_popup_start_no_reading()
+    {
+        var overlay = new PixelRect(700, 460, 360, 70);
+        await WatchAsync(scene.Frame(), ticks: 5);
+        await WatchAsync(Covered(overlay, Popup(Wheat)), ticks: 5, overlay);
+        var reads = scene.Reads.Count;
+        for (var tick = 0; tick < 12; tick++)
+        {
+            var frame = Covered(overlay, Popup(Wheat));
+            GameScene.Fill(frame, new(900, 560, 16, 16), tick % 4 < 2 ? 0xFFC08040 : 0xFF4080C0);
+            await WatchAsync(frame, ticks: 1, overlay);
+        }
+
+        Assert.Equal(reads, scene.Reads.Count);
+    }
+
     [Theory]
     [InlineData(600, 100)]
     [InlineData(20, 20)]
@@ -278,6 +382,22 @@ public sealed class AuctionWatcherTests : IDisposable
     private static PlacedText BuyingOffers => new(new([.. Enumerable.Range(0, 6).Select(line =>
         new OcrLine("Achète rune pa", [new("Achète", new(0, line * 24, 46, 12)), new("rune", new(52, line * 24, 30, 12)), new("pa", new(88, line * 24, 16, 12))]))]), 30, 780);
 
+    private PixelImage Covered(PixelRect overlay, params PlacedText[] texts)
+    {
+        var frame = scene.Frame(texts);
+        GameScene.Fill(frame, overlay, 0xFFFFFFFF);
+        bool IsVisible(OcrWord word) => word.Box.Right <= overlay.X || word.Box.X >= overlay.Right || word.Box.Bottom <= overlay.Y || word.Box.Y >= overlay.Bottom;
+        var visible = texts.SelectMany(text => text.OnScreen.Lines).Select(line => new OcrLine(line.Text, [.. line.Words.Where(IsVisible)])).Where(line => line.Words.Count > 0);
+        scene.Alias(frame, scene.Frame(new PlacedText(new([.. visible]))));
+        return frame;
+    }
+
+    private Task<WatchEvent?> ObserveAsync(PixelImage frame, PixelRect? overlay)
+    {
+        clock.Advance(Tick);
+        return watcher.ObserveAsync(frame, overlay);
+    }
+
     private PixelImage NewScreen(params PlacedText[] texts)
     {
         var frame = scene.Frame(texts);
@@ -310,8 +430,7 @@ public sealed class AuctionWatcherTests : IDisposable
         var outcomes = new List<CaptureOutcome>();
         for (var tick = 0; tick < ticks; tick++)
         {
-            clock.Advance(Tick);
-            switch (await watcher.ObserveAsync(frame, overlay))
+            switch (await ObserveAsync(frame, overlay))
             {
                 case WatchEvent.PopupRead read:
                     if (await capture.HandleAsync(read.Reading, read.Preview, CaptureTrigger.Automatic) is var outcome and not CaptureOutcome.AlreadyHandled) outcomes.Add(outcome);

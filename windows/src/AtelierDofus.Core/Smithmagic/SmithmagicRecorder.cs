@@ -65,7 +65,7 @@ public sealed class SmithmagicRecorder(SmithmagicSessionStore sessions, TradeLog
         if (tracked.Item is not null || (forge.Ranges.Count <= tracked.RangesTried && (forge.Name.Length == 0 || tracked.IsNameTried))) return;
         tracked.RangesTried = forge.Ranges.Count;
         tracked.IsNameTried = forge.Name.Length > 0;
-        var found = KnownCraft(forge.Name) ?? await FindAsync(forge);
+        var found = KnownCraft(forge.Name, ForgeItem.IsExactName) ?? await FindAsync(forge) ?? KnownCraft(forge.Name, ForgeItem.IsSameName);
         if (found is null || tracked.Item is not null) return;
         tracked.Item = found;
         if (sessions.Find(tracked.SessionId) is { Item: null } session) sessions.Save(session with { Item = found });
@@ -74,8 +74,8 @@ public sealed class SmithmagicRecorder(SmithmagicSessionStore sessions, TradeLog
         Changed?.Invoke();
     }
 
-    private SessionItem? KnownCraft(string name) =>
-        log.Trades.FirstOrDefault(trade => ForgeItem.IsSameName(trade.ItemName, name)) is { } trade ? new(trade.ItemId, trade.ItemName, trade.IconId, trade.Level) : null;
+    private SessionItem? KnownCraft(string name, Func<string, string, bool> matches) =>
+        log.Trades.FirstOrDefault(trade => matches(trade.ItemName, name)) is { } trade ? new(trade.ItemId, trade.ItemName, trade.IconId, trade.Level) : null;
 
     private async Task<SessionItem?> FindAsync(ForgeItem forge)
     {
