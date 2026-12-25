@@ -58,12 +58,21 @@ public sealed class ForgeWatchService(IScreenTextReader reader, Func<ForgeUpdate
             {
                 var started = Stopwatch.GetTimestamp();
                 var update = await LookAsync(watcher, grabber, cancellation);
-                if (update.Status != last || update.Reading is not null) await onUpdate(update);
-                last = update.Status;
+                var hasFailed = update.Status == ForgeStatus.Failing;
+                try
+                {
+                    if (update.Status != last || update.Reading is not null) await onUpdate(update);
+                    last = update.Status;
+                }
+                catch (Exception error) when (error is not OperationCanceledException || !cancellation.IsCancellationRequested)
+                {
+                    Trace.TraceError($"Forgemagie : {error}");
+                    hasFailed = true;
+                }
                 var pause = update.Status switch
                 {
+                    _ when hasFailed => PauseAfterFailure,
                     ForgeStatus.Watching => LookInterval,
-                    ForgeStatus.Failing => PauseAfterFailure,
                     _ => SearchInterval,
                 } - Stopwatch.GetElapsedTime(started);
                 if (pause > TimeSpan.Zero) await Task.Delay(pause, cancellation);
