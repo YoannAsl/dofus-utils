@@ -20,6 +20,8 @@ Closing the window leaves the app in the tray. Quit from the tray icon's menu.
 dotnet test windows
 ```
 
+Debug builds are optimised because the suite then uses less than half the CPU time. To step through the code in a debugger, run `dotnet build windows --no-incremental -p:Optimize=false`. Run the same command without `-p:Optimize=false` to go back.
+
 The calculations are also compared with those of the former site ([ADR 15](../docs/adr/0015-windows-port-parity.md)). The expected results, in `Fixtures/parity`, were produced from the release `site-v1.0` and are frozen. Its `windows/parity/generate.mjs` can write a larger set to another folder, which the tests read when `PARITY_DIR` names it.
 
 The OCR tests use Windows OCR, so they need Windows with French OCR installed.
