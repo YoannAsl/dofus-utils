@@ -218,7 +218,9 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 ### Differences
 
-- The pairings and « Noms à coller » have their own tab, « Reproductions », opened after the calculation.
+- « Étable » follows the order of work: the captures, the mounts by colour, then the objective with « Calculer les reproductions ». The list of names is folded. « Corriger les noms », beside the mounts that could not be used, opens it on the first refused name.
+- The family is a list beside the title, hidden on « Carburants ».
+- The pairings and « Noms à coller » have their own tab, « Reproductions », opened after the calculation. « Noms à coller » is shown once the family has a plan, or while the names are being followed.
 - The plan says when the stable or the objective changed since it was made, and offers to compute it again. The app keeps a fingerprint of the request in `settings`. For a plan made by the site, it only sees that a mount of a pairing is gone.
 - The G1 to capture are also counted above the pairings.
 - The report of a capture belongs to its family and covers every capture read together. On the site it stays on screen when the family changes, and only shows the last capture.
