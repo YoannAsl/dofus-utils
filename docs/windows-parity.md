@@ -9,7 +9,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Craft: total cost suggested from the recipe and saved prices, per unit and for the quantity; missing prices counted, with a link to complete them.
 - [x] Sale: total suggested from the saved HDV price; tax field with a « 2 % » shortcut, rounded up.
 - [x] Price per unit shown under the amount when the quantity is above 1.
-- [x] Validation messages for item, quantity, amount and tax. Zero is a valid amount.
+- [x] Validation messages for item, quantity, amount and tax, each under its field. The cursor goes to the first wrong field. Zero is a valid amount.
 - [x] After saving, the form empties, keeps its kind and puts the cursor back in the search.
 - [x] Brisage: item among equipment, quantity, unit cost, optional coefficient, runes obtained.
 - [x] Brisage: unit cost filled from the stock's average cost, else the saved price, else the recipe cost, without replacing what was typed.
@@ -23,7 +23,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] History: date, kind, item, runes, quantity, amount, tax, per unit; newest first.
 - [x] Every column of both tables sorts both ways, empty values last.
 - [x] Edit and delete any entry, with a confirmation; the entry being edited is highlighted; deleting it empties the form.
-- [x] Click a name to copy it.
+- [x] Copy a name with the button beside it.
 
 ### Smithmagic recorder
 
@@ -61,7 +61,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - Craft, sale and brisage say what was saved and can be undone.
 - A smithmagic that cannot be saved says why.
 - In a smithmagic being recorded, emptying a quantity and leaving the box removes the rune, with undo.
-- « Compléter les prix » opens the item in the Prix page.
+- « Compléter les prix », or a click on a name, opens the item in the Prix page. The site copies the name on click.
 - The app looks for the forge every second instead of every 0.35 s, and reads at the same pace as the site once it is found.
 - A loss under half a kama reads « 0 k »; the site shows « -0 k ».
 
@@ -105,7 +105,8 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Saved prices alone in one list. Only in the app. A search there offers to go on in the whole catalogue, for the items that have no price yet.
 - [x] Add an item to the craft list from its detail.
 - [x] Sale, brisage and craft compared in the item's detail. Only in the app.
-- [x] Copy a name from its row or its detail.
+- [x] Copy a name with the button beside it, in its row or its detail.
+- [x] A click on an item name in any page opens its detail here, with or without a saved price. « Retour à … » leads back to the page, its tab, its place and the item. Only in the app.
 
 ### How it was checked
 
@@ -122,7 +123,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
   - Without a saved coefficient, no result is shown: the detail gives the coefficient above which the brisage beats the sale.
   - An answer that rests on a price older than 7 days says so.
   - With a missing price, amounts carry « ≥ » or « ≤ », and a choice is marked only when it holds whatever the missing prices are. Crafting is advised as soon as one way of using the item is sure to pay.
-- When a category cannot be loaded, the table is emptied and says so.
+- When a category cannot be loaded, the table is emptied, says so and offers to try again.
 - A search that finds no saved price offers to search the whole catalogue.
 
 ## 4. Liste de craft (`/crafts`)
@@ -227,7 +228,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] HDV capture read, matched, reviewed, corrected and undone.
 - [x] Paste or pick a capture.
 - [x] Drop a capture on the window. It goes to the calculator on « Calcul de brisage », and to the price reader elsewhere.
-- [x] Capture to check: reduce the panel, enlarge the capture, message while an image is being read.
+- [x] Capture to check: « Captures à vérifier » in the menu counts them and opens or reduces the panel. The new and saved prices are side by side. The item list opens with « Changer d’objet », or by itself when the item is not recognised; enlarge the capture, message while an image is being read.
 - [x] Export, import and clear prices.
 - [x] Light, dark or system theme.
 - [x] Prices, log, coefficients, craft list, smithmagic sessions and stables stored in one database ([ADR 13](adr/0013-shared-data.md), [ADR 14](adr/0014-shared-work-in-progress.md)).

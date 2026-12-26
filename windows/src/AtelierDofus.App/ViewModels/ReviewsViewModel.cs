@@ -13,12 +13,12 @@ namespace AtelierDofus.App.ViewModels;
 public sealed partial class ReviewsViewModel : ObservableObject
 {
     private const int SuggestionCount = 8;
-    private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(250);
 
     private readonly PriceCapture capture;
     private readonly MarketItemMatcher matcher;
     private readonly Notifications notifications;
-    private CancellationTokenSource? search;
+    private CancellationTokenSource? recognizing;
+    private GameItem? replacedItem;
     private bool? isReducedByHand;
     private bool isOffering;
     private bool isPriceTyped;
@@ -28,10 +28,14 @@ public sealed partial class ReviewsViewModel : ObservableObject
         this.capture = capture;
         this.matcher = matcher;
         this.notifications = notifications;
+        Picker = new((text, cancellation) => matcher.FindClosestAsync(text, SuggestionCount, cancellation), "Objet de la capture", "Aucun objet trouvé.");
+        Picker.Picked += Use;
         capture.ReviewsChanged += ShowNext;
         capture.PricesChanged += () => OnPropertyChanged(nameof(SavedPriceText));
         ShowNext();
     }
+
+    public ItemPickerViewModel Picker { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsShown), nameof(IsWaiting), nameof(Title), nameof(ReadName), nameof(Lots), nameof(Remaining), nameof(Seen), nameof(Explanation))]
@@ -45,13 +49,11 @@ public sealed partial class ReviewsViewModel : ObservableObject
     public partial BitmapSource? Preview { get; private set; }
 
     [ObservableProperty]
-    public partial string SearchText { get; set; } = "";
+    [NotifyPropertyChangedFor(nameof(CanChangeItem), nameof(CanKeepItem), nameof(IsRecognizing), nameof(ReadName))]
+    public partial bool IsChoosingItem { get; private set; }
 
     [ObservableProperty]
-    public partial IReadOnlyList<GameItem> Suggestions { get; private set; } = [];
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SaveLabel), nameof(SavedPriceText))]
+    [NotifyPropertyChangedFor(nameof(SaveLabel), nameof(SavedPriceText), nameof(CanChangeItem), nameof(IsRecognizing), nameof(ReadName))]
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial GameItem? SelectedItem { get; set; }
 
@@ -60,21 +62,27 @@ public sealed partial class ReviewsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string PriceText { get; set; } = "";
 
-    [ObservableProperty]
-    public partial string? SearchStatus { get; private set; }
+    public bool IsShown
+    {
+        get => Review is not null && !IsReduced;
+        set => ReduceByHand(!value);
+    }
 
-    public bool IsShown => Review is not null && !IsReduced;
-    public bool IsWaiting => Review is not null && IsReduced;
+    public bool CanChangeItem => SelectedItem is not null && !IsChoosingItem;
+    public bool CanKeepItem => IsChoosingItem && replacedItem is not null;
+    public bool IsRecognizing => Review is not null && SelectedItem is null && !IsChoosingItem;
+    public bool IsWaiting => Review is not null;
     public int Count => capture.Reviews.Count;
     public string? Title => Review?.Problem.Title();
     public string? Explanation => Review?.Explanation();
-    public string? ReadName => Review is { } review ? review.Reading.ItemName ?? "Nom illisible sur la capture." : null;
+    public string? ReadName => Review is { } review ? review.Reading.ItemName is not { } name ? "Nom illisible sur la capture." : name == SelectedItem?.Name ? null : $"Nom lu : {name}" : null;
     public string Lots => string.Join("   ", (Review?.Reading.Lots ?? []).Select(lot => $"×{French.Number(lot.Quantity)} {French.Number(lot.TotalPrice)} k"));
-    public string Remaining => capture.Reviews.Count > 1 ? $"À vérifier ({capture.Reviews.Count})" : "À vérifier";
+    public string Remaining => capture.Reviews.Count > 1 ? $"Captures à vérifier ({capture.Reviews.Count})" : "Capture à vérifier";
+    public string WaitingText => $"Captures à vérifier : {capture.Reviews.Count}";
     public string? Seen => Review is { } review ? $"Vu le {review.SeenAt.ToLocalTime():d MMMM à HH:mm}{(review.Times > 1 ? $", {review.Times} fois" : "")}" : null;
 
     public string SaveLabel => IsConfirmingADoubt ? $"Confirmer {French.Price(OfferedPrice)} k" : "Enregistrer";
-    public string? SavedPriceText => SelectedItem is { } item && capture.SavedPriceOf(item) is { } price ? $"Prix enregistré : {French.Price(price)} k/u" : null;
+    public string SavedPriceText => SelectedItem is { } item && capture.SavedPriceOf(item) is { } price ? $"{French.Price(price)} k" : SelectedItem is null ? "–" : "Aucun";
 
     private long? OfferedPrice => Review is not { Reading: { HasUnreadPrices: false } reading } ? null : PriceRules.FromReading(reading, SelectedItem?.Id ?? 0);
     private bool IsConfirmingADoubt => Review?.Problem == CaptureProblem.PriceSuspicious && OfferedPrice is { } offered && PriceRules.Parse(PriceText) == offered;
@@ -94,13 +102,6 @@ public sealed partial class ReviewsViewModel : ObservableObject
         if (!isOffering && !isOnlySpaced) isPriceTyped = newValue.Trim().Length > 0;
     }
 
-    partial void OnSearchTextChanged(string value)
-    {
-        search?.Cancel();
-        search = new();
-        _ = SearchAsync(value, TypingPause, search.Token);
-    }
-
     [RelayCommand(CanExecute = nameof(CanSave))]
     private void Save()
     {
@@ -111,6 +112,27 @@ public sealed partial class ReviewsViewModel : ObservableObject
             return;
         }
         notifications.Show(saved.Summary(), () => capture.Undo(saved));
+    }
+
+    [RelayCommand]
+    private void ChangeItem()
+    {
+        replacedItem = SelectedItem;
+        SelectedItem = null;
+        OpenChoice(replacedItem?.Name);
+    }
+
+    [RelayCommand]
+    private void KeepItem()
+    {
+        if (replacedItem is { } item) Use(item);
+    }
+
+    [RelayCommand]
+    private void StepBack()
+    {
+        if (CanKeepItem) KeepItem();
+        else Reduce();
     }
 
     [RelayCommand]
@@ -143,6 +165,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
     {
         var next = capture.Reviews.Count > 0 ? capture.Reviews[0] : null;
         OnPropertyChanged(nameof(Count));
+        OnPropertyChanged(nameof(WaitingText));
         if (next == Review)
         {
             OnPropertyChanged(nameof(Remaining));
@@ -150,16 +173,25 @@ public sealed partial class ReviewsViewModel : ObservableObject
         }
         if (next is null) ForgetAnOpeningByHand();
         Review = next;
-        SearchStatus = null;
         Preview = next is not null && capture.LoadImage(next) is { } image ? ImageConversion.ToBitmap(image) : null;
-        SearchText = next?.Reading.ItemName ?? "";
-        search?.Cancel();
-        Suggestions = [];
+        recognizing?.Cancel();
+        replacedItem = null;
+        IsChoosingItem = false;
+        Picker.Fill(null);
         SelectedItem = null;
         OfferPrice();
         if (next is null) return;
-        search = new();
-        _ = SuggestAsync(next, search.Token);
+        if (next.Problem is CaptureProblem.ItemUnknown or CaptureProblem.CatalogUnavailable) OpenChoice(next.Reading.ItemName);
+        recognizing = new();
+        _ = RecognizeAsync(next, recognizing.Token);
+    }
+
+    private void Use(GameItem item)
+    {
+        replacedItem = null;
+        Picker.Fill(null);
+        SelectedItem = item;
+        IsChoosingItem = false;
     }
 
     private void OfferPrice()
@@ -169,36 +201,29 @@ public sealed partial class ReviewsViewModel : ObservableObject
         isOffering = isPriceTyped = false;
     }
 
-    private async Task SuggestAsync(CaptureReview review, CancellationToken cancellation)
+    private void OpenChoice(string? name)
     {
-        await SearchAsync(review.Reading.ItemName ?? "", TimeSpan.Zero, cancellation);
+        IsChoosingItem = true;
+        Picker.Fill(null);
+        Picker.Text = name ?? "";
+    }
+
+    private async Task RecognizeAsync(CaptureReview review, CancellationToken cancellation)
+    {
+        var name = review.Reading.ItemName;
         try
         {
-            var recognized = await matcher.RecognizeAsync(review.Reading.ItemName, review.Reading.Level, cancellation);
-            if (recognized is not null && !cancellation.IsCancellationRequested) SelectedItem ??= Suggestions.FirstOrDefault(item => item.Id == recognized.Id);
+            if (await matcher.RecognizeAsync(name, review.Reading.Level, cancellation) is { } recognized)
+            {
+                var closest = await matcher.FindClosestAsync(name, SuggestionCount, cancellation);
+                if (cancellation.IsCancellationRequested || SelectedItem is not null || (IsChoosingItem && Picker.Text != name)) return;
+                SelectedItem = closest.FirstOrDefault(item => item.Id == recognized.Id) ?? recognized;
+                IsChoosingItem = false;
+            }
         }
         catch (Exception error) when (error is OperationCanceledException or System.Net.Http.HttpRequestException)
         {
         }
-    }
-
-    private async Task SearchAsync(string text, TimeSpan delay, CancellationToken cancellation)
-    {
-        try
-        {
-            await Task.Delay(delay, cancellation);
-            SearchStatus = "Recherche…";
-            var found = await matcher.FindClosestAsync(text, SuggestionCount, cancellation);
-            cancellation.ThrowIfCancellationRequested();
-            Suggestions = found;
-            SearchStatus = found.Count == 0 ? "Aucun objet trouvé." : null;
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (System.Net.Http.HttpRequestException)
-        {
-            if (!cancellation.IsCancellationRequested) SearchStatus = "Catalogue DofusDB indisponible.";
-        }
+        if (!cancellation.IsCancellationRequested && SelectedItem is null && !IsChoosingItem) OpenChoice(name);
     }
 }

@@ -91,14 +91,16 @@ public sealed class ReviewPanelTests : IDisposable
     {
         await FailAsync(7000, [new(1, 288)]);
         var panel = new ReviewsViewModel(capture, matcher, new());
-        await WaitFor(() => panel.Suggestions.Count == 1);
+        await WaitFor(() => panel.CanChangeItem);
+        panel.ChangeItemCommand.Execute(null);
+        await WaitFor(() => panel.Picker.Suggestions.Count == 1);
 
-        panel.SearchText = "zzz";
-        await WaitFor(() => panel.SearchStatus == "Aucun objet trouvé.");
-        Assert.Empty(panel.Suggestions);
+        panel.Picker.Text = "zzz";
+        await WaitFor(() => panel.Picker.Status == "Aucun objet trouvé.");
+        Assert.Empty(panel.Picker.Suggestions);
 
-        panel.SearchText = "Blé";
-        await WaitFor(() => panel is { SearchStatus: null, Suggestions: [{ Id: 289 }] });
+        panel.Picker.Text = "Blé";
+        await WaitFor(() => panel.Picker is { Status: null, Suggestions: [{ Id: 289 }] });
     }
 
     [Fact]
@@ -106,14 +108,16 @@ public sealed class ReviewPanelTests : IDisposable
     {
         await FailAsync(7000, [new(1, 288)]);
         var panel = new ReviewsViewModel(capture, matcher, new());
-        await WaitFor(() => panel.Suggestions.Count == 1);
+        await WaitFor(() => panel.CanChangeItem);
+        panel.ChangeItemCommand.Execute(null);
+        await WaitFor(() => panel.Picker.Suggestions.Count == 1);
 
         dofusDb.Answers = new TaskCompletionSource().Task;
-        panel.SearchText = "zzz";
-        await WaitFor(() => panel.SearchStatus == "Recherche…");
+        panel.Picker.Text = "zzz";
+        await WaitFor(() => panel.Picker.Status == "Recherche…");
         dofusDb.Answers = Task.CompletedTask;
-        panel.SearchText = "Blé";
-        await WaitFor(() => panel is { SearchStatus: null, Suggestions: [{ Id: 289 }] });
+        panel.Picker.Text = "Blé";
+        await WaitFor(() => panel.Picker is { Status: null, Suggestions: [{ Id: 289 }] });
     }
 
     [Fact]
@@ -123,9 +127,43 @@ public sealed class ReviewPanelTests : IDisposable
         await FailAsync(7000, [new(1, 288)]);
         var panel = new ReviewsViewModel(capture, matcher, new()) { SelectedItem = Wheat };
 
-        Assert.Equal(("288", "Confirmer 288 k", "Prix enregistré : 5\u202f000 k/u"), (panel.PriceText, panel.SaveLabel, panel.SavedPriceText));
+        Assert.Equal(("288", "Confirmer 288 k", "5\u202f000 k"), (panel.PriceText, panel.SaveLabel, panel.SavedPriceText));
         panel.PriceText = "7288";
         Assert.Equal("Enregistrer", panel.SaveLabel);
+    }
+
+    [Fact]
+    public async Task A_recognised_item_hides_the_choice_until_it_is_asked_for()
+    {
+        await FailAsync(7000, [new(1, 288)]);
+        var panel = new ReviewsViewModel(capture, matcher, new());
+        await WaitFor(() => panel.SelectedItem?.Id == 289);
+        Assert.Equal((false, true), (panel.IsChoosingItem, panel.CanChangeItem));
+
+        panel.ChangeItemCommand.Execute(null);
+        Assert.Equal((true, true, "Blé", false), (panel.IsChoosingItem, panel.CanKeepItem, panel.Picker.Text, panel.SaveCommand.CanExecute(null)));
+
+        panel.StepBackCommand.Execute(null);
+        Assert.Equal((false, 289, true), (panel.IsChoosingItem, panel.SelectedItem?.Id, panel.IsShown));
+        panel.StepBackCommand.Execute(null);
+        Assert.False(panel.IsShown);
+    }
+
+    [Fact]
+    public async Task An_unrecognised_item_is_chosen_with_the_arrows_and_Enter()
+    {
+        await FailAsync("Zzz", 7000, [new(1, 288)]);
+        var panel = new ReviewsViewModel(capture, matcher, new());
+        await WaitFor(() => panel is { IsChoosingItem: true, Picker.Status: "Aucun objet trouvé." });
+        Assert.Equal((false, null), (panel.CanKeepItem, panel.SelectedItem));
+
+        panel.Picker.Text = "Blé";
+        await WaitFor(() => panel.Picker.Suggestions.Count == 1);
+        panel.Picker.MoveHighlight(1);
+        panel.Picker.PickHighlightedOrFirstCommand.Execute(null);
+        Assert.Equal((false, 289, "Enregistrer", "Nom lu : Zzz"), (panel.IsChoosingItem, panel.SelectedItem?.Id, panel.SaveLabel, panel.ReadName));
+        panel.SaveCommand.Execute(null);
+        Assert.Equal(288, prices.Get(289));
     }
 
     [Fact]
@@ -151,10 +189,10 @@ public sealed class ReviewPanelTests : IDisposable
     {
         await FailAsync(7000, [new(1, 288)]);
         var panel = new ReviewsViewModel(capture, matcher, new()) { CoversPage = true };
-        Assert.Equal((false, true), (panel.IsShown, panel.IsWaiting));
+        Assert.Equal((false, true, 1), (panel.IsShown, panel.IsWaiting, panel.Count));
 
-        panel.ExpandCommand.Execute(null);
-        Assert.Equal((true, false), (panel.IsShown, panel.IsWaiting));
+        panel.IsShown = true;
+        Assert.Equal((true, true), (panel.IsShown, panel.IsWaiting));
 
         panel.DismissCommand.Execute(null);
         await FailAsync(7000, [new(1, 290)]);
@@ -193,6 +231,8 @@ public sealed class ReviewPanelTests : IDisposable
         InputManager.Current.ProcessInput(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box), 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
     }
 
-    private async Task FailAsync(long? average, LotOffer[] lots, params AuctionWarning[] warnings) =>
-        Assert.IsType<CaptureOutcome.ToReview>(await capture.HandleAsync(new("Blé", average, lots, warnings, new(default, default, 1)), new PixelImage(40, 30), CaptureTrigger.Requested));
+    private Task FailAsync(long? average, LotOffer[] lots, params AuctionWarning[] warnings) => FailAsync("Blé", average, lots, warnings);
+
+    private async Task FailAsync(string name, long? average, LotOffer[] lots, params AuctionWarning[] warnings) =>
+        Assert.IsType<CaptureOutcome.ToReview>(await capture.HandleAsync(new(name, average, lots, warnings, new(default, default, 1)), new PixelImage(40, 30), CaptureTrigger.Requested));
 }

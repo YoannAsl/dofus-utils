@@ -1,11 +1,12 @@
 <UserControl x:Class="AtelierDofus.App.Views.ReviewPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:views="clr-namespace:AtelierDofus.App.Views">
+             xmlns:views="clr-namespace:AtelierDofus.App.Views"
+             x:Name="Panel">
     <UserControl.InputBindings>
-        <KeyBinding Key="Escape" Command="{Binding ReduceCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding StepBackCommand}" />
     </UserControl.InputBindings>
-    <Border>
+    <Border VerticalAlignment="Top">
         <Border.Style>
             <Style TargetType="Border" BasedOn="{StaticResource Panel}">
                 <Style.Triggers>
@@ -17,8 +18,7 @@
         </Border.Style>
         <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DismissCommand}" Content="Ignorer" />
-                <Button DockPanel.Dock="Right" Margin="0,0,4,0" VerticalAlignment="Top" AutomationProperties.Name="Réduire" Command="{Binding ReduceCommand}" Content="&#xE70D;" Style="{StaticResource IconButton}" ToolTip="Réduire" />
+                <Button DockPanel.Dock="Right" VerticalAlignment="Top" AutomationProperties.Name="Réduire" Command="{Binding ReduceCommand}" Content="&#xE70D;" Style="{StaticResource IconButton}" ToolTip="Réduire" />
                 <StackPanel>
                     <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Remaining}" />
                     <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
@@ -26,45 +26,50 @@
             </DockPanel>
 
             <StackPanel DockPanel.Dock="Bottom">
-                <TextBlock Margin="0,8,0,8" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Lots}" />
-                <TextBlock Style="{StaticResource FieldLabel}" Text="Prix unitaire (k/u)" />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Margin="8,0,0,0" Command="{Binding SaveCommand}" Content="{Binding SaveLabel}" Style="{DynamicResource AccentButtonStyle}" />
-                    <TextBox x:Name="PriceField" AutomationProperties.Name="Prix unitaire (k/u)" Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True">
+                <TextBlock Margin="0,12,0,8" Style="{StaticResource Small}" Text="{Binding Lots}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Nouveau prix (k/u)" />
+                    <TextBox x:Name="PriceField" Grid.Row="1" AutomationProperties.Name="Nouveau prix (k/u)" FontWeight="SemiBold" Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True">
                         <TextBox.InputBindings>
                             <KeyBinding Key="Enter" Command="{Binding SaveCommand}" />
                         </TextBox.InputBindings>
                     </TextBox>
+                    <TextBlock Grid.Column="1" Margin="16,0,0,4" Text="Prix enregistré (k/u)" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding SavedPriceText}" />
+                </Grid>
+                <DockPanel Margin="0,12,0,0">
+                    <Button DockPanel.Dock="Right" Margin="8,0,0,0" Command="{Binding DismissCommand}" Content="Ignorer" />
+                    <Button HorizontalAlignment="Stretch" Command="{Binding SaveCommand}" Content="{Binding SaveLabel}" Style="{DynamicResource AccentButtonStyle}" />
                 </DockPanel>
-                <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SavedPriceText}" Visibility="{Binding SavedPriceText, Converter={StaticResource VisibleWhenPresent}}" />
             </StackPanel>
 
             <ScrollViewer Margin="0,0,-12,0" Focusable="False" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="0,0,12,0">
                     <TextBlock Margin="0,0,0,2" Text="{Binding Explanation}" TextWrapping="Wrap" Visibility="{Binding Explanation, Converter={StaticResource VisibleWhenPresent}}" />
-                    <TextBlock Style="{StaticResource Secondary}" Text="{Binding ReadName}" TextWrapping="Wrap" />
-                    <TextBlock Margin="0,0,0,8" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Seen}" />
+                    <TextBlock Margin="0,0,0,8" Style="{StaticResource Small}" Text="{Binding Seen}" />
                     <Button HorizontalAlignment="Left" AutomationProperties.Name="Agrandir la capture" Click="OnEnlarge" Style="{StaticResource LinkButton}" ToolTip="Agrandir la capture">
                         <Image x:Name="Picture" Source="{Binding Preview}" StretchDirection="DownOnly" />
                     </Button>
-                    <TextBlock Margin="0,12,0,4" Text="Objet" />
-                    <TextBox AutomationProperties.Name="Objet de la capture" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Margin="0,6,0,0" Style="{StaticResource Secondary}" Text="{Binding SearchStatus}" Visibility="{Binding SearchStatus, Converter={StaticResource VisibleWhenPresent}}" />
-                    <ListBox Margin="0,6,0,0" AutomationProperties.Name="Objets proches" ItemsSource="{Binding Suggestions}" SelectedItem="{Binding SelectedItem}">
-                        <ListBox.Template>
-                            <ControlTemplate TargetType="ListBox">
-                                <ItemsPresenter />
-                            </ControlTemplate>
-                        </ListBox.Template>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                                    <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Level, StringFormat=Niv. {0}}" Visibility="{Binding Level, Converter={StaticResource VisibleWhenPresent}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                    <DockPanel MinHeight="32" Margin="0,12,0,0">
+                        <Button x:Name="ChangeButton" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" Click="OnChangeItem" Command="{Binding ChangeItemCommand}" Content="Changer d’objet" Visibility="{Binding CanChangeItem, Converter={StaticResource VisibleWhenTrue}}" />
+                        <Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" Click="OnItemKept" Command="{Binding KeepItemCommand}" Content="Annuler" Visibility="{Binding CanKeepItem, Converter={StaticResource VisibleWhenTrue}}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding SelectedItem.Name}" TextWrapping="Wrap" Visibility="{Binding SelectedItem, Converter={StaticResource VisibleWhenPresent}}" />
+                            <TextBlock Style="{StaticResource Small}" Text="{Binding SelectedItem.Level, StringFormat=Niv. {0}}" Visibility="{Binding SelectedItem.Level, FallbackValue=Collapsed, Converter={StaticResource VisibleWhenPresent}}" />
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="Choisis l’objet" Visibility="{Binding IsChoosingItem, Converter={StaticResource VisibleWhenTrue}}" />
+                            <TextBlock Style="{StaticResource Secondary}" Text="Recherche de l’objet…" Visibility="{Binding IsRecognizing, Converter={StaticResource VisibleWhenTrue}}" />
+                            <TextBlock Style="{StaticResource Small}" Text="{Binding ReadName}" Visibility="{Binding ReadName, Converter={StaticResource VisibleWhenPresent}}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <views:ItemPicker x:Name="ItemSearch" Margin="0,8,0,0" DataContext="{Binding Picker}" KeepsListOpen="True" Visibility="{Binding DataContext.IsChoosingItem, ElementName=Panel, Converter={StaticResource VisibleWhenTrue}}" />
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>

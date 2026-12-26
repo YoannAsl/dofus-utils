@@ -12,12 +12,14 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <DockPanel Margin="12,16,8,16">
+        <DockPanel>
             <DockPanel.Style>
                 <Style TargetType="DockPanel">
+                    <Setter Property="Margin" Value="12,16,8,16" />
                     <Setter Property="Width" Value="210" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding HasShortMenu, ElementName=Shell}" Value="True">
+                            <Setter Property="Margin" Value="12,8,8,8" />
                             <Setter Property="Width" Value="44" />
                         </DataTrigger>
                     </Style.Triggers>
@@ -25,15 +27,6 @@
             </DockPanel.Style>
             <TextBlock DockPanel.Dock="Top" Margin="8,0,0,16" FontSize="18" FontWeight="SemiBold" Text="Atelier Dofus" Visibility="{Binding HasShortMenu, ElementName=Shell, Converter={StaticResource VisibleWhenFalse}}" />
             <StackPanel DockPanel.Dock="Bottom">
-                <Button Margin="0,0,0,12" HorizontalAlignment="Stretch" Padding="4,6" AutomationProperties.Name="{Binding Reviews.Remaining}" Command="{Binding Reviews.ExpandCommand}" Style="{DynamicResource AccentButtonStyle}" ToolTip="{Binding Reviews.Remaining}" Visibility="{Binding Reviews.IsWaiting, Converter={StaticResource VisibleWhenTrue}}">
-                    <Grid>
-                        <TextBlock Text="{Binding Reviews.Remaining}" Visibility="{Binding HasShortMenu, ElementName=Shell, Converter={StaticResource VisibleWhenFalse}}" />
-                        <StackPanel Orientation="Horizontal" Visibility="{Binding HasShortMenu, ElementName=Shell, Converter={StaticResource VisibleWhenTrue}}">
-                            <TextBlock Margin="0,0,4,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BA;" />
-                            <TextBlock Text="{Binding Reviews.Count}" />
-                        </StackPanel>
-                    </Grid>
-                </Button>
                 <StackPanel Margin="8,0" Visibility="{Binding HasShortMenu, ElementName=Shell, Converter={StaticResource VisibleWhenFalse}}">
                     <CheckBox Content="Surveiller l’hôtel de vente" IsChecked="{Binding IsWatching}" />
                     <CheckBox Content="Suivre les chasses au trésor" IsChecked="{Binding IsFollowingHunts}" />
@@ -50,6 +43,39 @@
                     </ToggleButton.ToolTip>
                 </ToggleButton>
             </StackPanel>
+            <ToggleButton DockPanel.Dock="Top" Margin="0,0,0,4" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Reviews.WaitingText}" IsChecked="{Binding Reviews.IsShown}" ToolTip="{Binding Reviews.WaitingText}" Visibility="{Binding Reviews.IsWaiting, Converter={StaticResource VisibleWhenTrue}}">
+                <ToggleButton.Template>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Surface" Height="40" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4">
+                            <Grid>
+                                <TextBlock Margin="11,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Text="&#xE722;" />
+                                <TextBlock Margin="39,0,32,0" VerticalAlignment="Center" Text="Captures à vérifier" Visibility="{Binding HasShortMenu, ElementName=Shell, Converter={StaticResource VisibleWhenFalse}}" />
+                                <Border x:Name="Badge" Height="18" MinWidth="18" Margin="0,0,8,0" Padding="5,0" HorizontalAlignment="Right" VerticalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}" CornerRadius="9">
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" Text="{Binding Reviews.Count}" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding HasShortMenu, ElementName=Shell}" Value="True">
+                                <Setter TargetName="Badge" Property="Margin" Value="0,1,0,0" />
+                                <Setter TargetName="Badge" Property="VerticalAlignment" Value="Top" />
+                            </DataTrigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </ToggleButton.Template>
+            </ToggleButton>
             <ListBox Background="Transparent" BorderThickness="0" AutomationProperties.Name="Outils" ItemsSource="{Binding Sections}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectedItem="{Binding Current}">
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
@@ -72,7 +98,7 @@
             </ListBox>
         </DockPanel>
 
-        <ContentControl Grid.Column="1" Content="{Binding Current.Page}" Focusable="False" />
+        <ContentControl x:Name="PageHost" Grid.Column="1" Content="{Binding Current.Page}" Focusable="False" />
 
         <views:ReviewPanel x:Name="ReviewPanel" Width="340" DataContext="{Binding Reviews}" Visibility="{Binding IsShown, Converter={StaticResource VisibleWhenTrue}}">
             <views:ReviewPanel.Style>
