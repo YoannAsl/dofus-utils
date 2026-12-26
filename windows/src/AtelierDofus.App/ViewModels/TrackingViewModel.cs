@@ -17,6 +17,12 @@ public enum EntryKind
     Smithmagic,
 }
 
+public enum TrackingTab
+{
+    Ledgers,
+    History,
+}
+
 public sealed partial class RowDetails : ObservableObject
 {
     [ObservableProperty]
@@ -124,6 +130,9 @@ public sealed partial class TrackingViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTrade), nameof(IsShatter), nameof(IsSmithmagic), nameof(IsNoting))]
     public partial EntryKind? Kind { get; set; }
+
+    [ObservableProperty]
+    public partial TrackingTab Tab { get; set; }
 
     [ObservableProperty]
     public partial LedgerTotals Totals { get; private set; } = LedgerTotals.Of([], _ => null);

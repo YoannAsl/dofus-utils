@@ -1,6 +1,9 @@
+using System.Windows;
+using System.Windows.Controls;
 using AtelierDofus.App.Capture;
 using AtelierDofus.App.Platform;
 using AtelierDofus.App.ViewModels;
+using AtelierDofus.App.Views;
 using AtelierDofus.Core.Breeding;
 using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Storage;
@@ -51,6 +54,33 @@ public sealed class StablePageTests : IDisposable
         Assert.Equal("Non pris en compte, à vérifier en jeu : COUCOU", page.Stable.RefusedText);
         Assert.Equal("mpoposauvsauv\r\nMPOPOSAUVSAUV FORORSAUVSAUV\nFAMDOAMAM…\nCOUCOU", new StableStore(database).Of(MountFamily.Dragodinde).Draft);
     }
+
+    [Theory]
+    [InlineData(Sex.Female, "Femelle")]
+    [InlineData(Sex.Male, "Mâle")]
+    public void The_page_a_theme_change_replaces_does_not_fight_with_the_new_one(Sex sex, string label) => AppThread.Run(() =>
+    {
+        page.Couples.Sex = sex;
+        var replaced = new BreedingPage { DataContext = page };
+        AppThread.LetBindingsUpdate();
+        var shown = new BreedingPage { DataContext = page };
+        AppThread.LetBindingsUpdate();
+
+        Assert.Equal([label], ChosenSex(shown));
+        Assert.Equal(sex, page.Couples.Sex);
+
+        RadioButtons(shown).Single(button => button.Content is "Mâle").IsChecked = true;
+        Assert.Equal((Sex.Male, 'M'), (page.Couples.Sex, page.Couples.BuiltName.Name[0]));
+        Assert.Equal(["Mâle"], ChosenSex(shown));
+        RadioButtons(shown).Single(button => button.Content is "Femelle").IsChecked = true;
+        Assert.Equal((Sex.Female, 'F'), (page.Couples.Sex, page.Couples.BuiltName.Name[0]));
+        GC.KeepAlive(replaced);
+    });
+
+    private static IEnumerable<object> ChosenSex(BreedingPage page) => RadioButtons(page).Where(button => button.Content is "Femelle" or "Mâle" && button.IsChecked == true).Select(button => button.Content);
+
+    private static IEnumerable<RadioButton> RadioButtons(DependencyObject parent) =>
+        LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().SelectMany(child => child is RadioButton button ? [button] : RadioButtons(child));
 
     [Fact]
     public void A_pasted_list_says_what_its_author_could_not_read()
@@ -349,7 +379,7 @@ public sealed class StablePageTests : IDisposable
         var couples = page.Couples;
         Assert.Equal(13, couples.BuiltName.Name.Length);
         couples.Colour = MountFamily.Dragodinde.ColourOfType("ORPO");
-        couples.IsMale = true;
+        couples.Sex = Sex.Male;
         Assert.Equal("MORPOORORPOPO", couples.BuiltName.Name);
         couples.FirstParent = null;
         Assert.Equal("MORPOORORPOPO", couples.BuiltName.Name);

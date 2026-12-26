@@ -88,8 +88,8 @@ public sealed partial class CouplesViewModel : ObservableObject
     public string CodesTitle => $"Codes couleur des {family.Label.ToLowerInvariant()}s";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BuiltName), nameof(IsMale))]
-    public partial bool IsFemale { get; set; } = true;
+    [NotifyPropertyChangedFor(nameof(BuiltName))]
+    public partial Sex Sex { get; set; } = Sex.Female;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BuiltName), nameof(HasParents))]
@@ -97,13 +97,7 @@ public sealed partial class CouplesViewModel : ObservableObject
 
     public bool HasParents => !IsWild;
 
-    public bool IsMale
-    {
-        get => !IsFemale;
-        set => IsFemale = !value;
-    }
-
-    public MountNameViewModel BuiltName => MountNameViewModel.Of(MountNames.GameName(IsFemale ? Sex.Female : Sex.Male, colour, IsWild ? [] : [firstParent, secondParent]), family);
+    public MountNameViewModel BuiltName => MountNameViewModel.Of(MountNames.GameName(Sex, colour, IsWild ? [] : [firstParent, secondParent]), family);
 
     public IReadOnlyList<BirthOutcomeViewModel> Outcomes => Father.Mount is { } father && Mother.Mount is { } mother
         ? [.. Offspring.Outcomes(father, mother).Select(outcome => BirthOutcomeViewModel.Of(outcome, family, isTarget: false))]

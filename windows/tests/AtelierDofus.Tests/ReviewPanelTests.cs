@@ -133,10 +133,8 @@ public sealed class ReviewPanelTests : IDisposable
     {
         await FailAsync(7000, [new(1, 288)]);
 
-        WindowsThread.Run(() =>
+        AppThread.Run(() =>
         {
-            var app = new Application();
-            app.Resources = (ResourceDictionary)Application.LoadComponent(new Uri("/AtelierDofus;component/Views/Shared.xaml", UriKind.Relative));
             var panel = new ReviewPanel { DataContext = new ReviewsViewModel(capture, matcher, new()) { SelectedItem = Wheat } };
             var elsewhere = new TextBox();
             using var window = new HwndSource(new HwndSourceParameters("test", 400, 800) { WindowStyle = 0 }) { RootVisual = new StackPanel { Children = { elsewhere, panel } } };
@@ -145,7 +143,6 @@ public sealed class ReviewPanelTests : IDisposable
             Assert.Null(prices.Get(289));
             PressEnterIn((TextBox)panel.FindName("PriceField"));
             Assert.Equal(288, prices.Get(289));
-            app.Shutdown();
         });
     }
 

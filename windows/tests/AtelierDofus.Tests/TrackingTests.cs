@@ -1,5 +1,7 @@
+using System.Windows.Controls;
 using AtelierDofus.App.Capture;
 using AtelierDofus.App.ViewModels;
+using AtelierDofus.App.Views;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Smithmagic;
 using AtelierDofus.Core.Storage;
@@ -49,6 +51,24 @@ public sealed class TrackingTests : IDisposable
         database.Dispose();
         data.Dispose();
     }
+
+    [Fact]
+    public void A_page_shown_again_keeps_its_tab() => AppThread.Run(() =>
+    {
+        var left = new TrackingPage { DataContext = page };
+        AppThread.LetBindingsUpdate();
+        Assert.Equal((true, false), Tabs(left));
+        ((RadioButton)left.FindName("ShowsHistory")).IsChecked = true;
+
+        var shown = new TrackingPage { DataContext = page };
+        AppThread.LetBindingsUpdate();
+        Assert.Equal((false, true), Tabs(shown));
+
+        ((RadioButton)shown.FindName("ShowsLedgers")).IsChecked = true;
+        Assert.Equal((true, false), Tabs(shown));
+
+        static (bool?, bool?) Tabs(TrackingPage page) => (((RadioButton)page.FindName("ShowsLedgers")).IsChecked, ((RadioButton)page.FindName("ShowsHistory")).IsChecked);
+    });
 
     [Fact]
     public void Saves_a_craft_then_a_sale_and_shows_what_they_brought()

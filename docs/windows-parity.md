@@ -5,7 +5,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 ## 1. Suivi des objets (`/ventes`)
 
 - [x] Three kinds in one form: craft, sale, brisage. Smithmagic comes from its own recorder.
-- [x] Item search limited to craftable items, 8 results, highest level first, from two words in any spelling (accents, `oe`/`œ`, punctuation). Enter picks the first result, Escape closes the list.
+- [x] Item search limited to craftable items, 8 results, highest level first, from two words in any spelling (accents, `oe`/`œ`, punctuation). Up and Down highlight a result. Enter picks the highlighted result, or the first one. Escape closes the list.
 - [x] Craft: total cost suggested from the recipe and saved prices, per unit and for the quantity; missing prices counted, with a link to complete them.
 - [x] Sale: total suggested from the saved HDV price; tax field with a « 2 % » shortcut, rounded up.
 - [x] Price per unit shown under the amount when the quantity is above 1.
@@ -54,7 +54,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 ### Differences
 
-- The two tables share one place, switched by « Bilan par objet » and « Historique ».
+- The two tables share one place, switched by « Bilan par objet » and « Historique ». The choice lasts until the app closes.
 - The form is closed until a kind is chosen under « Noter », and « Fermer » closes it.
 - Each item has one amount per column. The parts of an amount, the level and the sales without a noted craft open under the row. An income with unpriced runes starts with « ≥ ».
 - A brisage being noted with an unpriced rune shows its runes and its profit with « ≥ ».
@@ -142,7 +142,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 ### Differences
 
-- The two tables share one place, switched by « Objets à crafter » and « Ressources à acheter ».
+- The two tables share one place, switched by « Objets à crafter » and « Ressources à acheter ». The choice lasts until the app closes.
 - Removing a line and clearing the list can be undone.
 
 ## 5. Items FM (`/items-fm`)

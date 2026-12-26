@@ -1,6 +1,7 @@
 <UserControl x:Class="AtelierDofus.App.Views.CraftListPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewModels="clr-namespace:AtelierDofus.App.ViewModels"
              xmlns:views="clr-namespace:AtelierDofus.App.Views"
              x:Name="Page">
     <views:PageScroller>
@@ -53,8 +54,8 @@
             </UniformGrid>
 
             <StackPanel DockPanel.Dock="Top" Margin="0,12,0,8" Orientation="Horizontal">
-                <RadioButton x:Name="ShowsCrafts" Content="Objets à crafter" IsChecked="True" Style="{StaticResource Segment}" />
-                <RadioButton x:Name="ShowsShopping" Content="Ressources à acheter" Style="{StaticResource Segment}" />
+                <RadioButton x:Name="ShowsCrafts" Content="Objets à crafter" IsChecked="{Binding Tab, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:CraftListTab.Crafts}}" Style="{StaticResource Segment}" />
+                <RadioButton x:Name="ShowsShopping" Content="Ressources à acheter" IsChecked="{Binding Tab, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:CraftListTab.Shopping}}" Style="{StaticResource Segment}" />
             </StackPanel>
 
             <Grid>

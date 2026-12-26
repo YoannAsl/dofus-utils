@@ -117,6 +117,12 @@ public sealed class ShoppingLineViewModel(ShoppingLine line, PriceBook book) : O
     }
 }
 
+public enum CraftListTab
+{
+    Crafts,
+    Shopping,
+}
+
 public sealed partial class CraftListViewModel : ObservableObject
 {
     private readonly CraftListStore store;
@@ -148,6 +154,9 @@ public sealed partial class CraftListViewModel : ObservableObject
     public ItemPickerViewModel Picker { get; }
     public ObservableCollection<CraftLineViewModel> Lines { get; } = [];
     public ObservableCollection<ShoppingLineViewModel> Shopping { get; } = [];
+
+    [ObservableProperty]
+    public partial CraftListTab Tab { get; set; }
 
     [ObservableProperty]
     public partial IReadOnlyList<GroupFilterViewModel> Filters { get; private set; } = [];
