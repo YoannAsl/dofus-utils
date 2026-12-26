@@ -49,6 +49,16 @@ public static class Table
 
     public static void SetRows(DataGrid grid, ISortableRows? rows) => grid.SetValue(RowsProperty, rows);
 
+    internal static void GoToPrice(DataGrid grid, object? item)
+    {
+        if (item is null) return;
+        grid.ScrollIntoView(item);
+        grid.UpdateLayout();
+        if (grid.ItemContainerGenerator.ContainerFromItem(item) is not DataGridRow row || VisualSearch.FirstIn<PriceBox>(row) is not { } box) return;
+        box.BringIntoView();
+        box.Focus();
+    }
+
     private static void OnRowsChanged(DependencyObject target, DependencyPropertyChangedEventArgs change)
     {
         var grid = (DataGrid)target;

@@ -35,7 +35,10 @@
                     <StackPanel>
                         <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Coût total" />
                         <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding TotalText}" />
-                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding TotalNote}" />
+                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding TotalNote}" Visibility="{Binding MissingText, Converter={StaticResource VisibleWhenAbsent}}" />
+                        <Button HorizontalAlignment="Left" AutomationProperties.Name="{Binding MissingText}" Click="OnMissingPrice" Style="{StaticResource LinkButton}" ToolTip="Saisir le premier prix manquant" Visibility="{Binding MissingText, Converter={StaticResource VisibleWhenPresent}}">
+                            <TextBlock FontSize="12" Text="{Binding MissingText}" TextDecorations="Underline" TextTrimming="CharacterEllipsis" />
+                        </Button>
                     </StackPanel>
                 </Border>
                 <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
@@ -111,7 +114,7 @@
                         </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
-                <DataGrid AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MinRowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" views:Table.AlignsNumbers="True" AutomationProperties.Name="Ressources à acheter" ItemsSource="{Binding Shopping}" Visibility="{Binding IsChecked, ElementName=ShowsShopping, Converter={StaticResource VisibleWhenTrue}}">
+                <DataGrid x:Name="ShoppingTable" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MinRowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" views:Table.AlignsNumbers="True" AutomationProperties.Name="Ressources à acheter" ItemsSource="{Binding Shopping}" Visibility="{Binding IsChecked, ElementName=ShowsShopping, Converter={StaticResource VisibleWhenTrue}}">
                     <DataGrid.Columns>
                         <DataGridTemplateColumn Width="*" MinWidth="170" Header="Ressource">
                             <DataGridTemplateColumn.CellTemplate>

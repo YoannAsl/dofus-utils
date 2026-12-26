@@ -133,6 +133,7 @@ public sealed partial class CraftListViewModel : ObservableObject
     private readonly HashSet<long> failed = [];
     private readonly HashSet<long> loading = [];
     private readonly HashSet<string> chosenGroups = [];
+    private readonly HashSet<int> shownFirst = [];
 
     public CraftListViewModel(CraftListStore store, PriceStore prices, PriceBook book, DofusDbClient dofusDb, ItemSuggestions items, Notifications notifications)
     {
@@ -166,7 +167,7 @@ public sealed partial class CraftListViewModel : ObservableObject
     public partial IReadOnlyList<string> Groups { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TotalText), nameof(TotalNote), nameof(ItemsText), nameof(RecipesNote), nameof(ShoppingText), nameof(EmptyMessage), nameof(EmptyAction), nameof(ClearText))]
+    [NotifyPropertyChangedFor(nameof(TotalText), nameof(TotalNote), nameof(MissingText), nameof(ItemsText), nameof(RecipesNote), nameof(ShoppingText), nameof(EmptyMessage), nameof(EmptyAction), nameof(ClearText))]
     [NotifyCanExecuteChangedFor(nameof(ClearCommand))]
     public partial CraftListCost Cost { get; private set; } = new([], [], 0);
 
@@ -178,9 +179,10 @@ public sealed partial class CraftListViewModel : ObservableObject
     public string TotalNote => Cost switch
     {
         { PendingRecipes: > 0 } => HasFailed ? "Recettes indisponibles" : "Chargement des recettes…",
-        { MissingPrices: > 0 } => $"Incomplet · {French.MissingPrices(Cost.MissingPrices)}",
         _ => "",
     };
+    public string? MissingText => Cost.PendingRecipes > 0 ? null : French.MissingPrices([.. Cost.Shopping.Where(line => line.UnitPrice is null).Select(line => line.Item.Name)]);
+    public ShoppingLineViewModel? FirstUnpriced => Shopping.FirstOrDefault(line => line.Price is null);
     public string ItemsText => French.Number(Cost.Lines.Sum(line => line.Entry.Quantity));
     public string RecipesNote => Cost.Lines.DistinctBy(line => line.Entry.ItemId).Count() is > 0 and var count ? $"{count} {French.Plural(count, "recette")}" : "";
     public string ShoppingText => Cost.PendingRecipes == 0 ? French.Number(Cost.Shopping.Count) : Cost.Shopping.Count == 0 ? "–" : French.AtLeast(French.Number(Cost.Shopping.Count), true);
@@ -196,6 +198,21 @@ public sealed partial class CraftListViewModel : ObservableObject
 
     public static IReadOnlyList<CraftEntry> InGroups(IReadOnlyList<CraftEntry> entries, IReadOnlyCollection<string> groups) =>
         groups.Count == 0 ? entries : [.. entries.Where(entry => groups.Contains(entry.Group))];
+
+    public void ShowMissingPrices()
+    {
+        shownFirst.Clear();
+        shownFirst.UnionWith(Cost.Shopping.Where(line => line.UnitPrice is null).Select(line => line.Item.Id));
+        Tab = CraftListTab.Shopping;
+        ShowShopping();
+    }
+
+    partial void OnTabChanged(CraftListTab value)
+    {
+        if (value == CraftListTab.Shopping || shownFirst.Count == 0) return;
+        shownFirst.Clear();
+        ShowShopping();
+    }
 
     [RelayCommand]
     private void Retry()
@@ -236,9 +253,12 @@ public sealed partial class CraftListViewModel : ObservableObject
         HasFailed = entries.Any(entry => failed.Contains(entry.ItemId));
         OnPropertyChanged(nameof(TotalNote));
         KeyedRows.Match(Lines, Cost.Lines, row => row.Key, line => line.Entry.Key, line => new(line, failed.Contains(line.Entry.ItemId), store), (row, line) => row.Show(line, failed.Contains(line.Entry.ItemId)));
-        KeyedRows.Match(Shopping, Cost.Shopping, row => row.Item.Id, line => line.Item.Id, line => new(line, book), (row, line) => row.Show(line));
+        ShowShopping();
         _ = LoadRecipesAsync([.. entries.Select(entry => entry.ItemId).Where(id => !recipes.ContainsKey(id) && !failed.Contains(id) && !loading.Contains(id)).Distinct()]);
     }
+
+    private void ShowShopping() =>
+        KeyedRows.Match(Shopping, [.. Cost.Shopping.OrderBy(line => !shownFirst.Contains(line.Item.Id))], row => row.Item.Id, line => line.Item.Id, line => new(line, book), (row, line) => row.Show(line));
 
     private void ShowFilters()
     {
