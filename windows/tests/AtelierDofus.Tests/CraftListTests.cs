@@ -1,4 +1,6 @@
+using System.Windows.Controls;
 using AtelierDofus.App.ViewModels;
+using AtelierDofus.App.Views;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Storage;
 
@@ -33,6 +35,24 @@ public sealed class CraftListTests : IDisposable
         database.Dispose();
         data.Dispose();
     }
+
+    [Fact]
+    public void A_page_shown_again_keeps_its_tab() => AppThread.Run(() =>
+    {
+        var left = new CraftListPage { DataContext = page };
+        AppThread.LetBindingsUpdate();
+        Assert.Equal((true, false), Tabs(left));
+        ((RadioButton)left.FindName("ShowsShopping")).IsChecked = true;
+
+        var shown = new CraftListPage { DataContext = page };
+        AppThread.LetBindingsUpdate();
+        Assert.Equal((false, true), Tabs(shown));
+
+        ((RadioButton)shown.FindName("ShowsCrafts")).IsChecked = true;
+        Assert.Equal((true, false), Tabs(shown));
+
+        static (bool?, bool?) Tabs(CraftListPage page) => (((RadioButton)page.FindName("ShowsCrafts")).IsChecked, ((RadioButton)page.FindName("ShowsShopping")).IsChecked);
+    });
 
     [Fact]
     public void Counts_the_recipes_once_there_are_some()

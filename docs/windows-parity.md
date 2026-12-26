@@ -54,7 +54,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 ### Differences
 
-- The two tables share one place, switched by « Bilan par objet » and « Historique ».
+- The two tables share one place, switched by « Bilan par objet » and « Historique ». The choice lasts until the app closes.
 - The form is closed until a kind is chosen under « Noter », and « Fermer » closes it.
 - Each item has one amount per column. The parts of an amount, the level and the sales without a noted craft open under the row. An income with unpriced runes starts with « ≥ ».
 - A brisage being noted with an unpriced rune shows its runes and its profit with « ≥ ».
@@ -142,7 +142,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 ### Differences
 
-- The two tables share one place, switched by « Objets à crafter » and « Ressources à acheter ».
+- The two tables share one place, switched by « Objets à crafter » and « Ressources à acheter ». The choice lasts until the app closes.
 - Removing a line and clearing the list can be undone.
 
 ## 5. Items FM (`/items-fm`)
