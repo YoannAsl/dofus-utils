@@ -45,6 +45,8 @@ public sealed class GlobalHotkey : IDisposable
         messages.AddHook(OnMessage);
     }
 
+    internal static Func<nint, Shortcut, bool> Register { get; set; } = (window, shortcut) => NativeMethods.RegisterHotKey(window, HotkeyId, shortcut.Modifiers | NativeMethods.ModNoRepeat, shortcut.Key);
+
     public event Action? Pressed;
 
     public bool IsHeld { get; private set; }
@@ -55,7 +57,7 @@ public sealed class GlobalHotkey : IDisposable
     {
         Release();
         if (shortcut is null) return true;
-        IsHeld = NativeMethods.RegisterHotKey(messages.Handle, HotkeyId, shortcut.Modifiers | NativeMethods.ModNoRepeat, shortcut.Key);
+        IsHeld = Register(messages.Handle, shortcut);
         return IsHeld;
     }
 
