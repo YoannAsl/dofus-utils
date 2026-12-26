@@ -31,11 +31,16 @@ public sealed partial class ItemPickerViewModel(Func<string, CancellationToken, 
     public partial IReadOnlyList<GameItem> Suggestions { get; private set; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Highlighted))]
+    public partial int HighlightedIndex { get; private set; } = -1;
+
+    [ObservableProperty]
     public partial string? Status { get; private set; }
 
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
+    public GameItem? Highlighted => HighlightedIndex >= 0 ? Suggestions[HighlightedIndex] : null;
     public bool HasItem => Item is not null;
     public string? Description => Item?.Level is { } level ? $"Niv. {level}" : null;
 
@@ -55,6 +60,12 @@ public sealed partial class ItemPickerViewModel(Func<string, CancellationToken, 
         Suggestions = offered;
         Status = null;
         IsOpen = true;
+    }
+
+    public void MoveHighlight(int step)
+    {
+        var next = HighlightedIndex + step;
+        if (next >= 0 && next < Suggestions.Count) HighlightedIndex = next;
     }
 
     public void Leave()
@@ -81,9 +92,10 @@ public sealed partial class ItemPickerViewModel(Func<string, CancellationToken, 
     }
 
     [RelayCommand]
-    private void PickFirst()
+    private void PickHighlightedOrFirst()
     {
-        if (Suggestions == offered) Close();
+        if (Highlighted is { } highlighted) Pick(highlighted);
+        else if (Suggestions == offered) Close();
         else if (IsOpen && Suggestions.Count > 0) Pick(Suggestions[0]);
     }
 
@@ -93,6 +105,10 @@ public sealed partial class ItemPickerViewModel(Func<string, CancellationToken, 
         searching?.Cancel();
         IsOpen = false;
     }
+
+    partial void OnSuggestionsChanged(IReadOnlyList<GameItem> value) => HighlightedIndex = -1;
+
+    partial void OnIsOpenChanged(bool value) => HighlightedIndex = -1;
 
     partial void OnTextChanged(string value)
     {

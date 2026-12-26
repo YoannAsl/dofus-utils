@@ -103,7 +103,7 @@ public sealed class SmithmagicSearchTests : IDisposable
         var page = Page();
         page.RunePicker.Browse();
         Assert.Equal(GameData.DenseRunes.Count, page.RunePicker.Suggestions.Count);
-        page.RunePicker.PickFirstCommand.Execute(null);
+        page.RunePicker.PickHighlightedOrFirstCommand.Execute(null);
         Assert.Equal("Rune Pa So", page.Rune.Name);
         page.RunePicker.Text = "vita";
         page.RunePicker.Leave();

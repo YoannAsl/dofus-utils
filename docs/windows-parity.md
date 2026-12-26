@@ -5,7 +5,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 ## 1. Suivi des objets (`/ventes`)
 
 - [x] Three kinds in one form: craft, sale, brisage. Smithmagic comes from its own recorder.
-- [x] Item search limited to craftable items, 8 results, highest level first, from two words in any spelling (accents, `oe`/`œ`, punctuation). Enter picks the first result, Escape closes the list.
+- [x] Item search limited to craftable items, 8 results, highest level first, from two words in any spelling (accents, `oe`/`œ`, punctuation). Up and Down highlight a result. Enter picks the highlighted result, or the first one. Escape closes the list.
 - [x] Craft: total cost suggested from the recipe and saved prices, per unit and for the quantity; missing prices counted, with a link to complete them.
 - [x] Sale: total suggested from the saved HDV price; tax field with a « 2 % » shortcut, rounded up.
 - [x] Price per unit shown under the amount when the quantity is above 1.
