@@ -1,6 +1,7 @@
 <UserControl x:Class="AtelierDofus.App.Views.CouplesPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:breeding="clr-namespace:AtelierDofus.Core.Breeding;assembly=AtelierDofus.Core"
              xmlns:views="clr-namespace:AtelierDofus.App.Views">
     <UserControl.Resources>
         <DataTemplate x:Key="ColourChoice">
@@ -97,8 +98,8 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,16,0">
                             <TextBlock Style="{StaticResource FieldLabel}" Text="Sexe" />
-                            <RadioButton MinWidth="0" Content="Femelle" GroupName="BuiltSex" IsChecked="{Binding IsFemale}" />
-                            <RadioButton MinWidth="0" Content="Mâle" GroupName="BuiltSex" IsChecked="{Binding IsMale}" />
+                            <RadioButton MinWidth="0" Content="Femelle" IsChecked="{Binding Sex, Converter={StaticResource IsChoice}, ConverterParameter={x:Static breeding:Sex.Female}}" />
+                            <RadioButton MinWidth="0" Content="Mâle" IsChecked="{Binding Sex, Converter={StaticResource IsChoice}, ConverterParameter={x:Static breeding:Sex.Male}}" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Margin="0,0,12,0">
                         <TextBlock Style="{StaticResource FieldLabel}" Text="Couleur" />
