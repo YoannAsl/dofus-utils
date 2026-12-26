@@ -25,7 +25,8 @@ A quantity is shown only when every digit is clear and nothing looks like one mo
 ### Sure and uncertain
 
 - Some items share a shape and differ only by tint, and some share the same picture. A match is sure only when shape and tint are both close and no other item in the catalogue has the same icon. The others show « À vérifier », and only when the same list has no sure match.
-- The page says « Pas vu », with the time of the last reading, because a list is rarely seen whole.
+- The page says « Pas vu », never that a character does not have the item, because a list is rarely seen whole. The list of characters gives the time of the last reading of each inventory and bank, including for characters that were read but are not open.
+- A result says « Pas ouvert » when its character has no window, and cannot be clicked.
 
 ### Storage
 

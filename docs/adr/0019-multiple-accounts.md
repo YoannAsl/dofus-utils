@@ -15,10 +15,15 @@ The user plays several accounts in windows on one PC and switched between them w
 
 ### Shortcuts
 
-- Next, previous and « Clic puis fenêtre suivante » work everywhere. A shortcut that is already taken is named on the page and tried again while the page is open.
+- Next, previous and « Tour de clics » work everywhere. A shortcut that is already taken is marked « Déjà pris » where the page shows it, and tried again while the page is open.
 - Ctrl+Alt+1 to 4 are held only while a listed Dofus window is in front. AltGr is Ctrl+Alt to Windows, so holding them all the time would block `~`, `#` and `{` on French keyboards in every program. They are still blocked in the game's chat.
 
-### Clic puis fenêtre suivante
+### Page
+
+- A click on a character brings its window forward. Changing the order is a separate mode, « Réordonner », with buttons that also work from the keyboard.
+- Each shortcut is written next to what it does. The option that turns them off is in Réglages. When it is off, the page says so and links there.
+
+### Tour de clics
 
 - A low-level mouse hook exists only while the mode is on. It passes every event on and ignores clicks made by software.
 - The next window comes 150 ms after the button is released, so that the game sees the release first. A pointer that moved more than 8 pixels was a drag and does not count.

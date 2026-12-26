@@ -16,7 +16,7 @@ public sealed class AccountShortcuts : IDisposable
 
     public event Action<Shortcut>? Pressed;
 
-    public string? Problem => ProblemWith([.. All.Where(taken.Contains).Select(shortcut => shortcut.Label)]);
+    public bool IsTaken(Shortcut shortcut) => taken.Contains(shortcut);
 
     public static IReadOnlyList<Shortcut> Wanted(bool isOn, bool isGameInFront) => (isOn, isGameInFront) switch
     {
@@ -25,11 +25,11 @@ public sealed class AccountShortcuts : IDisposable
         (true, true) => All,
     };
 
-    public static string? ProblemWith(IReadOnlyList<string> labels) => labels switch
+    public string? RemedyFor(params IEnumerable<Shortcut> shortcuts) => shortcuts.Count(IsTaken) switch
     {
-        [] => null,
-        [var only] => $"{only} est déjà pris par une autre application, par exemple un script AutoHotkey. Ferme-la pour utiliser ce raccourci.",
-        _ => $"{string.Join(", ", labels.SkipLast(1))} et {labels[^1]} sont déjà pris par une autre application, par exemple un script AutoHotkey. Ferme-la pour utiliser ces raccourcis.",
+        0 => null,
+        1 => "Ferme l’autre application qui utilise ce raccourci, par exemple un script AutoHotkey.",
+        _ => "Ferme l’autre application qui utilise ces raccourcis, par exemple un script AutoHotkey.",
     };
 
     public void Hold(bool isOn, bool isGameInFront)

@@ -85,7 +85,8 @@ public partial class App : Application
         var catalog = new DofusDbClient(Own(DofusDbClient.CreateHttpClient()));
         var notifications = new Notifications();
         var hotkey = Own(new GlobalHotkey());
-        var settingsPage = new SettingsViewModel(settings, hotkey, database.Directory);
+        var multiAccount = new MultiAccountOptions(settings);
+        var settingsPage = new SettingsViewModel(settings, hotkey, database.Directory, multiAccount);
 
         var names = Own(new CatalogueRefresher(new ItemCatalogue(catalog, database.Directory.CatalogueFile)));
         var matcher = new MarketItemMatcher(catalog, names.Catalogue);
@@ -108,6 +109,7 @@ public partial class App : Application
         Section? trackingSection = null;
         ShatterCalculatorViewModel? shatterPage = null;
         Section? shatterSection = null;
+        Section? settingsSection = null;
         TrackingViewModel? trackingPage = null;
         void NoteSale(GameItem item, long? price)
         {
@@ -146,12 +148,13 @@ public partial class App : Application
 
         var seenItems = new CharacterItemsArchive(database.Directory.CharacterItemsFolder);
         var accounts = new AccountSwitcher(new GameWindows(), new AccountRoster(settings));
-        var itemFinder = Own(new ItemFinderViewModel(settings, seenItems, items, new ItemIconStore(catalog, database.Directory.IconsFolder, ImageConversion.WithTransparency), accounts, new InventoryWatchService(reader, seenItems), Dispatcher));
-        var accountsPage = Own(new MultiAccountViewModel(settings, accounts, itemFinder, overlay, Dispatcher));
+        var itemFinder = Own(new ItemFinderViewModel(multiAccount, seenItems, items, new ItemIconStore(catalog, database.Directory.IconsFolder, ImageConversion.WithTransparency), accounts, new InventoryWatchService(reader, seenItems), Dispatcher));
+        var accountsPage = Own(new MultiAccountViewModel(multiAccount, accounts, itemFinder, overlay, Dispatcher, () => shell!.Current = settingsSection!));
 
         pricesSection = new("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
         shatterSection = new("Calcul de brisage", "\uE8EF", shatterPage);
+        settingsSection = new("Réglages", "\uE713", settingsPage);
         var reviews = new ReviewsViewModel(capture, matcher, notifications);
         coordinator.ImageReadingStarted += () => notifications.Show("Lecture de la capture…");
         coordinator.ImageNeedsReview += () =>
@@ -160,7 +163,7 @@ public partial class App : Application
             reviews.ExpandCommand.Execute(null);
         };
         shell = new ShellViewModel(
-            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), shatterSection, new("Élevage", "\uEB51", breedingPage), trackingSection, new("Chasse au trésor", "\uE707", huntPage), new("Multicompte", "\uE716", accountsPage), new("Réglages", "\uE713", settingsPage)],
+            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), shatterSection, new("Élevage", "\uEB51", breedingPage), trackingSection, new("Chasse au trésor", "\uE707", huntPage), new("Multicompte", "\uE716", accountsPage), settingsSection],
             reviews,
             notifications,
             settings,

@@ -241,14 +241,6 @@ public sealed class MultiAccountTests : IDisposable
         Assert.Equal(4, AccountShortcuts.Wanted(isOn: true, isGameInFront: true).Intersect(AccountShortcuts.Direct).Count());
     }
 
-    [Fact]
-    public void Taken_shortcuts_are_named()
-    {
-        Assert.Null(AccountShortcuts.ProblemWith([]));
-        Assert.StartsWith("Ctrl+Alt+D est déjà pris", AccountShortcuts.ProblemWith(["Ctrl+Alt+D"]));
-        Assert.StartsWith("Ctrl+Alt+D, Ctrl+Alt+Maj+D et Ctrl+Alt+C sont déjà pris", AccountShortcuts.ProblemWith(["Ctrl+Alt+D", "Ctrl+Alt+Maj+D", "Ctrl+Alt+C"]));
-    }
-
     private AccountSwitcher Restarted() => new(desktop, new(new SettingsStore(database)));
 
     private void Open(params (nint Window, string Title)[] windows)

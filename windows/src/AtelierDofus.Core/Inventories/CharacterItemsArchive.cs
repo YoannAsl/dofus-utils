@@ -15,15 +15,19 @@ public sealed class CharacterItemsArchive(string folder)
 
     private readonly Lock access = new();
 
-    public event Action? Changed;
+    public event Action<CharacterItems>? Changed;
 
     public CharacterItems Load(string character) => Read(FileOf(character)) is { } saved && saved.Character == character ? saved : new(character, []);
 
-    public IReadOnlyList<CharacterItems> LoadAll()
+    public IReadOnlyList<CharacterItems> LoadAll() => ReadEach(items => items);
+
+    public IReadOnlyList<CharacterReadings> LoadReadings() => ReadEach(CharacterReadings.Of);
+
+    private List<T> ReadEach<T>(Func<CharacterItems, T> keep)
     {
         try
         {
-            return [.. Directory.EnumerateFiles(folder, "*" + Extension).Select(Read).OfType<CharacterItems>()];
+            return [.. Directory.EnumerateFiles(folder, "*" + Extension).Select(Read).OfType<CharacterItems>().Select(keep)];
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -49,7 +53,7 @@ public sealed class CharacterItemsArchive(string folder)
             Trace.TraceWarning($"Objets des personnages : {error.Message}");
             return;
         }
-        Changed?.Invoke();
+        Changed?.Invoke(items);
     }
 
     private CharacterItems? Read(string file)

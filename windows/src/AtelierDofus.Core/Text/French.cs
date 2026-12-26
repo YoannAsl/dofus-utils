@@ -31,6 +31,8 @@ public static class French
 
     public static string Decimal(double value) => value.ToString("#,##0.##", Culture);
 
+    public static string List(IReadOnlyList<string> names) => names.Count < 2 ? string.Concat(names) : $"{string.Join(", ", names.SkipLast(1))} et {names[^1]}";
+
     public static string Plural(long count, string singular, string? plural = null) => count == 1 ? singular : plural ?? singular + "s";
 
     public static string WithCurlyApostrophes(string text) => text.Replace('\'', '’');

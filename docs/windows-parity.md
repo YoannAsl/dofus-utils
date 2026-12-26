@@ -253,13 +253,14 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 ## Multicompte (app only)
 
-- [x] The open Dofus windows are listed by character, in an order the user chooses and the app keeps ([ADR 19](adr/0019-multiple-accounts.md)).
+- [x] The open Dofus windows are listed by character, in an order the user chooses with « Réordonner » and the app keeps ([ADR 19](adr/0019-multiple-accounts.md)). A click brings the window forward.
+- [x] Each character shows when its inventory and its bank were last read. Characters that were read but are not open come last, marked « Pas ouvert ».
 - [x] Ctrl+Alt+D and Ctrl+Alt+Maj+D bring the next and previous account forward. From another program, both go back to the last active account.
 - [x] Ctrl+Alt+1 to 4 go straight to the first four accounts, only while Dofus is in front.
-- [x] « Clic puis fenêtre suivante » brings the next account forward after each click, and stops after one round. Ctrl+Alt+C starts and stops it.
-- [x] The shortcuts can be turned off, and one taken by another program is named on the page.
-- [x] The app keeps the pictures, quantities and times of the cells shown in « Inventaire » and « Banque », by character, and joins scrolled views ([ADR 20](adr/0020-find-an-item-among-characters.md)). A checkbox turns this off.
-- [x] « Retrouver un objet » lists the characters where an item was seen, with the quantity or « Quantité non lue », the place and the age of the reading. Close pictures show « À vérifier ». A click brings the character's window forward or says that it is not open.
+- [x] « Tour de clics » brings the next account forward after each click, and stops after one round. Ctrl+Alt+C starts and stops it.
+- [x] The shortcuts can be turned off in Réglages. One taken by another program is marked « Déjà pris » on the page.
+- [x] The app keeps the pictures, quantities and times of the cells shown in « Inventaire » and « Banque », by character, and joins scrolled views ([ADR 20](adr/0020-find-an-item-among-characters.md)). An option in Réglages turns this off.
+- [x] « Retrouver un objet » lists the characters where an item was seen, with the quantity or « Quantité non lue », the place and the age of the reading. Close pictures show « À vérifier ». A character that is not open is marked « Pas ouvert ». A click on another brings its window forward.
 - `InventoryTests` covers quantities, cut and covered cells, joined and filtered views, damaged files and uncertain matches, on crops of real grids.
-- `MultiAccountTests` covers names, order, switching and rounds with invented windows.
+- `MultiAccountTests` covers names, order, switching and rounds with invented windows. `MultiAccountPageTests` covers what the page says about characters, results, shortcuts and options.
 - Not checked: the title of a real window, and everything that needs the real game, mouse or keyboard.

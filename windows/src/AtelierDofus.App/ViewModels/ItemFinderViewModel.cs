@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Net.Http;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -7,7 +8,6 @@ using AtelierDofus.App.Platform;
 using AtelierDofus.Core.Inventories;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.MultiAccount;
-using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -23,7 +23,17 @@ public sealed partial class FoundItemViewModel(FoundItem found, bool isSure) : O
     public bool IsUnsure { get; } = !isSure;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
     public partial string Seen { get; private set; } = SeenAgo(found);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsRefused { get; set; }
+
+    public string Summary => $"{Character}, {(IsOpen ? "" : "pas ouvert, ")}{Quantity}, {(IsUnsure ? "à vérifier, " : "")}{Place}, {Seen}";
 
     public void Refresh() => Seen = SeenAgo(found);
 
@@ -32,12 +42,11 @@ public sealed partial class FoundItemViewModel(FoundItem found, bool isSure) : O
 
 public sealed partial class ItemFinderViewModel : ObservableObject, IDisposable
 {
-    private const string ReadingSetting = "lecture-inventaires";
     private const int MostNames = 3;
     private const int MostResults = 40;
     private static readonly TimeSpan AgePace = TimeSpan.FromSeconds(30);
 
-    private readonly SettingsStore settings;
+    private readonly MultiAccountOptions options;
     private readonly CharacterItemsArchive archive;
     private readonly ItemSuggestions items;
     private readonly ItemIconStore icons;
@@ -45,12 +54,13 @@ public sealed partial class ItemFinderViewModel : ObservableObject, IDisposable
     private readonly IInventoryWatch watch;
     private readonly Dispatcher dispatcher;
     private readonly DispatcherTimer ages;
+    private readonly Dictionary<string, CharacterReadings> readings = [];
     private CancellationTokenSource? searching;
-    private IReadOnlyList<CharacterItems> characters = [];
+    private bool areReadingsLoaded;
 
-    public ItemFinderViewModel(SettingsStore settings, CharacterItemsArchive archive, ItemSuggestions items, ItemIconStore icons, AccountSwitcher switcher, IInventoryWatch watch, Dispatcher dispatcher)
+    public ItemFinderViewModel(MultiAccountOptions options, CharacterItemsArchive archive, ItemSuggestions items, ItemIconStore icons, AccountSwitcher switcher, IInventoryWatch watch, Dispatcher dispatcher)
     {
-        this.settings = settings;
+        this.options = options;
         this.archive = archive;
         this.items = items;
         this.icons = icons;
@@ -62,16 +72,19 @@ public sealed partial class ItemFinderViewModel : ObservableObject, IDisposable
         Picker.Picked += item => _ = SearchAsync(item);
         Picker.Edited += Clear;
         archive.Changed += OnRead;
-        IsReading = settings.ReadFlag(ReadingSetting, fallback: true);
-        if (IsReading) watch.Start();
+        options.PropertyChanged += OnOptionChanged;
+        if (options.IsReading) watch.Start();
     }
+
+    public event Action? ReadingsChanged;
+
+    public MultiAccountOptions Options => options;
 
     public ItemPickerViewModel Picker { get; }
 
     public ObservableCollection<FoundItemViewModel> Results { get; } = [];
 
-    [ObservableProperty]
-    public partial bool IsReading { get; set; }
+    public IEnumerable<string> KnownCharacters => readings.Keys;
 
     [ObservableProperty]
     public partial string? Status { get; private set; }
@@ -80,41 +93,89 @@ public sealed partial class ItemFinderViewModel : ObservableObject, IDisposable
     public partial string? NotSeen { get; private set; }
 
     [ObservableProperty]
-    public partial string? OpeningProblem { get; private set; }
+    public partial string? NextStep { get; private set; }
+
+    public string? ReadingOf(string character)
+    {
+        if (!areReadingsLoaded) return null;
+        var known = readings.GetValueOrDefault(character);
+        return known is null or { Inventory: null, Bank: null } ? "Inventaire et banque jamais lus"
+            : $"Inventaire {Read(known.Inventory, "lu", "jamais lu")} · Banque {Read(known.Bank, "lue", "jamais lue")}";
+
+        static string Read(DateTimeOffset? seen, string read, string never) => seen is { } time ? $"{read} {French.Ago(DateTimeOffset.Now - time)}" : never;
+    }
+
+    public async Task LoadReadingsAsync()
+    {
+        if (areReadingsLoaded) return;
+        foreach (var known in await Task.Run(archive.LoadReadings)) readings.TryAdd(known.Character, known);
+        areReadingsLoaded = true;
+        ShowReadings();
+    }
+
+    public void ShowOpenCharacters()
+    {
+        var open = switcher.Accounts.Select(account => account.Character).ToHashSet();
+        foreach (var result in Results)
+        {
+            result.IsOpen = open.Contains(result.Character);
+            result.IsRefused &= !switcher.IsGameInFront;
+        }
+    }
 
     public void Dispose()
     {
+        options.PropertyChanged -= OnOptionChanged;
         archive.Changed -= OnRead;
         ages.Stop();
         searching?.Cancel();
         watch.Dispose();
     }
 
-    partial void OnIsReadingChanged(bool value)
+    private void OnOptionChanged(object? sender, PropertyChangedEventArgs change)
     {
-        settings.Write(ReadingSetting, value.ToString());
-        if (value) watch.Start();
+        if (change.PropertyName != nameof(MultiAccountOptions.IsReading)) return;
+        if (options.IsReading) watch.Start();
         else watch.Stop();
+        ShowNextStep();
     }
 
     [RelayCommand]
-    private void Open(FoundItemViewModel found) => OpeningProblem = switcher.GoTo(found.Character) switch
+    private void Open(FoundItemViewModel found)
     {
-        SwitchResult.None => $"{found.Character} n’est pas ouvert.",
-        SwitchResult.Refused => "Windows a refusé de changer de fenêtre.",
-        _ => null,
-    };
+        var result = switcher.GoTo(found.Character);
+        ShowOpenCharacters();
+        foreach (var other in Results) other.IsRefused = other == found && result == SwitchResult.Refused;
+    }
 
-    private void OnRead() => dispatcher.InvokeAsync(() =>
+    private void OnRead(CharacterItems items)
     {
-        if (Picker.Item is { } item) _ = SearchAsync(item);
-    });
+        var latest = CharacterReadings.Of(items);
+        dispatcher.InvokeAsync(() =>
+        {
+            readings[latest.Character] = latest;
+            ShowReadings();
+            if (Picker.Item is { } item) _ = SearchAsync(item);
+        });
+    }
+
+    private void ShowReadings()
+    {
+        ShowNextStep();
+        ReadingsChanged?.Invoke();
+    }
+
+    private void ShowNextStep() => NextStep = !options.IsReading || !areReadingsLoaded ? null
+        : readings.Count == 0 ? "Rien n’a encore été lu. Ouvre un inventaire ou une banque dans Dofus."
+        : NotSeen is not null && Results.Count == 0 ? "Ouvre les inventaires et banques dans Dofus, et fais-les défiler jusqu’en bas."
+        : null;
 
     private void Clear()
     {
         searching?.Cancel();
         Results.Clear();
-        (Status, NotSeen, OpeningProblem) = (null, null, null);
+        (Status, NotSeen) = (null, null);
+        ShowNextStep();
     }
 
     private async Task SearchAsync(GameItem item)
@@ -122,7 +183,6 @@ public sealed partial class ItemFinderViewModel : ObservableObject, IDisposable
         searching?.Cancel();
         searching = new();
         var cancellation = searching.Token;
-        OpeningProblem = null;
         if (item.IconId is not { } iconId)
         {
             Show([], [], "DofusDB n’a pas d’image pour cet objet.");
@@ -144,7 +204,7 @@ public sealed partial class ItemFinderViewModel : ObservableObject, IDisposable
             }, cancellation);
             cancellation.ThrowIfCancellationRequested();
             var lookalikes = items.OthersWithIcon(item);
-            Show(read, [.. found.Take(MostResults).Select(match => new FoundItemViewModel(match, match.IsSure && lookalikes.Count == 0))], read.Count == 0 ? "Aucun inventaire lu. Ouvre un inventaire ou une banque dans Dofus." : LookalikesIn(lookalikes, found.Count));
+            Show(read, [.. found.Take(MostResults).Select(match => new FoundItemViewModel(match, match.IsSure && lookalikes.Count == 0))], LookalikesIn(lookalikes, found.Count));
         }
         catch (OperationCanceledException)
         {
@@ -157,24 +217,18 @@ public sealed partial class ItemFinderViewModel : ObservableObject, IDisposable
 
     private void Show(IReadOnlyList<CharacterItems> read, IReadOnlyList<FoundItemViewModel> found, string? status)
     {
-        characters = [.. read.Where(character => !found.Any(result => result.Character == character.Character)).OrderBy(character => character.Character, French.Alphabetical)];
+        var others = read.Select(character => character.Character).Except(found.Select(result => result.Character)).Order(French.Alphabetical).ToList();
         Results.Clear();
         foreach (var result in found) Results.Add(result);
         Status = status;
-        ShowAges();
+        NotSeen = others.Count == 0 ? null : $"Pas vu chez {French.List(others)}.";
+        ShowNextStep();
+        ShowOpenCharacters();
     }
 
     private void ShowAges()
     {
         foreach (var result in Results) result.Refresh();
-        NotSeen = characters.Count == 0 ? null : string.Join(Environment.NewLine, characters.Select(character => $"Pas vu chez {character.Character} ({ReadingsOf(character)})"));
-    }
-
-    private static string ReadingsOf(CharacterItems character)
-    {
-        return $"inventaire {ReadingOf(ItemPlace.Inventory, "jamais lu")}, banque {ReadingOf(ItemPlace.Bank, "jamais lue")}";
-
-        string ReadingOf(ItemPlace place, string never) => character.LastSeen(place) is { } seen ? $"lu{(place == ItemPlace.Bank ? "e" : "")} {French.Ago(DateTimeOffset.Now - seen)}" : never;
     }
 
     private static string? LookalikesIn(IReadOnlyList<string> names, int found) =>

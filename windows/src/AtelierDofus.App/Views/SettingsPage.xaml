@@ -13,6 +13,12 @@
             <TextBlock Margin="0,6,0,0" Style="{StaticResource Secondary}" Text="Dans Dofus, il relit tout de suite l’objet ouvert dans l’hôtel de vente." />
             <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding ShortcutProblem}" TextWrapping="Wrap" Visibility="{Binding ShortcutProblem, Converter={StaticResource VisibleWhenPresent}}" />
 
+            <TextBlock Margin="0,24,0,4" Text="Multicompte" />
+            <CheckBox AutomationProperties.HelpText="{Binding Text, ElementName=ShortcutsHelp}" Content="Raccourcis clavier" IsChecked="{Binding MultiAccount.HasShortcuts}" />
+            <TextBlock x:Name="ShortcutsHelp" Margin="28,0,0,0" Style="{StaticResource Secondary}" Text="Ils changent de personnage et lancent le tour de clics." />
+            <CheckBox Margin="0,8,0,0" AutomationProperties.HelpText="{Binding Text, ElementName=ReadingHelp}" Content="Lire les inventaires et banques ouverts dans Dofus" IsChecked="{Binding MultiAccount.IsReading}" />
+            <TextBlock x:Name="ReadingHelp" Margin="28,0,0,0" Style="{StaticResource Secondary}" Text="« Retrouver un objet » cherche dans ce qui a été lu." />
+
             <TextBlock Margin="0,24,0,4" Text="Données" />
             <TextBlock Style="{StaticResource Secondary}" Text="{Binding DataPath}" />
             <TextBlock Margin="0,2,0,8" Style="{StaticResource Secondary}" Text="Une sauvegarde est faite chaque jour, et avant chaque import ou effacement." />

@@ -53,10 +53,14 @@ public sealed class AccountSwitcher
         return place < Accounts.Count ? BringForward(Accounts[place].Window) : SwitchResult.None;
     }
 
-    public SwitchResult GoTo(string character)
+    public SwitchResult GoTo(string character) => GoToFirst(account => account.Character == character);
+
+    public SwitchResult GoTo(Account wanted) => GoToFirst(account => account.Window == wanted.Window);
+
+    private SwitchResult GoToFirst(Func<Account, bool> isWanted)
     {
         Refresh();
-        return Accounts.FirstOrDefault(account => account.Character == character) is { } account ? BringForward(account.Window) : SwitchResult.None;
+        return Accounts.FirstOrDefault(isWanted) is { } account ? BringForward(account.Window) : SwitchResult.None;
     }
 
     public bool StartRound()
