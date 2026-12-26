@@ -41,7 +41,7 @@ public sealed class GlobalHotkey : IDisposable
 
     public GlobalHotkey()
     {
-        messages = new HwndSource(new HwndSourceParameters("AtelierDofus.Raccourci") { ParentWindow = NativeMethods.HwndMessageOnly });
+        messages = new HwndSource(new HwndSourceParameters("AtelierDofus.Raccourci") { ParentWindow = NativeMethods.HwndMessageOnly, WindowStyle = 0 });
         messages.AddHook(OnMessage);
     }
 
