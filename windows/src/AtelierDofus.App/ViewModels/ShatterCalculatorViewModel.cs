@@ -122,10 +122,12 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
             return known.Count > 0 ? known : [ShatterConclusion.Missing(verdict.Craft is null ? "Renseigne le prix de l’objet pour connaître le gain." : "Renseigne le prix de l’objet ou les prix manquants pour connaître le gain.")];
         }
     }
+    public bool IsCoefficientKnown => isCoefficientEdited || Item is { } item && log.CoefficientOf(item.Id) is not null;
     public double? Profit => Cost is { } cost ? verdict.ShatterGainOver(cost)?.Value : null;
     public string? ProfitNote => !HasItem || Price is not null ? null : CraftCost is { } cost ? $"Face au coût de craft : {French.Money(cost)}. Aucun prix HDV enregistré." : "Renseigne le prix de l’objet.";
     public string BreakEvenText => BreakEven is { } coefficient ? $"{(IsIncomplete ? "≤ " : "")}{French.Number((long)coefficient)} %" : "–";
     public string? BreakEvenNote => BreakEven is not { } coefficient ? null
+        : !IsCoefficientKnown ? "À comparer au coefficient affiché en jeu."
         : Coefficient >= coefficient ? "Le coefficient actuel est rentable."
         : IsIncomplete ? "À confirmer avec les prix manquants."
         : "Le coefficient actuel n’est pas rentable.";
@@ -144,7 +146,6 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     private long? Cost => Price ?? CraftCost;
     private double? Coefficient => FormNumbers.Coefficient(CoefficientText);
     private double? BreakEven => Cost is { } cost && Coefficient is { } coefficient ? verdict.BreakEvenCoefficient(cost, coefficient) : null;
-    private bool IsCoefficientKnown => isCoefficientEdited || Item is { } item && log.CoefficientOf(item.Id) is not null;
     private List<ShatterLineViewModel> ActiveLines => [.. Lines.Where(line => line.HasRune)];
 
     public void Open(GameItem item, bool goesToMissingPrice = false)
@@ -319,7 +320,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
             if (line.IsExo) line.OfferExos(used);
         }
         ShowFocusChoices(active);
-        foreach (var name in new[] { nameof(Price), nameof(IsIncomplete), nameof(MissingText), nameof(BestText), nameof(BestNote), nameof(Conclusions), nameof(Profit), nameof(ProfitNote), nameof(BreakEvenText), nameof(BreakEvenNote), nameof(TotalText), nameof(TotalRank) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(Price), nameof(IsIncomplete), nameof(MissingText), nameof(BestText), nameof(BestNote), nameof(Conclusions), nameof(IsCoefficientKnown), nameof(Profit), nameof(ProfitNote), nameof(BreakEvenText), nameof(BreakEvenNote), nameof(TotalText), nameof(TotalRank) }) OnPropertyChanged(name);
         isRefreshing = false;
     }
 

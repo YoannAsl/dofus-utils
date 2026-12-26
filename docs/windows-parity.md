@@ -92,7 +92,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - With a rune price missing, the site shows no result. The app shows what is known with « ≥ » (« ≤ » for the break-even coefficient), names the missing runes, and ranks nothing until every price is there.
 - The coefficient is saved only when it was typed. The site also saves the default 100 when the field is left without a change.
 - The 2 % sale tax is taken off the runes in the best result, the profit and the break-even coefficient, with the same calculation as the detail in Prix (`ItemVerdict`). The site does not count it. The value of each line, the total without focus and the « Focus noté » list stay before tax.
-- The answer comes first, under the fields: « Si tu l’achètes » against the item price, « Si tu le craftes » against the recipe, as in the detail of Prix. It gives no verdict that a missing price could reverse, nor with the coefficient of 100 % shown by default, until that one is typed.
+- The answer comes first, under the fields: « Si tu l’achètes » against the item price, « Si tu le craftes » against the recipe, as in the detail of Prix. It gives no verdict that a missing price could reverse, nor with the coefficient of 100 % shown by default, until that one is typed. Until then the profit has no colour and the break-even coefficient is only to be compared with the one of the game.
 - « Suivi des objets » and « Noter ce brisage » still count the runes before tax.
 - A malus shows its sign in its value and its range, lowest first (-20 to -16). The site shows « 18 » between « -16 » and « -20 ». Both count a malus as giving no rune.
 

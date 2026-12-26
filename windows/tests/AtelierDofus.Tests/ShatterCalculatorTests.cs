@@ -1,4 +1,7 @@
+using System.Windows;
+using System.Windows.Controls;
 using AtelierDofus.App.ViewModels;
+using AtelierDofus.App.Views;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Items;
@@ -166,6 +169,7 @@ public sealed class ShatterCalculatorTests : IDisposable
     public void A_missing_rune_price_leaves_a_lower_bound_and_is_named()
     {
         prices.Set(7, 1_000_000);
+        log.SaveCoefficient(7, 100);
         page.Picker.PickCommand.Execute(Ring);
         var complete = (page.Forecast!.Rows[1].WithFocus.Kamas, page.BestText);
         Assert.Equal((false, null), (page.IsIncomplete, page.MissingText));
@@ -228,13 +232,26 @@ public sealed class ShatterCalculatorTests : IDisposable
         Assert.False(page.Conclusions[0].IsGain);
         Assert.StartsWith("À confirmer avec le coefficient affiché en jeu : +", page.Conclusions[0].Text);
 
+        Assert.Equal((false, "À comparer au coefficient affiché en jeu."), (page.IsCoefficientKnown, page.BreakEvenNote));
+
         page.CoefficientText = "";
         Assert.Equal("Renseigne le coefficient pour connaître le gain.", Assert.Single(page.Conclusions).Text);
         page.CoefficientText = "100";
         Assert.True(page.Conclusions[0].IsGain);
+        Assert.Equal((true, "Le coefficient actuel est rentable."), (page.IsCoefficientKnown, page.BreakEvenNote));
         page.RememberCoefficientCommand.Execute(null);
         Assert.True(page.Conclusions[0].IsGain);
     }
+
+    [Fact]
+    public void A_gain_has_no_colour_until_it_is_settled() => AppThread.Run(() =>
+    {
+        var gain = new GainText { Value = 5, IsSettled = false };
+        Assert.StartsWith("+5", gain.Text);
+        Assert.Equal(DependencyProperty.UnsetValue, gain.ReadLocalValue(TextBlock.ForegroundProperty));
+        gain.IsSettled = true;
+        Assert.NotEqual(DependencyProperty.UnsetValue, gain.ReadLocalValue(TextBlock.ForegroundProperty));
+    });
 
     [Fact]
     public async Task A_capture_fills_the_jets_and_names_the_ones_it_missed()
