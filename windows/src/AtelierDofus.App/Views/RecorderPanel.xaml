@@ -3,86 +3,76 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:AtelierDofus.App.Views"
              x:Name="Panel">
-    <DockPanel>
-        <DockPanel DockPanel.Dock="Top">
-            <Button DockPanel.Dock="Right" VerticalAlignment="Bottom" Command="{Binding StartCommand}" Content="Lancer le suivi" Style="{DynamicResource AccentButtonStyle}" Visibility="{Binding IsIdle, Converter={StaticResource VisibleWhenTrue}}" />
-            <Button DockPanel.Dock="Right" VerticalAlignment="Bottom" Command="{Binding StopCommand}" Content="Arrêter" Visibility="{Binding IsRecording, Converter={StaticResource VisibleWhenTrue}}" />
-            <StackPanel DockPanel.Dock="Right" Width="280" Margin="12,0" Visibility="{Binding IsIdle, Converter={StaticResource VisibleWhenTrue}}">
+    <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,12,0">
+            <TextBlock AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding StatusText}" />
+            <StackPanel Margin="0,10,0,0" Visibility="{Binding IsIdle, Converter={StaticResource VisibleWhenTrue}}">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Objet à forgemager" />
                 <views:ItemPicker DataContext="{Binding ChosenItem}" Placeholder="Vide : reconnu dans l’atelier" />
             </StackPanel>
-            <StackPanel VerticalAlignment="Bottom">
-                <TextBlock FontWeight="SemiBold" Text="Suivi de forgemagie" />
-                <TextBlock AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding StatusText}" />
-            </StackPanel>
-        </DockPanel>
-        <ItemsControl x:Name="SessionList" Margin="0,12,0,0" AutomationProperties.Name="Forgemagies en cours" ItemsSource="{Binding Sessions}">
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <Border Margin="0,0,0,10" Padding="12" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6">
-                        <StackPanel>
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right">
-                                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                                    <Button Margin="0,0,8,0" Command="{Binding DiscardCommand}" Content="Retirer" />
-                                    <Button Margin="0,0,8,0" Command="{Binding ResumeCommand}" Content="Reprendre le suivi" Visibility="{Binding DataContext.IsIdle, ElementName=Panel, Converter={StaticResource VisibleWhenTrue}}" />
-                                    <Button Command="{Binding SaveCommand}" Content="Enregistrer la forgemagie" Style="{DynamicResource AccentButtonStyle}" />
-                                </StackPanel>
-                                <TextBlock Margin="0,6,0,0" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding TotalText}" />
-                                <TextBlock MaxWidth="380" HorizontalAlignment="Right" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding BlockedText}" TextAlignment="Right" TextWrapping="Wrap" Visibility="{Binding BlockedText, Converter={StaticResource VisibleWhenPresent}}" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
+            <Button Margin="0,10,0,0" Command="{Binding StartCommand}" Content="Lancer le suivi" Style="{DynamicResource AccentButtonStyle}" Visibility="{Binding IsIdle, Converter={StaticResource VisibleWhenTrue}}" />
+            <Button Margin="0,10,0,0" Command="{Binding StopCommand}" Content="Arrêter" Visibility="{Binding IsRecording, Converter={StaticResource VisibleWhenTrue}}" />
+            <ItemsControl x:Name="SessionList" Margin="0,12,0,0" AutomationProperties.Name="Forgemagies en cours" Focusable="False" ItemsSource="{Binding Sessions}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,0,10" Padding="10" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6">
+                            <StackPanel>
+                                <DockPanel Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
                                     <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
-                                        <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding LevelText}" Visibility="{Binding LevelText, Converter={StaticResource VisibleWhenPresent}}" />
-                                    </StackPanel>
-                                    <Button Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding ChangeCommand}" Style="{StaticResource LinkButton}">
+                                    <Button DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding ChangeCommand}" Style="{StaticResource LinkButton}">
                                         <TextBlock Text="Changer" TextDecorations="Underline" />
                                     </Button>
-                                </StackPanel>
-                                <StackPanel MaxWidth="320" HorizontalAlignment="Left" Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenFalse}}">
-                                    <views:ItemPicker Width="280" DataContext="{Binding ItemPicker}" Placeholder="Objet forgemagé" />
-                                </StackPanel>
-                            </DockPanel>
-                            <Grid Margin="0,8,0,2" HorizontalAlignment="Left" Visibility="{Binding HasRunes, Converter={StaticResource VisibleWhenTrue}}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="184" />
-                                    <ColumnDefinition Width="80" />
-                                    <ColumnDefinition Width="170" />
-                                    <ColumnDefinition Width="140" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Rune" />
-                                <TextBlock Grid.Column="1" FontSize="12" Style="{StaticResource Secondary}" Text="Quantité" />
-                                <TextBlock Grid.Column="2" Margin="12,0" FontSize="12" Style="{StaticResource Secondary}" Text="Prix (k/u)" />
-                                <TextBlock Grid.Column="3" HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="Coût" />
-                            </Grid>
-                            <ItemsControl ItemsSource="{Binding Runes}" SizeChanged="OnRunesResized">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid Margin="0,2">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="34" />
-                                                <ColumnDefinition Width="150" />
-                                                <ColumnDefinition Width="80" />
-                                                <ColumnDefinition Width="170" />
-                                                <ColumnDefinition Width="140" />
-                                            </Grid.ColumnDefinitions>
-                                            <Image Width="24" Height="24" HorizontalAlignment="Left" Source="{Binding Rune.Img, Converter={StaticResource ItemIcon}}" />
-                                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Rune.ShortName}" />
-                                            <TextBox Grid.Column="2" AutomationProperties.Name="{Binding Rune.Name, StringFormat=Quantité · {0}}" Text="{Binding Count, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.Command="{Binding FinishCountCommand}" />
-                                            <views:PriceBox Grid.Column="3" Margin="12,0" AutomationProperties.Name="{Binding Rune.Name, StringFormat=Prix unitaire · {0}}" Price="{Binding Price}" Visibility="{Binding IsFrozen, Converter={StaticResource VisibleWhenFalse}}" />
-                                            <TextBlock Grid.Column="3" Margin="12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding FrozenText}" ToolTip="Prix gardé de l’enregistrement" Visibility="{Binding IsFrozen, Converter={StaticResource VisibleWhenTrue}}" />
-                                            <TextBlock Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding CostText}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <views:ItemPicker Width="280" Margin="0,8,0,0" HorizontalAlignment="Left" DataContext="{Binding RunePicker}" Placeholder="Ajouter une rune : Ga Pa, Ta Fo…" />
-                        </StackPanel>
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-    </DockPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                                        <TextBlock Style="{StaticResource Small}" Text="{Binding LevelText}" Visibility="{Binding LevelText, Converter={StaticResource VisibleWhenPresent}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <views:ItemPicker DataContext="{Binding ItemPicker}" Placeholder="Objet forgemagé" Visibility="{Binding DataContext.HasItem, RelativeSource={RelativeSource AncestorType=StackPanel}, Converter={StaticResource VisibleWhenFalse}}" />
+                                <Grid Margin="0,8,0,2" Visibility="{Binding HasRunes, Converter={StaticResource VisibleWhenTrue}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="60" />
+                                        <ColumnDefinition Width="116" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Small}" Text="Rune et coût" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Small}" Text="Quantité" />
+                                    <TextBlock Grid.Column="2" Margin="6,0,0,0" Style="{StaticResource Small}" Text="Prix (k/u)" />
+                                </Grid>
+                                <ItemsControl Focusable="False" ItemsSource="{Binding Runes}" SizeChanged="OnRunesResized">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="30" />
+                                                    <ColumnDefinition />
+                                                    <ColumnDefinition Width="60" />
+                                                    <ColumnDefinition Width="116" />
+                                                </Grid.ColumnDefinitions>
+                                                <Image Width="24" Height="24" HorizontalAlignment="Left" Source="{Binding Rune.Img, Converter={StaticResource ItemIcon}}" />
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Rune.ShortName}" />
+                                                    <TextBlock Style="{StaticResource Small}" Text="{Binding CostText}" />
+                                                </StackPanel>
+                                                <TextBox Grid.Column="2" VerticalAlignment="Center" AutomationProperties.Name="{Binding Rune.Name, StringFormat=Quantité · {0}}" Text="{Binding Count, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.Command="{Binding FinishCountCommand}" />
+                                                <views:PriceBox Grid.Column="3" Margin="6,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Rune.Name, StringFormat=Prix unitaire · {0}}" Price="{Binding Price}" Visibility="{Binding IsFrozen, Converter={StaticResource VisibleWhenFalse}}" />
+                                                <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding FrozenText}" ToolTip="Prix gardé de l’enregistrement" Visibility="{Binding IsFrozen, Converter={StaticResource VisibleWhenTrue}}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <views:ItemPicker Margin="0,8,0,0" DataContext="{Binding RunePicker}" Placeholder="Ajouter une rune : Ga Pa, Ta Fo…" />
+                                <TextBlock Margin="0,10,0,0" FontWeight="SemiBold" Text="{Binding TotalText}" TextWrapping="Wrap" />
+                                <TextBlock AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding BlockedText}" TextWrapping="Wrap" Visibility="{Binding BlockedText, Converter={StaticResource VisibleWhenPresent}}" />
+                                <WrapPanel Margin="0,4,0,0">
+                                    <Button Margin="0,4,8,0" Command="{Binding SaveCommand}" Content="Enregistrer la forgemagie" Style="{DynamicResource AccentButtonStyle}" />
+                                    <Button Margin="0,4,8,0" Command="{Binding DiscardCommand}" Content="Retirer" />
+                                    <Button Margin="0,4,0,0" Command="{Binding ResumeCommand}" Content="Reprendre le suivi" Visibility="{Binding DataContext.IsIdle, ElementName=Panel, Converter={StaticResource VisibleWhenTrue}}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

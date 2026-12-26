@@ -6,46 +6,54 @@
     <UserControl.InputBindings>
         <KeyBinding Key="Enter" Command="{Binding SubmitCommand}" />
     </UserControl.InputBindings>
-    <StackPanel>
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition MaxWidth="520" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+    <DockPanel>
+        <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Button Margin="0,4,8,0" Command="{Binding SubmitCommand}" Content="{Binding SubmitLabel}" Style="{DynamicResource AccentButtonStyle}" />
+            <Button Margin="0,4,0,0" Command="{Binding ClearCommand}" Content="{Binding ResetLabel}" />
+        </WrapPanel>
+        <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,12,0">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Objet" />
                 <views:ItemPicker x:Name="ItemField" DataContext="{Binding Picker}" AutomationProperties.HelpText="{Binding DataContext.ItemError, ElementName=Form}" Placeholder="Potion de Rappel, Gelano…" />
                 <TextBlock Style="{StaticResource FieldError}" Text="{Binding ItemError}" />
                 <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Picker.Description}" Visibility="{Binding Picker.Description, Converter={StaticResource VisibleWhenPresent}}" />
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Quantité" />
+                        <TextBox x:Name="QuantityField" AutomationProperties.Name="Quantité" AutomationProperties.HelpText="{Binding QuantityError}" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource FieldError}" Text="{Binding QuantityError}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{Binding AmountLabel}" />
+                        <TextBox x:Name="AmountField" AutomationProperties.Name="{Binding AmountLabel}" AutomationProperties.HelpText="{Binding AmountError}" Text="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
+                        <TextBlock Style="{StaticResource FieldError}" Text="{Binding AmountError}" />
+                        <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding UnitAmountText}" Visibility="{Binding UnitAmountText, Converter={StaticResource VisibleWhenPresent}}" />
+                    </StackPanel>
+                </Grid>
+                <WrapPanel>
+                    <TextBlock Margin="0,8,10,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Small}" Text="{Binding Hint}" Visibility="{Binding Hint, Converter={StaticResource VisibleWhenPresent}}" />
+                    <Button Margin="0,8,0,0" Command="{Binding UseSuggestionCommand}" Content="{Binding UseSuggestionText}" Visibility="{Binding UseSuggestionText, Converter={StaticResource VisibleWhenPresent}}" />
+                    <Button Margin="0,8,0,0" Command="{Binding CompleteRecipeCommand}" Content="Compléter les prix" Visibility="{Binding CanCompleteRecipe, Converter={StaticResource VisibleWhenTrue}}" />
+                </WrapPanel>
+                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsSale, Converter={StaticResource VisibleWhenTrue}}">
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Taxe HDV (k)" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="FeesField" AutomationProperties.HelpText="{Binding FeesError}" AutomationProperties.Name="Taxe HDV (k)" Text="{Binding Fees, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
+                        <Button Grid.Column="1" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Command="{Binding UseTaxCommand}" Style="{StaticResource LinkButton}" ToolTip="Appliquer la taxe de l’hôtel de vente" Visibility="{Binding TaxText, Converter={StaticResource VisibleWhenPresent}}">
+                            <TextBlock FontSize="12" Text="{Binding TaxText}" TextDecorations="Underline" />
+                        </Button>
+                    </Grid>
+                    <TextBlock Style="{StaticResource FieldError}" Text="{Binding FeesError}" />
+                </StackPanel>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
-            <StackPanel Width="90" Margin="0,0,12,0">
-                <TextBlock Style="{StaticResource FieldLabel}" Text="Quantité" />
-                <TextBox x:Name="QuantityField" AutomationProperties.Name="Quantité" AutomationProperties.HelpText="{Binding QuantityError}" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock Style="{StaticResource FieldError}" Text="{Binding QuantityError}" />
-            </StackPanel>
-            <StackPanel Width="170" Margin="0,0,12,0">
-                <TextBlock Style="{StaticResource FieldLabel}" Text="{Binding AmountLabel}" />
-                <TextBox x:Name="AmountField" AutomationProperties.Name="{Binding AmountLabel}" AutomationProperties.HelpText="{Binding AmountError}" Text="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
-                <TextBlock Style="{StaticResource FieldError}" Text="{Binding AmountError}" />
-                <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding UnitAmountText}" Visibility="{Binding UnitAmountText, Converter={StaticResource VisibleWhenPresent}}" />
-            </StackPanel>
-            <StackPanel Width="140" Visibility="{Binding IsSale, Converter={StaticResource VisibleWhenTrue}}">
-                <TextBlock Style="{StaticResource FieldLabel}" Text="Taxe HDV (k)" />
-                <TextBox x:Name="FeesField" AutomationProperties.HelpText="{Binding FeesError}" AutomationProperties.Name="Taxe HDV (k)" Text="{Binding Fees, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
-                <TextBlock Style="{StaticResource FieldError}" Text="{Binding FeesError}" />
-                <Button Margin="0,4,0,0" HorizontalAlignment="Left" Command="{Binding UseTaxCommand}" Style="{StaticResource LinkButton}" ToolTip="Appliquer la taxe de l’hôtel de vente" Visibility="{Binding TaxText, Converter={StaticResource VisibleWhenPresent}}">
-                    <TextBlock FontSize="12" Text="{Binding TaxText}" TextDecorations="Underline" />
-                </Button>
-            </StackPanel>
-            </StackPanel>
-        </Grid>
-        <WrapPanel Margin="0,10,0,0">
-            <Button Margin="0,0,8,0" Command="{Binding SubmitCommand}" Content="{Binding SubmitLabel}" Style="{DynamicResource AccentButtonStyle}" />
-            <Button Margin="0,0,16,0" Command="{Binding ClearCommand}" Content="{Binding ResetLabel}" />
-            <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Hint}" />
-            <Button Command="{Binding UseSuggestionCommand}" Content="{Binding UseSuggestionText}" Visibility="{Binding UseSuggestionText, Converter={StaticResource VisibleWhenPresent}}" />
-            <Button Command="{Binding CompleteRecipeCommand}" Content="Compléter les prix" Visibility="{Binding CanCompleteRecipe, Converter={StaticResource VisibleWhenTrue}}" />
-        </WrapPanel>
-    </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </UserControl>

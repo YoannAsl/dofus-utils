@@ -115,8 +115,8 @@ public sealed partial class TrackingViewModel : ObservableObject
         log.Changed += Refresh;
         gameSales.Changed += ShowGameSales;
         prices.Changed += Refresh;
-        trade.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(trade.Editing)) ShowHistory(); };
-        shatter.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(shatter.Editing)) ShowHistory(); };
+        trade.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(trade.Editing)) ShowEditing(); };
+        shatter.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(shatter.Editing)) ShowEditing(); };
         Refresh();
         ShowGameSales();
     }
@@ -128,7 +128,7 @@ public sealed partial class TrackingViewModel : ObservableObject
     public SortableRows<HistoryRow> History { get; } = new(HistoryValue, "Date", isDescending: true);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTrade), nameof(IsShatter), nameof(IsSmithmagic), nameof(IsNoting), nameof(EmptyAction))]
+    [NotifyPropertyChangedFor(nameof(IsTrade), nameof(IsShatter), nameof(IsSmithmagic), nameof(IsNoting), nameof(FormTitle), nameof(EmptyAction))]
     public partial EntryKind? Kind { get; set; }
 
     [ObservableProperty]
@@ -136,6 +136,9 @@ public sealed partial class TrackingViewModel : ObservableObject
 
     [ObservableProperty]
     public partial LedgerTotals Totals { get; private set; } = LedgerTotals.Of([], _ => null);
+
+    [ObservableProperty]
+    public partial bool ShowsWaitingSales { get; set; }
 
     public ObservableCollection<WaitingSaleRow> WaitingSales { get; } = [];
     public bool HasWaitingSales => WaitingSales.Count > 0;
@@ -150,6 +153,15 @@ public sealed partial class TrackingViewModel : ObservableObject
     public bool IsShatter => Kind == EntryKind.Shatter;
     public bool IsSmithmagic => Kind == EntryKind.Smithmagic;
 
+    public string FormTitle => Kind switch
+    {
+        EntryKind.Craft => Trade.IsEditing ? "Modifier le craft" : "Noter un craft",
+        EntryKind.Sale => Trade.IsEditing ? "Modifier la vente" : "Noter une vente",
+        EntryKind.Shatter => Shatter.IsEditing ? "Modifier le brisage" : "Noter un brisage",
+        EntryKind.Smithmagic => "Suivi de forgemagie",
+        _ => "",
+    };
+
     public string SpentText => French.Money(Totals.Spent);
     public string SpentNote => Parts("Coût total des crafts.", leaveOutASinglePart: true,
         Totals.CraftCost > 0 ? $"Crafts {French.Money(Totals.CraftCost)}" : "",
@@ -162,8 +174,8 @@ public sealed partial class TrackingViewModel : ObservableObject
     public double? Balance => HasEntries ? Totals.Balance : null;
     public string? EmptyMessage => HasEntries ? null : "Aucun objet suivi : note un craft ou une vente pour commencer.";
     public string? EmptyAction => HasEntries || IsNoting ? null : "Noter un craft";
-    public string StockText => $"{French.Number((long)Totals.Stock)} {French.Plural((long)Totals.Stock, "objet")}";
-    public string? StockNote => Totals.Stock > 0 ? $"≈ {French.Money(Totals.StockValue)} au prix HDV{(Totals.Unpriced > 0 ? $" · {French.MissingPrices(Totals.Unpriced)}" : "")}" : null;
+    public string StockValueText => Totals.Stock <= 0 ? "Aucun" : Totals.StockValue > 0 || Totals.Unpriced == 0 ? $"≈ {French.Money(Totals.StockValue)}" : "–";
+    public string? StockNote => Totals.Stock > 0 ? $"{French.Number((long)Totals.Stock)} {French.Plural((long)Totals.Stock, "objet")} au prix HDV{(Totals.Unpriced > 0 ? $" · {French.MissingPrices(Totals.Unpriced)}" : "")}" : null;
 
     public void Delete(HistoryRow row)
     {
@@ -263,6 +275,7 @@ public sealed partial class TrackingViewModel : ObservableObject
     {
         var waiting = gameSales.All.Where(sale => sale.State == GameSaleState.Waiting).OrderByDescending(sale => sale.Row.SoldAt, StringComparer.Ordinal).ToList();
         KeyedRows.Match(WaitingSales, waiting, row => (row.Sale.Row, row.Sale.Copy), sale => (sale.Row, sale.Copy), sale => new(sale), (_, _) => { });
+        if (WaitingSales.Count == 0) ShowsWaitingSales = false;
         foreach (var name in new[] { nameof(HasWaitingSales), nameof(HasSeveralWaitingSales), nameof(WaitingSalesTitle) }) OnPropertyChanged(name);
         ShowHistory();
     }
@@ -282,13 +295,19 @@ public sealed partial class TrackingViewModel : ObservableObject
         HasEntries = log.Trades.Count + log.Shatters.Count > 0;
         Ledgers.Show([.. ledgers.Select(ledger => LedgerRow.Of(ledger, ledger.ItemId is { } id ? book.Get(id) : null, DetailsOf(ledger.Key)))]);
         ShowHistory();
-        foreach (var name in new[] { nameof(SpentText), nameof(SpentNote), nameof(IncomeText), nameof(IncomeNote), nameof(Balance), nameof(StockText), nameof(StockNote), nameof(EmptyMessage), nameof(EmptyAction) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(SpentText), nameof(SpentNote), nameof(IncomeText), nameof(IncomeNote), nameof(Balance), nameof(StockValueText), nameof(StockNote), nameof(EmptyMessage), nameof(EmptyAction) }) OnPropertyChanged(name);
         Trade.Refresh();
         Shatter.Refresh();
         Recorder.Refresh();
     }
 
     private RowDetails DetailsOf(string key) => details.TryGetValue(key, out var known) ? known : details[key] = new();
+
+    private void ShowEditing()
+    {
+        OnPropertyChanged(nameof(FormTitle));
+        ShowHistory();
+    }
 
     private void ShowHistory()
     {

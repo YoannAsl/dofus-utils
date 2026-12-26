@@ -7,67 +7,68 @@
         <KeyBinding Key="Enter" Command="{Binding SubmitCommand}" />
     </UserControl.InputBindings>
     <DockPanel>
-        <Grid DockPanel.Dock="Top">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition MaxWidth="520" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <TextBlock Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Small}" Text="{Binding ResultText}" />
+            <WrapPanel Margin="0,4,0,0">
+                <Button Margin="0,4,8,0" Command="{Binding SubmitCommand}" Content="{Binding SubmitLabel}" Style="{DynamicResource AccentButtonStyle}" />
+                <Button Margin="0,4,0,0" Command="{Binding ClearCommand}" Content="{Binding ResetLabel}" />
+            </WrapPanel>
+        </StackPanel>
+        <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,12,0">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Objet brisé" />
                 <views:ItemPicker x:Name="ItemField" DataContext="{Binding Picker}" AutomationProperties.HelpText="{Binding DataContext.ItemError, ElementName=Form}" Placeholder="Gelano, Cape Bouffante…" />
                 <TextBlock Style="{StaticResource FieldError}" Text="{Binding ItemError}" />
                 <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ItemNotes}" Visibility="{Binding ItemNotes, Converter={StaticResource VisibleWhenPresent}}" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <StackPanel Width="90" Margin="0,0,12,0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Quantité" />
-                    <TextBox x:Name="QuantityField" AutomationProperties.HelpText="{Binding QuantityError}" AutomationProperties.Name="Quantité" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Style="{StaticResource FieldError}" Text="{Binding QuantityError}" />
-                </StackPanel>
-                <StackPanel Width="160" Margin="0,0,12,0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Coût unitaire (k)" />
-                    <TextBox x:Name="UnitCostField" AutomationProperties.HelpText="{Binding UnitCostError}" AutomationProperties.Name="Coût unitaire (k)" Text="{Binding UnitCost, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
-                    <TextBlock Style="{StaticResource FieldError}" Text="{Binding UnitCostError}" />
-                    <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CostNote}" Visibility="{Binding CostNote, Converter={StaticResource VisibleWhenPresent}}" />
-                </StackPanel>
-                <StackPanel Width="130" Margin="0,0,12,0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Coefficient (%)" />
-                    <TextBox x:Name="CoefficientField" AutomationProperties.HelpText="{Binding CoefficientError}" AutomationProperties.Name="Coefficient (%)" Text="{Binding Coefficient, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Style="{StaticResource FieldError}" Text="{Binding CoefficientError}" />
-                </StackPanel>
-            </StackPanel>
-        </Grid>
-        <StackPanel DockPanel.Dock="Bottom">
-            <WrapPanel Margin="0,10,0,0">
-                <Button Margin="0,0,8,0" Command="{Binding SubmitCommand}" Content="{Binding SubmitLabel}" Style="{DynamicResource AccentButtonStyle}" />
-                <Button Margin="0,0,8,0" Command="{Binding AddRuneCommand}" Content="Ajouter une rune" />
-                <Button Margin="0,0,16,0" Command="{Binding ClearCommand}" Content="{Binding ResetLabel}" />
-                <TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding ResultText}" />
-            </WrapPanel>
-        </StackPanel>
-        <TextBlock DockPanel.Dock="Top" Margin="0,8,0,4" Text="Runes obtenues" />
-        <ItemsControl x:Name="RuneList" AutomationProperties.Name="Runes obtenues" ItemsSource="{Binding Runes}">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <WrapPanel />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <StackPanel Margin="0,0,16,8">
-                        <StackPanel Orientation="Horizontal">
-                            <views:ItemPicker x:Name="RuneName" AutomationProperties.HelpText="{Binding DataContext.Error, RelativeSource={RelativeSource AncestorType=StackPanel}}" Width="180" DataContext="{Binding Picker}" Loaded="OnRuneLoaded" Placeholder="Rune Fo" />
-                            <TextBox x:Name="RuneQuantity" Width="70" Margin="6,0,0,0" AutomationProperties.HelpText="{Binding Error}" AutomationProperties.Name="Quantité de runes" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantité">
-                                <TextBox.InputBindings>
-                                    <KeyBinding Key="Enter" Command="{Binding DataContext.AddRuneAfterCommand, ElementName=Form}" CommandParameter="{Binding}" />
-                                </TextBox.InputBindings>
-                            </TextBox>
-                            <Button AutomationProperties.Name="Retirer cette rune" Command="{Binding DataContext.RemoveRuneCommand, ElementName=Form}" CommandParameter="{Binding}" Content="&#xE711;" Style="{StaticResource IconButton}" ToolTip="Retirer cette rune" />
-                        </StackPanel>
-                        <TextBlock MaxWidth="256" HorizontalAlignment="Left" Style="{StaticResource FieldError}" Text="{Binding Error}" />
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="84" />
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="90" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Quantité" />
+                        <TextBox x:Name="QuantityField" AutomationProperties.HelpText="{Binding QuantityError}" AutomationProperties.Name="Quantité" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource FieldError}" Text="{Binding QuantityError}" />
                     </StackPanel>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+                    <StackPanel Grid.Column="1" Margin="10,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Coût unitaire (k)" />
+                        <TextBox x:Name="UnitCostField" AutomationProperties.HelpText="{Binding UnitCostError}" AutomationProperties.Name="Coût unitaire (k)" Text="{Binding UnitCost, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
+                        <TextBlock Style="{StaticResource FieldError}" Text="{Binding UnitCostError}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Coefficient (%)" />
+                        <TextBox x:Name="CoefficientField" AutomationProperties.HelpText="{Binding CoefficientError}" AutomationProperties.Name="Coefficient (%)" Text="{Binding Coefficient, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource FieldError}" Text="{Binding CoefficientError}" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CostNote}" Visibility="{Binding CostNote, Converter={StaticResource VisibleWhenPresent}}" />
+                <TextBlock Margin="0,10,0,4" Text="Runes obtenues" />
+                <ItemsControl x:Name="RuneList" AutomationProperties.Name="Runes obtenues" Focusable="False" ItemsSource="{Binding Runes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,0,0,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <views:ItemPicker x:Name="RuneName" AutomationProperties.HelpText="{Binding DataContext.Error, RelativeSource={RelativeSource AncestorType=StackPanel}}" DataContext="{Binding Picker}" Loaded="OnRuneLoaded" Placeholder="Rune Fo" />
+                                    <TextBox x:Name="RuneQuantity" Grid.Column="1" Width="70" Margin="6,0,0,0" AutomationProperties.HelpText="{Binding Error}" AutomationProperties.Name="Quantité de runes" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantité">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Enter" Command="{Binding DataContext.AddRuneAfterCommand, ElementName=Form}" CommandParameter="{Binding}" />
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                    <Button Grid.Column="2" AutomationProperties.Name="Retirer cette rune" Command="{Binding DataContext.RemoveRuneCommand, ElementName=Form}" CommandParameter="{Binding}" Content="&#xE711;" Style="{StaticResource IconButton}" ToolTip="Retirer cette rune" />
+                                </Grid>
+                                <TextBlock HorizontalAlignment="Left" Style="{StaticResource FieldError}" Text="{Binding Error}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button HorizontalAlignment="Left" Command="{Binding AddRuneCommand}" Content="Ajouter une rune" />
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </UserControl>

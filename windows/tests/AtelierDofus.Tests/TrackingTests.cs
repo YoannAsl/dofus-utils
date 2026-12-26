@@ -172,6 +172,81 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public void The_sales_to_check_stay_open_until_none_is_left_and_the_next_ones_come_folded()
+    {
+        sales.Handle([Seen("2026-12-01T09:00", 4000), Seen("2026-12-01T10:00", 5000)], showsWholeList: true);
+        Assert.Equal((true, false), (page.HasWaitingSales, page.ShowsWaitingSales));
+        page.ShowsWaitingSales = true;
+        page.AddWaitingCommand.Execute(page.WaitingSales[0]);
+        Assert.True(page.ShowsWaitingSales);
+        page.IgnoreWaitingCommand.Execute(page.WaitingSales[0]);
+
+        sales.Handle([Seen("2026-12-01T11:00", 6000)], showsWholeList: true);
+        Assert.Equal((true, false), (page.HasWaitingSales, page.ShowsWaitingSales));
+    }
+
+    [Fact]
+    public void The_unsold_stock_shows_its_value_or_that_it_has_none()
+    {
+        Assert.Equal(("Aucun", null), (page.StockValueText, page.StockNote));
+
+        log.Save(ACraft("a", 500) with { Quantity = 2 });
+        Assert.Equal(("–", "2 objets au prix HDV · 1 prix manquant"), (page.StockValueText, page.StockNote));
+
+        prices.Set(Ring.Id, 700);
+        Assert.Equal((-500.0, "≈ 1\u202f400 k", "2 objets au prix HDV"), (page.Balance, page.StockValueText, page.StockNote));
+    }
+
+    [Fact]
+    public void The_form_says_whether_it_notes_or_edits()
+    {
+        log.Save(ACraft("a", 500));
+        page.NoteCraftCommand.Execute(page.Ledgers.Shown[0]);
+        Assert.Equal("Noter un craft", page.FormTitle);
+        page.EditCommand.Execute(page.History.Shown[0]);
+        Assert.Equal("Modifier le craft", page.FormTitle);
+        page.Trade.ClearCommand.Execute(null);
+        Assert.Equal("Noter un craft", page.FormTitle);
+    }
+
+    [Fact]
+    public void Closing_the_form_keeps_what_was_typed()
+    {
+        page.NoteSale(Ring, 3);
+        page.Trade.Amount = "1234";
+        page.CloseCommand.Execute(null);
+        page.Kind = EntryKind.Shatter;
+        page.CloseCommand.Execute(null);
+
+        Assert.Equal((Ring, "3", "1234"), (page.Trade.Picker.Item, page.Trade.Quantity, page.Trade.Amount));
+    }
+
+    [Fact]
+    public void At_the_smallest_window_the_open_form_leaves_the_results_beside_it_and_scrolls_by_itself() => AppThread.Run(() =>
+    {
+        for (var id = 0; id < 9; id++) log.Save(ACraft($"{id}", 500) with { ItemId = 100 + id, ItemName = $"Anneau {id}" });
+        for (var id = 0; id < 4; id++) sessions.Save(new($"{id}", "2026-12-01T10:00:00.000Z", "", null, [new(VitalityRune, 3), new(StrengthRune, 2)]));
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", 836, 560) { WindowStyle = 0 }) { RootVisual = shown };
+        AppThread.LetBindingsUpdate();
+        var wholeWidth = Results().Width;
+        Assert.True(Results().Height >= 5 * 44);
+
+        page.Kind = EntryKind.Smithmagic;
+        AppThread.LetBindingsUpdate();
+        shown.UpdateLayout();
+        var form = (FrameworkElement)shown.FindName("FormPanel");
+        Assert.True(Results().Width < wholeWidth && Results().Width >= 400 && Results().Height >= 3 * 44);
+        Assert.InRange(form.TranslatePoint(new(0, form.ActualHeight), shown).Y, 0, shown.ActualHeight);
+
+        Size Results()
+        {
+            var table = VisualSearch.AllIn<DataGrid>(shown).Single(grid => grid.IsVisible);
+            return new(table.ActualWidth, table.ActualHeight);
+        }
+    });
+
+    [Fact]
     public void Explains_what_is_missing_and_saves_nothing()
     {
         page.Trade.Quantity = "0";
