@@ -2,19 +2,24 @@ using AtelierDofus.Core.Ocr;
 
 namespace AtelierDofus.Tests;
 
-internal sealed record WrittenSale(string When, string Name, string Price, string Quantity = "1");
+internal sealed record WrittenSale(string When, string Name, string Price, string Quantity = "1", SaleState? State = SaleState.Sold);
 
 internal sealed record SalesWindow(params WrittenSale[] Sales)
 {
     public const double RowHeight = 36.6;
 
-    public string Sold { get; init; } = $"{Sales.Length}";
-    public string Unsold { get; init; } = "O";
+    public string Sold { get; init; } = $"{Sales.Count(sale => sale.State != SaleState.Unsold)}";
+    public string Unsold { get; init; } = Sales.Count(sale => sale.State == SaleState.Unsold) is > 0 and var unsold ? $"{unsold}" : "O";
     public string Filter { get; init; } = "Vendus et invendus";
     public string? Total { get; init; }
     public double ScrolledBy { get; init; }
 
-    public PlacedText At(int x, int y) => new(Document, x, y);
+    public PlacedText At(int x, int y) => new(Document, x, y)
+    {
+        Badges = [.. Visible.Where(shown => shown.Sale.State != SaleState.Sold).Select(shown => (new OcrBox(667, shown.Y - 4, 61, 17), shown.Sale.State == SaleState.Unsold))],
+    };
+
+    private IEnumerable<(int Index, WrittenSale Sale, double Y)> Visible => Sales.Index().Select(row => (row.Index, row.Item, 125 + row.Index * RowHeight - ScrolledBy)).Where(row => row.Item3 is >= 108 and <= 535);
 
     public OcrDocument Document
     {
@@ -33,12 +38,10 @@ internal sealed record SalesWindow(params WrittenSale[] Sales)
                 EndingAt("Prix", 831, 93),
                 Text("Ventes / invendus hors ligne", 32, 582),
                 EndingAt($"Vendus : {Sold} • Invendus : {Unsold}", 867, 559),
-                EndingAt($"Total : {Total ?? Sales.Sum(sale => long.TryParse(sale.Price.Replace(" ", ""), out var price) ? price : 0).ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")).Replace('\u202f', ' ')} K", 867, 580),
+                EndingAt($"Total : {Total ?? Sales.Where(sale => sale.State != SaleState.Unsold).Sum(sale => long.TryParse(sale.Price.Replace(" ", ""), out var price) ? price : 0).ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")).Replace('\u202f', ' ')} K", 867, 580),
             };
-            foreach (var (index, sale) in Sales.Index())
+            foreach (var (index, sale, y) in Visible)
             {
-                var y = 125 + index * RowHeight - ScrolledBy;
-                if (y is < 108 or > 535) continue;
                 if (sale.When.Length > 0) lines.Add(Text(sale.When, 29, y));
                 if (sale.Name.Length > 0) lines.Add(Text(sale.Name, 221, y));
                 lines.Add(Text("Équipement", 456, y));

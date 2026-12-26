@@ -13,7 +13,7 @@ public enum WatchStatus
     Failing,
 }
 
-public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect?> overlayOnScreen, Func<WatchEvent, PixelRect, Task> onEvent) : IDisposable
+public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect?> overlayOnScreen, Func<WatchEvent, DofusWindow, Task> onEvent) : IDisposable
 {
     private static readonly TimeSpan LookInterval = TimeSpan.FromMilliseconds(400);
     private static readonly TimeSpan IdleInterval = TimeSpan.FromMilliseconds(800);
@@ -80,8 +80,8 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
                 {
                     watchedWindow = window.Handle;
                     watcher = new(reader, targets: targets);
-                    await onEvent(new WatchEvent.PopupClosed(), window.ClientArea);
-                    await onEvent(new WatchEvent.HuntClosed(), window.ClientArea);
+                    await onEvent(new WatchEvent.PopupClosed(), window);
+                    await onEvent(new WatchEvent.HuntClosed(), window);
                 }
 
                 var started = lastLook = Stopwatch.GetTimestamp();
@@ -90,7 +90,7 @@ public sealed class AuctionWatchService(IScreenTextReader reader, Func<PixelRect
                 {
                     var frame = grabber.Grab(window.ClientArea);
                     var overlay = overlayOnScreen()?.Offset(-window.ClientArea.X, -window.ClientArea.Y);
-                    if (await watcher.ObserveAsync(frame, overlay, cancellation) is { } seen) await onEvent(seen, window.ClientArea);
+                    if (await watcher.ObserveAsync(frame, overlay, cancellation) is { } seen) await onEvent(seen, window);
                     Report(WatchStatus.Watching, cancellation);
                 }
                 catch (Exception error) when (error is not OperationCanceledException)

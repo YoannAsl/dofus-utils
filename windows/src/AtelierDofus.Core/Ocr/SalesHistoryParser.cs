@@ -74,7 +74,8 @@ public static partial class SalesHistoryParser
             footer.Unsold,
             ReadTotal(words, table, footer.Box),
             ShowsOnlySales(words, table),
-            reachesTheFooter || whole.Count < rows.Count);
+            reachesTheFooter || whole.Count < rows.Count,
+            RowHeight * table.Scale);
     }
 
     private static bool FollowsOnTheRow(OcrBox left, OcrBox right) => right.X > left.Right && Math.Abs(right.CenterY - left.CenterY) < left.Height;
@@ -132,14 +133,17 @@ public static partial class SalesHistoryParser
         var height = row.Average(word => word.Box.CenterY);
         var name = string.Join(' ', row.Where(word => word.Box.X >= table.Across(NameStart) && word.Box.CenterX < table.Across(0)).Select(word => word.Text));
         var isWhole = Column(row, table, 0, CategoryEnd).Count > 0;
-        var price = AuctionParser.ReadNumberFrom(WithoutKamaIcon(Column(row, table, PriceStart, PriceEnd)));
+        var state = SaleBadge.Read(screen, table, height);
+        var priceStart = state == SaleState.Unsold ? SaleBadge.End : PriceStart;
+        var price = AuctionParser.ReadNumberFrom(WithoutKamaIcon(Column(row, table, priceStart, PriceEnd)));
         var isAligned = price is not null && Math.Abs(price.Box.Right - table.PriceHeader.Right) <= PriceMisalignment * table.Scale;
         return new(
             height,
             ReadDate(string.Concat(Column(row, table, double.NegativeInfinity, DateEnd).Select(word => word.Text))),
             name.Length > 0 && isWhole ? [name] : [],
             NumberIn(Column(row, table, QuantityStart, QuantityEnd)) ?? (ShowsOneNarrowDigit(screen, table, height) ? 1 : null),
-            price is { HasMissingDigits: false, Value: > 0 } && isAligned && !HidesFirstDigits(screen, table, price.Box) ? [price.Value] : []);
+            price is { HasMissingDigits: false, Value: > 0 } && isAligned && !HidesFirstDigits(screen, table, priceStart, price.Box) ? [price.Value] : [],
+            state);
     }
 
     private static bool ShowsOneNarrowDigit(PixelImage screen, SalesTable table, double height)
@@ -148,8 +152,8 @@ public static partial class SalesHistoryParser
         return width > 0 && width <= WidestOne * table.Scale;
     }
 
-    private static bool HidesFirstDigits(PixelImage screen, SalesTable table, OcrBox price) =>
-        TextWidth(screen, table, table.Across(PriceStart), price.X - table.Scale, price.CenterY) > 0;
+    private static bool HidesFirstDigits(PixelImage screen, SalesTable table, double priceStart, OcrBox price) =>
+        TextWidth(screen, table, table.Across(priceStart), price.X - table.Scale, price.CenterY) > 0;
 
     private static int TextWidth(PixelImage screen, SalesTable table, double from, double to, double height)
     {

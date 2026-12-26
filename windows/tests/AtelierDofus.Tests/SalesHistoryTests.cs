@@ -5,6 +5,7 @@ using AtelierDofus.App.Platform;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Items;
+using AtelierDofus.Core.MultiAccount;
 using AtelierDofus.Core.Ocr;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Trading;
@@ -31,8 +32,10 @@ public sealed class SalesHistoryTests : IDisposable
     private AtelierDatabase database;
     private TradeLog log;
     private GameSaleStore sales;
+    private GameHistoryStore history;
     private SalesCapture capture;
     private AuctionWatcher watcher;
+    private Account? account = new(1, "Alba");
 
     public SalesHistoryTests()
     {
@@ -168,25 +171,25 @@ public sealed class SalesHistoryTests : IDisposable
     }
 
     [Fact]
-    public async Task Ignores_items_never_crafted_even_with_a_similar_name()
+    public async Task Leaves_the_balance_alone_for_items_never_crafted_even_with_a_similar_name()
     {
         Craft(Gloves, 5);
         Assert.Empty(await ShowAsync(Screenshot));
         Assert.Empty(GameSales());
         Assert.Empty(sales.All);
+        Assert.Equal(6, Recorded().Count);
     }
 
     [Fact]
     public async Task Never_adds_unsold_items()
     {
         CraftEverything();
-        var mixed = Screenshot with { Sold = "5", Unsold = "1" };
-        Assert.Equal(new SalesOutcome.NotSaved(SalesProblem.UnsoldItemsMixedIn), Assert.Single(await ShowAsync(mixed)));
-        Assert.Empty(await ShowAsync(Screenshot with { Sold = "O", Unsold = "6", Filter = "Invendus" }));
-        Assert.Empty(GameSales());
+        Assert.Empty(await ShowAsync(new SalesWindow([.. Screenshot.Sales.Select(AsUnsold)]) { Filter = "Invendus" }));
+        Assert.Empty(sales.All);
 
-        await ShowAsync(new SalesWindow(Screenshot.Sales[..5]) { Unsold = "1", Filter = "Vendus v" });
+        await ShowAsync(new SalesWindow([AsUnsold(Screenshot.Sales[0]), .. Screenshot.Sales[1..]]));
         Assert.Equal(5, GameSales().Count);
+        Assert.Equal(5, sales.All.Count);
     }
 
     [Fact]
@@ -396,15 +399,16 @@ public sealed class SalesHistoryTests : IDisposable
         Assert.Equal(6, GameSales().Count);
     }
 
-    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(database), nameof(log), nameof(sales), nameof(capture), nameof(watcher))]
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(database), nameof(log), nameof(sales), nameof(history), nameof(capture), nameof(watcher))]
     private void Start()
     {
         database = data.Open(clock);
         log = new(database, new(database, clock));
         sales = new(database, log);
+        history = new(database);
         var catalogue = new ItemCatalogue(new FakeDofusDb().Client(), data.Directory.CatalogueFile);
         catalogue.LoadFromDisk();
-        capture = new(sales, log, catalogue, new(database), clock);
+        capture = new(sales, log, catalogue, new(database), history, clock);
         watcher = new(scene, clock);
     }
 
@@ -427,6 +431,10 @@ public sealed class SalesHistoryTests : IDisposable
     private void NoteByHand(GameItem item, long amount, string date) =>
         log.Save(new Trade(Guid.NewGuid().ToString(), date, TradeKind.Sale, item.Id, item.Name, null, item.Level, 1, amount, 0, []));
 
+    private static WrittenSale AsUnsold(WrittenSale sale) => sale with { State = SaleState.Unsold };
+
+    private IReadOnlyList<HistoryRecord> Recorded() => history.Between("0", "9");
+
     private PixelImage Frame(SalesWindow window) => scene.Frame(window.At(300, 150));
 
     private async Task<List<SalesOutcome>> ShowAsync(SalesWindow window)
@@ -444,7 +452,7 @@ public sealed class SalesHistoryTests : IDisposable
             switch (await watcher.ObserveAsync(frame))
             {
                 case WatchEvent.SalesRead read:
-                    if (capture.Handle(read.Reading) is var outcome and not SalesOutcome.NothingNew) outcomes.Add(outcome);
+                    if (capture.Handle(read.Reading, account) is var outcome and not SalesOutcome.NothingNew) outcomes.Add(outcome);
                     break;
                 case WatchEvent.SalesClosed:
                     capture.ForgetOpenWindow();

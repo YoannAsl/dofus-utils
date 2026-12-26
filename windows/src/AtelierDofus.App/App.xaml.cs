@@ -81,6 +81,7 @@ public partial class App : Application
         var crafts = new CraftListStore(database);
         var stables = new StableStore(database);
         var gameSales = new GameSaleStore(database, log);
+        var gameHistory = new GameHistoryStore(database);
         var knownItems = new KnownItemStore(database);
         var catalog = new DofusDbClient(Own(DofusDbClient.CreateHttpClient()));
         var notifications = new Notifications();
@@ -94,7 +95,7 @@ public partial class App : Application
         var capture = new PriceCapture(prices, knownItems, matcher, new ReviewStore(database, new PngFiles()));
         var overlay = new CaptureOverlay();
         var reader = new UpscalingTextReader(new WindowsTextRecognizer());
-        var coordinator = Own(new CaptureCoordinator(reader, capture, new SalesCapture(gameSales, log, names.Catalogue, settings), gameSales, overlay, Dispatcher));
+        var coordinator = Own(new CaptureCoordinator(reader, capture, new SalesCapture(gameSales, log, names.Catalogue, settings, gameHistory), gameSales, overlay, Dispatcher));
         coordinator.Saved += saved => notifications.Show(saved.Summary(), () => coordinator.Undo(saved));
         coordinator.SalesHandled += match => notifications.Show(match.Heading(), match.Added.Count > 0 ? () => coordinator.Undo(match) : null);
         coordinator.SalesTakenBack += match => notifications.Show(match.TakenBack(), () => coordinator.PutBack(match));
