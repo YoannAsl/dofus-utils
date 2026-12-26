@@ -46,6 +46,16 @@
                         <DataTrigger Binding="{Binding ShowsWaitingSales}" Value="True">
                             <Setter Property="LeastFill" Value="560" />
                         </DataTrigger>
+                        <DataTrigger Binding="{Binding ShowsUnsold}" Value="True">
+                            <Setter Property="LeastFill" Value="620" />
+                        </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding ShowsWaitingSales}" Value="True" />
+                                <Condition Binding="{Binding ShowsUnsold}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="LeastFill" Value="800" />
+                        </MultiDataTrigger>
                     </Style.Triggers>
                 </Style>
             </views:PagePanel.Style>
@@ -159,6 +169,60 @@
                                     </ItemsControl>
                                 </ScrollViewer>
                                 <Button Margin="0,6,14,0" HorizontalAlignment="Right" Click="OnWaitingSaleHandled" Command="{Binding IgnoreAllWaitingCommand}" Content="Tout ignorer" Visibility="{Binding HasSeveralWaitingSales, Converter={StaticResource VisibleWhenTrue}}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border DockPanel.Dock="Top" Margin="0,8,0,0" Padding="0" Style="{StaticResource Panel}" Visibility="{Binding HasUnsold, Converter={StaticResource VisibleWhenTrue}}">
+                        <StackPanel>
+                            <ToggleButton AutomationProperties.Name="{Binding UnsoldTitle}" IsChecked="{Binding ShowsUnsold}" Style="{StaticResource FoldedLine}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72C;" />
+                                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding UnsoldTitle}" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <StackPanel Margin="12,4,8,8" Visibility="{Binding ShowsUnsold, Converter={StaticResource VisibleWhenTrue}}">
+                                <ItemsControl x:Name="Unsold" MaxHeight="210" AutomationProperties.Name="Invendus à remettre en vente" ButtonBase.Click="OnUnsoldHandled" Focusable="False" ItemsSource="{Binding Unsold}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+                                    <ItemsControl.Template>
+                                        <ControlTemplate TargetType="ItemsControl">
+                                            <ScrollViewer CanContentScroll="True" Focusable="False" VerticalScrollBarVisibility="Auto">
+                                                <ItemsPresenter Margin="0,0,14,0" />
+                                            </ScrollViewer>
+                                        </ControlTemplate>
+                                    </ItemsControl.Template>
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,5">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                    <Button Margin="12,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Remis en vente · {0}'}" Command="{Binding DataContext.PutBackOnSaleCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Remis en vente" />
+                                                    <Button VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Ignorer · {0}'}" Command="{Binding DataContext.IgnoreUnsoldCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ignorer" />
+                                                </StackPanel>
+                                                <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding IconUrl, Converter={StaticResource ItemIcon}}" />
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                    <TextBlock Style="{StaticResource Small}" Text="{Binding Text}" />
+                                                    <TextBlock Text="{Binding MarketText}">
+                                                        <TextBlock.Style>
+                                                            <Style BasedOn="{StaticResource Small}" TargetType="TextBlock">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsAboveMarket}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Margin="0,6,14,0" HorizontalAlignment="Right" AutomationProperties.Name="Ignorer tous les invendus" Click="OnUnsoldHandled" Command="{Binding IgnoreAllUnsoldCommand}" Content="Tout ignorer" Visibility="{Binding HasSeveralUnsold, Converter={StaticResource VisibleWhenTrue}}" />
                             </StackPanel>
                         </StackPanel>
                     </Border>

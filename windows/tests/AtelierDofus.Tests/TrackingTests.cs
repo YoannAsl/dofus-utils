@@ -8,6 +8,7 @@ using AtelierDofus.App.ViewModels;
 using AtelierDofus.App.Views;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Smithmagic;
+using AtelierDofus.Core.Ocr;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
 using AtelierDofus.Core.Trading;
@@ -29,6 +30,7 @@ public sealed class TrackingTests : IDisposable
     private readonly TradeLog log;
     private readonly SmithmagicSessionStore sessions;
     private readonly GameSaleStore sales;
+    private readonly GameHistoryStore history;
     private readonly FakeDofusDb catalogue = new((7, "anneau brule", "Anneau Brûlé"));
     private readonly DofusDbClient dofusDb;
     private readonly Notifications notifications = new();
@@ -46,7 +48,7 @@ public sealed class TrackingTests : IDisposable
         var items = new ItemSuggestions(dofusDb, new ItemCatalogue(dofusDb, data.Directory.CatalogueFile));
         var costs = new CraftCosts(dofusDb, book);
         recorder = new(sessions, new SmithmagicRecorder(sessions, log, dofusDb, clock), book, items, notifications, _ => new NoForgeWatch());
-        page = new(log, prices, book, sales = new(database, log), notifications, new(log, book, costs, items, _ => { }, notifications, clock), new(log, book, costs, items, notifications, clock), recorder);
+        page = new(log, prices, book, sales = new(database, log), history = new(database), notifications, new(log, book, costs, items, _ => { }, notifications, clock), new(log, book, costs, items, notifications, clock), recorder);
     }
 
     public void Dispose()
@@ -183,6 +185,46 @@ public sealed class TrackingTests : IDisposable
 
         sales.Handle([Seen("2026-12-01T11:00", 6000)], showsWholeList: true);
         Assert.Equal((true, false), (page.HasWaitingSales, page.ShowsWaitingSales));
+    }
+
+    [Fact]
+    public void Unsold_items_are_grouped_and_compared_with_the_saved_price()
+    {
+        prices.Set(Ring.Id, 320);
+        history.Record([UnsoldLot("2026-12-01T09:00", 3954), UnsoldLot("2026-12-01T09:00", 3954), UnsoldLot("2026-12-01T10:00", 2500)], "0", "9", "Alba");
+
+        Assert.Equal("3 invendus à remettre en vente", page.UnsoldTitle);
+        Assert.Equal(
+            [
+                ("Lot de 10 · 2\u202f500 k le lot, soit 250 k/u · 01/12 à 10:00 · Alba", "Prix HDV enregistré : 320 k/u", false),
+                ("2 lots de 10 · 3\u202f954 k le lot, soit 395 k/u · 01/12 à 09:00 · Alba", "Plus cher que le prix HDV enregistré : 395 contre 320 k/u", true),
+            ],
+            page.Unsold.Select(row => (row.Text, row.MarketText, row.IsAboveMarket)));
+
+        prices.Set(Ring.Id, 500);
+        Assert.All(page.Unsold, row => Assert.Equal((false, "Prix HDV enregistré : 500 k/u"), (row.IsAboveMarket, row.MarketText)));
+        Assert.Empty(log.Trades);
+        Assert.Null(page.Balance);
+        Assert.False(page.HasWaitingSales);
+    }
+
+    [Fact]
+    public void Unsold_items_can_be_put_back_or_ignored_and_brought_back()
+    {
+        history.Record([UnsoldLot("2026-12-01T09:00", 3954), UnsoldLot("2026-12-01T09:00", 3954), UnsoldLot("2026-12-01T10:00", 2500)], "0", "9", null);
+        page.ShowsUnsold = true;
+
+        page.PutBackOnSaleCommand.Execute(page.Unsold[1]);
+        Assert.Equal(("1 invendu à remettre en vente", "2 invendus remis en vente · Anneau Brûlé"), (page.UnsoldTitle, notifications.Message));
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal((2, "3 invendus à remettre en vente"), (page.Unsold.Count, page.UnsoldTitle));
+
+        page.IgnoreUnsoldCommand.Execute(page.Unsold[0]);
+        Assert.Equal(2, Assert.Single(page.Unsold).Lots.Count);
+        page.IgnoreAllUnsoldCommand.Execute(null);
+        Assert.Equal((false, false), (page.HasUnsold, page.ShowsUnsold));
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal("2 invendus à remettre en vente", page.UnsoldTitle);
     }
 
     [Fact]
@@ -600,6 +642,8 @@ public sealed class TrackingTests : IDisposable
     }
 
     private static Rune RuneOf(int id) => GameData.SmithmagicRune(id)!;
+
+    private static ListedSale UnsoldLot(string at, long price) => new(at, at + ":00.000Z", Ring.Id, Ring.Name, null, 10, price, SaleState.Unsold);
 
     private static SeenSale Seen(string soldAt, long amount) => new(new(soldAt, Ring.Id, 1, amount), $"{soldAt}:00.000Z", SessionItem.Of(Ring));
 
