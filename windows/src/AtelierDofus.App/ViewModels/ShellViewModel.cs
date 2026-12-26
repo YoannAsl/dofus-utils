@@ -1,8 +1,10 @@
 using AtelierDofus.App.Capture;
 using AtelierDofus.App.Platform;
 using AtelierDofus.Core.Capture;
+using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AtelierDofus.App.ViewModels;
 
@@ -30,6 +32,9 @@ public sealed partial class ShellViewModel : ObservableObject
         IsWatching = watchesByDefault;
     }
 
+    public event Action<GameItem>? LeavingForItem;
+    public event Action? CameBack;
+
     public IReadOnlyList<Section> Sections { get; }
     public ReviewsViewModel Reviews { get; }
     public Notifications Notifications { get; }
@@ -50,6 +55,26 @@ public sealed partial class ShellViewModel : ObservableObject
         WatchStatus.Failing => "L’écran n’a pas pu être lu, nouvel essai…",
         _ => "Surveillance arrêtée",
     };
+
+    [RelayCommand]
+    private void OpenItem(GameItem item)
+    {
+        var from = Current;
+        var section = Sections.First(section => section.Page is PricesViewModel);
+        var prices = (PricesViewModel)section.Page;
+        if (from == section)
+        {
+            prices.OpenFromDetail(item);
+            return;
+        }
+        LeavingForItem?.Invoke(item);
+        prices.OpenFrom(from.Label, item, () =>
+        {
+            Current = from;
+            CameBack?.Invoke();
+        });
+        Current = section;
+    }
 
     partial void OnIsWatchingChanged(bool value)
     {

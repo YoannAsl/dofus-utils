@@ -110,10 +110,7 @@
                                 <DataTemplate>
                                     <DockPanel Margin="2,6,4,6" VerticalAlignment="Center">
                                         <ToggleButton Width="28" Margin="0,0,4,0" AutomationProperties.Name="{Binding Name, StringFormat='Détail · {0}'}" IsChecked="{Binding Details.IsOpen, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasDetails}" Style="{StaticResource DetailsToggle}" ToolTip="Détail" />
-                                        <Image Width="28" Height="28" Margin="0,0,8,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                        <Button HorizontalAlignment="Left" VerticalAlignment="Center" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
-                                        </Button>
+                                        <views:ItemNameLink FontWeight="SemiBold" Item="{Binding Item}" />
                                     </DockPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
@@ -224,15 +221,7 @@
                         <DataGridTemplateColumn Width="*" MinWidth="200" Header="Objet" SortMemberPath="Name">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <DockPanel Margin="8,6" VerticalAlignment="Center">
-                                        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                        <StackPanel VerticalAlignment="Center">
-                                            <Button HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
-                                            </Button>
-                                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Note}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Note}" Visibility="{Binding Note, Converter={StaticResource VisibleWhenPresent}}" />
-                                        </StackPanel>
-                                    </DockPanel>
+                                    <views:ItemNameLink Margin="8,6" FontWeight="SemiBold" Item="{Binding Item}" Note="{Binding Note}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
@@ -278,7 +267,7 @@
                         </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
-                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="{Binding EmptyMessage}" Visibility="{Binding EmptyMessage, Converter={StaticResource VisibleWhenPresent}}" />
+                <views:EmptyState Action="{Binding EmptyAction}" Command="{Binding NoteFirstCraftCommand}" Message="{Binding EmptyMessage}" />
             </Grid>
         </views:PagePanel>
     </views:PageScroller>

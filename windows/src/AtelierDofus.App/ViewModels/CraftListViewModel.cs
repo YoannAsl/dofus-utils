@@ -41,7 +41,7 @@ public sealed partial class CraftLineViewModel(CraftLineCost cost, bool hasFaile
 
     public string Key => cost.Entry.Key;
     public string Name => cost.Entry.Name;
-    public string? IconUrl => cost.Entry.Icon;
+    public GameItem Item => new((int)cost.Entry.ItemId, Name, (int?)cost.Entry.Level, HasRecipe: true, IconUrl: cost.Entry.Icon);
     public string? LevelText => cost.Entry.Level is { } level ? $"Niv. {level}" : null;
     public bool CanSplit => cost.Entry.Quantity > 1;
 
@@ -156,6 +156,7 @@ public sealed partial class CraftListViewModel : ObservableObject
     public ObservableCollection<ShoppingLineViewModel> Shopping { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyMessage), nameof(EmptyAction))]
     public partial CraftListTab Tab { get; set; }
 
     [ObservableProperty]
@@ -165,11 +166,12 @@ public sealed partial class CraftListViewModel : ObservableObject
     public partial IReadOnlyList<string> Groups { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TotalText), nameof(TotalNote), nameof(ItemsText), nameof(RecipesNote), nameof(ShoppingText), nameof(EmptyMessage), nameof(ClearText))]
+    [NotifyPropertyChangedFor(nameof(TotalText), nameof(TotalNote), nameof(ItemsText), nameof(RecipesNote), nameof(ShoppingText), nameof(EmptyMessage), nameof(EmptyAction), nameof(ClearText))]
     [NotifyCanExecuteChangedFor(nameof(ClearCommand))]
     public partial CraftListCost Cost { get; private set; } = new([], [], 0);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyMessage), nameof(EmptyAction))]
     public partial bool HasFailed { get; private set; }
 
     public string TotalText => Cost.Total > 0 || Cost.Lines.Count == 0 ? $"{(Cost.MissingPrices > 0 || Cost.PendingRecipes > 0 ? "≥ " : "")}{French.Money(Cost.Total)}" : "–";
@@ -182,7 +184,11 @@ public sealed partial class CraftListViewModel : ObservableObject
     public string ItemsText => French.Number(Cost.Lines.Sum(line => line.Entry.Quantity));
     public string RecipesNote => Cost.Lines.DistinctBy(line => line.Entry.ItemId).Count() is > 0 and var count ? $"{count} {French.Plural(count, "recette")}" : "";
     public string ShoppingText => Cost.PendingRecipes == 0 ? French.Number(Cost.Shopping.Count) : Cost.Shopping.Count == 0 ? "–" : French.AtLeast(French.Number(Cost.Shopping.Count), true);
-    public string? EmptyMessage => Cost.Lines.Count > 0 ? null : "Aucun objet dans la liste. Cherche un objet craftable pour l’ajouter.";
+    public string? EmptyMessage => Cost.Lines.Count == 0 ? "Aucun objet dans la liste : cherche un objet craftable pour l’ajouter."
+        : Tab == CraftListTab.Crafts || Cost.Shopping.Count > 0 ? null
+        : HasFailed ? "DofusDB ne répond pas : réessaie dans un instant."
+        : "Chargement des recettes…";
+    public string? EmptyAction => EmptyMessage is not null && Cost.Lines.Count > 0 && HasFailed ? "Réessayer" : null;
     public string ClearText => SelectedGroups.Count switch { 0 => "Vider la liste", 1 => "Vider ce groupe", _ => "Vider ces groupes" };
 
     private bool HasLines => Cost.Lines.Count > 0;

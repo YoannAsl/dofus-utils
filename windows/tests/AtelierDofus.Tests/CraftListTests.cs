@@ -125,6 +125,19 @@ public sealed class CraftListTests : IDisposable
         Assert.Equal("≥ 2", page.ShoppingText);
     }
 
+    [Fact]
+    public void The_shopping_tab_offers_to_retry_when_no_recipe_could_be_read()
+    {
+        page.Tab = CraftListTab.Shopping;
+        dofusDb.IsOffline = true;
+        Add(Ring);
+        Assert.Equal((true, "Réessayer"), (page.EmptyMessage is not null, page.EmptyAction));
+
+        dofusDb.IsOffline = false;
+        page.RetryCommand.Execute(null);
+        Assert.Equal((null, null), (page.EmptyMessage, page.EmptyAction));
+    }
+
     private void Add(params GameItem[] items)
     {
         foreach (var item in items) page.Picker.PickCommand.Execute(item);

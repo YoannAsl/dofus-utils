@@ -43,7 +43,7 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
         if (Regex.Match(request.RequestUri.AbsolutePath, @"^/items/(\d+)$") is { Success: true } one)
         {
             var id = int.Parse(one.Groups[1].Value);
-            return Reply(new { id, name = new { fr = items.First(item => item.Id == id).Name }, level = 60, typeId = Types.GetValueOrDefault(id), effects = Effects.GetValueOrDefault(id) ?? [] });
+            return Reply(new { id, name = new { fr = items.First(item => item.Id == id).Name }, level = 60, typeId = Types.GetValueOrDefault(id), hasRecipe = Recipes.ContainsKey(id), effects = Effects.GetValueOrDefault(id) ?? [] });
         }
         if (request.RequestUri.AbsolutePath == "/item-types")
         {
@@ -56,7 +56,7 @@ internal sealed class FakeDofusDb(params (int Id, string Slug, string Name)[] it
         }
         var after = int.Parse(query["id[$gt]"] ?? "0");
         var found = items.Where(item => item.Id > after && (query["typeId"] is not { } type || $"{Types.GetValueOrDefault(item.Id)}" == type) && Regex.IsMatch(item.Slug, query["slug.fr[$regex]"] ?? "")).OrderBy(item => item.Id).ToList();
-        var page = found.Take(int.Parse(query["$limit"] ?? "10")).Select(item => new { id = item.Id, name = new { fr = item.Name }, exchangeable = true, level = 60, typeId = Types.GetValueOrDefault(item.Id), effects = Effects.GetValueOrDefault(item.Id) ?? [] });
+        var page = found.Take(int.Parse(query["$limit"] ?? "10")).Select(item => new { id = item.Id, name = new { fr = item.Name }, exchangeable = true, hasRecipe = Recipes.ContainsKey(item.Id), level = 60, typeId = Types.GetValueOrDefault(item.Id), effects = Effects.GetValueOrDefault(item.Id) ?? [] });
         return Reply(new { data = page, total = found.Count });
     }
 

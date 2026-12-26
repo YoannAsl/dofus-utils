@@ -224,7 +224,7 @@ public sealed class ShatterCalculatorTests : IDisposable
     {
         await CaptureWhileTheItemIsUnavailableAsync();
         page.Picker.PickCommand.Execute(Ring);
-        Assert.Equal("Objet indisponible sur DofusDB. Réessaie.", page.Status);
+        Assert.Equal("Réessayer", page.EmptyAction);
 
         dofusDb.FailsAfter = null;
         page.Picker.PickCommand.Execute(Ring);
@@ -258,11 +258,24 @@ public sealed class ShatterCalculatorTests : IDisposable
         Assert.Equal("5", page.Lines[1].JetText);
     }
 
+    [Fact]
+    public void An_item_that_could_not_be_read_can_be_tried_again()
+    {
+        Assert.Equal((true, null), (page.EmptyMessage is not null, page.EmptyAction));
+        dofusDb.IsOffline = true;
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal(("DofusDB ne répond pas : réessaie dans un instant pour voir Anneau Brûlé.", "Réessayer"), (page.EmptyMessage, page.EmptyAction));
+
+        dofusDb.IsOffline = false;
+        page.RetryCommand.Execute(null);
+        Assert.Equal(("Anneau Brûlé", null, null), (page.Item?.Name, page.EmptyMessage, page.EmptyAction));
+    }
+
     private async Task CaptureWhileTheItemIsUnavailableAsync()
     {
         screen.Lines = ["Anneau Brûlé", "Niveau 60", "12 Force"];
         dofusDb.FailsAfter = dofusDb.Requests + 1;
         await page.ReadImageAsync(new PixelImage(10, 10));
-        Assert.Equal("Objet indisponible sur DofusDB. Réessaie.", page.Status);
+        Assert.Equal("Réessayer", page.EmptyAction);
     }
 }

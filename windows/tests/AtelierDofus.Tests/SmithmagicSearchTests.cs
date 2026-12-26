@@ -59,7 +59,7 @@ public sealed class SmithmagicSearchTests : IDisposable
         var page = Page();
         page.Job = SmithmagicJob.All[1];
         await page.SearchCommand.ExecuteAsync(null);
-        Assert.Equal("Aucun item compatible avec Rune Pa So dans ce métier.", page.EmptyMessage);
+        Assert.Equal("Aucun item compatible avec Rune Pa So dans ce métier : change de rune ou de métier.", page.EmptyMessage);
         Choose(page, "fo");
         Assert.Equal(3, page.Offers.Count);
 
@@ -91,7 +91,7 @@ public sealed class SmithmagicSearchTests : IDisposable
     {
         dofusDb.IsOffline = true;
         var page = await Search();
-        Assert.Equal("Chargement DofusDB impossible.", page.Status);
+        Assert.Equal(("DofusDB ne répond pas : réessaie dans un instant.", "Réessayer"), (page.EmptyMessage, page.EmptyAction));
         dofusDb.IsOffline = false;
         await page.SearchCommand.ExecuteAsync(null);
         Assert.Equal(3, page.Offers.Count);

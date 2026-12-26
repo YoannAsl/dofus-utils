@@ -105,7 +105,6 @@ public partial class App : Application
         var costs = new CraftCosts(catalog, book);
         var items = new ItemSuggestions(catalog, names.Catalogue);
         ShellViewModel? shell = null;
-        Section? pricesSection = null;
         Section? trackingSection = null;
         ShatterCalculatorViewModel? shatterPage = null;
         Section? shatterSection = null;
@@ -122,14 +121,9 @@ public partial class App : Application
             shell!.Current = shatterSection!;
         }
         var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), crafts, notifications, log, OpenShatter, NoteSale);
-        void OpenPrices(GameItem item)
-        {
-            pricesPage.ShowDetail(item);
-            shell!.Current = pricesSection!;
-        }
         var recorder = Own(new RecorderViewModel(sessions, new SmithmagicRecorder(sessions, log, catalog), book, items, notifications,
             handle => new ForgeWatchService(reader, update => Dispatcher.InvokeAsync(() => handle(update)).Task.Unwrap())));
-        trackingPage = new TrackingViewModel(log, prices, book, gameSales, notifications, new TradeFormViewModel(log, book, costs, items, OpenPrices, notifications), new ShatterFormViewModel(log, book, costs, items, notifications), recorder);
+        trackingPage = new TrackingViewModel(log, prices, book, gameSales, notifications, new TradeFormViewModel(log, book, costs, items, item => shell!.OpenItemCommand.Execute(item), notifications), new ShatterFormViewModel(log, book, costs, items, notifications), recorder);
 
         shatterPage = new ShatterCalculatorViewModel(log, prices, book, costs, catalog, items, reader, note =>
         {
@@ -151,7 +145,7 @@ public partial class App : Application
         var itemFinder = Own(new ItemFinderViewModel(multiAccount, seenItems, items, new ItemIconStore(catalog, database.Directory.IconsFolder, ImageConversion.WithTransparency), accounts, new InventoryWatchService(reader, seenItems), Dispatcher));
         var accountsPage = Own(new MultiAccountViewModel(multiAccount, accounts, itemFinder, overlay, Dispatcher, () => shell!.Current = settingsSection!));
 
-        pricesSection = new("Prix", "\uE8EC", pricesPage);
+        var pricesSection = new Section("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
         shatterSection = new("Calcul de brisage", "\uE8EF", shatterPage);
         settingsSection = new("Réglages", "\uE713", settingsPage);

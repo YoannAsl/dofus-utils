@@ -49,12 +49,18 @@
                     <TextBlock Margin="12,0" VerticalAlignment="Center" Text="{Binding PageText}" />
                     <Button Command="{Binding NextPageCommand}" Content="Suivant" />
                 </StackPanel>
-                <Button DockPanel.Dock="Right" Margin="0,0,12,0" Command="{Binding RetryCommand}" Content="Réessayer" Visibility="{Binding HasFailed, Converter={StaticResource VisibleWhenTrue}}" />
+                <Button DockPanel.Dock="Right" Margin="0,0,12,0" Command="{Binding RetryCommand}" Content="Réessayer" Visibility="{Binding CanRetryBelow, Converter={StaticResource VisibleWhenTrue}}" />
                 <TextBlock MinHeight="32" Padding="0,8,0,0" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Status}" />
             </DockPanel>
 
             <Border DockPanel.Dock="Top" Margin="0,0,0,12" DataContext="{Binding Detail}" DataContextChanged="OnDetailChanged" Style="{StaticResource Panel}" Visibility="{Binding Converter={StaticResource VisibleWhenPresent}}">
                 <DockPanel>
+                    <Button x:Name="BackButton" DockPanel.Dock="Top" Margin="-8,-4,0,8" HorizontalAlignment="Left" AutomationProperties.Name="{Binding DataContext.BackText, ElementName=Page}" Command="{Binding DataContext.GoBackCommand, ElementName=Page}" Style="{StaticResource QuietButton}" Visibility="{Binding DataContext.BackText, ElementName=Page, Converter={StaticResource VisibleWhenPresent}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Text="&#xE72B;" />
+                            <TextBlock MaxWidth="420" Text="{Binding DataContext.BackText, ElementName=Page}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Button>
                     <DockPanel DockPanel.Dock="Top">
                         <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DataContext.CloseDetailCommand, ElementName=Page}" Content="Fermer" />
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.AddToCraftListCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Ajouter à la liste de craft" Visibility="{Binding Item.HasRecipe, Converter={StaticResource VisibleWhenTrue}}" />
@@ -62,9 +68,10 @@
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.NoteSaleCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Noter la vente" />
                         <Image Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Top" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
                         <StackPanel Margin="0,0,12,0">
-                            <Button Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Item.Name}" TextWrapping="Wrap" />
-                            </Button>
+                            <DockPanel HorizontalAlignment="Left">
+                                <Button DockPanel.Dock="Right" Margin="4,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Item.Name, StringFormat='Copier le nom · {0}'}" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource CopyButton}" />
+                                <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding Item.Name}" TextWrapping="Wrap" />
+                            </DockPanel>
                             <TextBlock Style="{StaticResource Secondary}" Text="{Binding Description}" />
                         </StackPanel>
                     </DockPanel>
@@ -163,19 +170,15 @@
                             <DataTemplate>
                                 <Grid Margin="0,2">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
                                         <ColumnDefinition />
                                         <ColumnDefinition Width="70" />
                                         <ColumnDefinition Width="140" />
                                         <ColumnDefinition Width="150" />
                                     </Grid.ColumnDefinitions>
-                                    <Image Width="26" Height="26" HorizontalAlignment="Left" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                    <Button Grid.Column="1" HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                        <TextBlock Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" />
-                                    </Button>
-                                    <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding QuantityText, StringFormat=×{0}}" />
-                                    <views:PriceBox Grid.Column="3" Margin="16,0,8,0" AutomationProperties.Name="{Binding Item.Name, StringFormat=Prix unitaire · {0}}" Price="{Binding Price}" />
-                                    <TextBlock Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding SubtotalText}" />
+                                    <views:ItemNameLink IconSize="26" Item="{Binding Item}" />
+                                    <TextBlock Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding QuantityText, StringFormat=×{0}}" />
+                                    <views:PriceBox Grid.Column="2" Margin="16,0,8,0" AutomationProperties.Name="{Binding Item.Name, StringFormat=Prix unitaire · {0}}" Price="{Binding Price}" />
+                                    <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding SubtotalText}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -190,15 +193,7 @@
                         <DataGridTemplateColumn Width="*" MinWidth="170" Header="Objet" SortMemberPath="Name">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <DockPanel Margin="8,0,0,0">
-                                        <Button DockPanel.Dock="Right" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Copier le nom · {0}'}" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Content="&#xE8C8;" Opacity="0.7" Style="{StaticResource IconButton}" ToolTip="Copier le nom" />
-                                        <Button HorizontalAlignment="Left" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.OpenCommand, ElementName=Page}" CommandParameter="{Binding}" Style="{StaticResource LinkButton}">
-                                            <DockPanel>
-                                                <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                                <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                            </DockPanel>
-                                        </Button>
-                                    </DockPanel>
+                                    <views:ItemNameLink Margin="8,0,0,0" Item="{Binding Item}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
@@ -249,9 +244,7 @@
                         </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
-                <StackPanel MaxWidth="460" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding EmptyMessage, Converter={StaticResource VisibleWhenPresent}}">
-                    <TextBlock Style="{StaticResource Secondary}" Text="{Binding EmptyMessage}" TextAlignment="Center" />
-                </StackPanel>
+                <views:EmptyState Action="{Binding EmptyAction}" Command="{Binding EmptyCommand}" Message="{Binding EmptyMessage}" />
             </Grid>
         </views:PagePanel>
     </views:PageScroller>

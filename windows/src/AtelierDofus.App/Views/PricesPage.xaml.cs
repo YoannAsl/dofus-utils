@@ -24,7 +24,12 @@ public partial class PricesPage : UserControl
     private void OnDetailChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         var panel = (FrameworkElement)sender;
-        if (e.NewValue is ItemDetailViewModel) FormFocus.WhenReady(panel, () => FormFocus.ShowTopOf(panel));
+        if (e.NewValue is not ItemDetailViewModel) return;
+        FormFocus.WhenReady(panel, () =>
+        {
+            FormFocus.ShowTopOf(panel);
+            if (BackButton.IsVisible) BackButton.Focus();
+        });
     }
 
     private void OnReadImage(object sender, RoutedEventArgs e) => this.ReadPickedImage();

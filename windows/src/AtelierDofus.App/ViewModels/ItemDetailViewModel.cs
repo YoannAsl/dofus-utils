@@ -41,7 +41,10 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
     private ShatterForecast? forecast;
     private ItemVerdict verdict = new(null, null, null, false);
 
-    public GameItem Item { get; } = item;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Description))]
+    public partial GameItem Item { get; private set; } = item;
+
     public string Description => string.Join(" · ", new[] { typeName, Item.Level is { } level ? $"Niv. {level}" : "", $"n°{Item.Id}" }.Where(part => part.Length > 0));
 
     public long? Price
@@ -148,7 +151,12 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
     }
 
     [RelayCommand]
-    private Task RetryAsync() => Task.WhenAll(LoadRecipeAsync(), LoadShatterAsync());
+    private async Task RetryAsync()
+    {
+        var hadRecipe = Item.HasRecipe;
+        await Task.WhenAll(LoadRecipeAsync(), LoadShatterAsync());
+        if (Item.HasRecipe != hadRecipe) await LoadRecipeAsync();
+    }
 
     public void Refresh()
     {
@@ -232,8 +240,9 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
 
     private async Task LoadRecipeAsync()
     {
-        if (!Item.HasRecipe) return;
         HasRecipeFailed = false;
+        RecipeStatus = null;
+        if (!Item.HasRecipe) return;
         RecipeStatus = "Chargement de la recette…";
         try
         {
@@ -259,6 +268,7 @@ public sealed partial class ItemDetailViewModel(PriceBook book, TradeLog log, Do
             if (Item.TypeId is not { } known || IsSmithmagic(known))
             {
                 var loaded = await catalog.GetWithEffectsAsync(Item.Id);
+                Item = loaded.Item;
                 var built = ShatterLine.Of(loaded);
                 if (loaded.Item.TypeId is { } type && IsSmithmagic(type) && built.Any(line => line.GivesRune)) (shattered, lines) = (loaded.Item, built);
             }

@@ -50,7 +50,7 @@ public sealed class ItemDetailTests : IDisposable
 
     private ItemDetailViewModel Open(GameItem? item = null)
     {
-        page.ShowDetail(item ?? Ring);
+        page.OpenFrom("Liste de craft", item ?? Ring, () => { });
         return page.Detail!;
     }
 
@@ -85,8 +85,8 @@ public sealed class ItemDetailTests : IDisposable
     public void Offline_it_offers_to_try_again()
     {
         log.SaveCoefficient(7, 100);
-        prices.Set(7, 200);
         dofusDb.IsOffline = true;
+        prices.Set(7, 200);
         var detail = Open();
         Assert.Equal(("Recette et brisage indisponibles : DofusDB ne répond pas.", "Recette indisponible.", null), (detail.FailureText, detail.CraftNote, detail.OwnedAnswer));
 
@@ -101,7 +101,7 @@ public sealed class ItemDetailTests : IDisposable
     {
         log.SaveCoefficient(7, 100);
         prices.Set(7, 50);
-        dofusDb.FailsAfter = dofusDb.Requests + 1;
+        dofusDb.FailsAfter = dofusDb.Requests;
         var detail = Open();
         Assert.Equal((false, true), (detail.HasRecipeFailed, detail.HasShatterFailed));
         Assert.Equal("-51 k en le vendant.", Plain(detail.CraftAnswer));

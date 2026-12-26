@@ -35,6 +35,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     private (ItemCapture Capture, int? ItemId)? pending;
     private IReadOnlyList<RecipeIngredient>? recipe;
     private int latestLoad;
+    private (GameItem Item, ItemCapture? Capture)? failed;
     private bool isCoefficientEdited;
     private bool isRefreshing;
 
@@ -60,10 +61,11 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     public ObservableCollection<ShatterLineViewModel> Lines { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyMessage), nameof(EmptyAction))]
     public partial string? Status { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasItem), nameof(ItemText), nameof(Price))]
+    [NotifyPropertyChangedFor(nameof(HasItem), nameof(ItemText), nameof(Price), nameof(EmptyMessage), nameof(EmptyAction))]
     [NotifyCanExecuteChangedFor(nameof(NoteCommand))]
     public partial GameItem? Item { get; private set; }
 
@@ -80,6 +82,11 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     public partial ShatterForecast? Forecast { get; private set; }
 
     public bool AwaitsMissingPrice { get; private set; }
+
+    public string? EmptyMessage => HasItem || Status is not null ? null
+        : failed is var (item, _) ? $"DofusDB ne répond pas : réessaie dans un instant pour voir {item.Name}."
+        : "Cherche un équipement pour savoir combien ses runes rapportent.";
+    public string? EmptyAction => EmptyMessage is not null && failed is not null ? "Réessayer" : null;
 
     public bool HasItem => Item is not null;
     public string? ItemText => Item is { } item ? $"Niv. {(item.Level is { } level ? $"{level}" : "–")} · n°{item.Id}" : null;
@@ -177,6 +184,9 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private Task RetryAsync() => failed is var (item, capture) ? SelectAsync(item, capture) : Task.CompletedTask;
+
+    [RelayCommand]
     private void UseJets(ShatterJet jet)
     {
         foreach (var line in Lines.ToList()) line.Use(jet);
@@ -231,6 +241,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     {
         var load = ++latestLoad;
         pending = null;
+        failed = null;
         Item = null;
         recipe = null;
         Status = "Chargement des caractéristiques…";
@@ -253,7 +264,8 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
         {
             if (load != latestLoad) return;
             if (capture is not null) pending = (capture, item.Id);
-            Status = "Objet indisponible sur DofusDB. Réessaie.";
+            failed = (item, capture);
+            Status = null;
         }
     }
 

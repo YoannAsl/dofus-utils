@@ -59,6 +59,7 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
     private IReadOnlyList<SmithmagicCandidate> candidates = [];
     private int matching;
     private bool hasSearched;
+    private bool hasFailed;
 
     public SmithmagicSearchViewModel(EquipmentCatalogue equipment, PriceStore prices, PriceBook book)
     {
@@ -124,10 +125,13 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
     public string CandidatesText => IsLoading ? "…" : IsShown ? $"{French.Number(matching)} / {French.Number(candidates.Count)}" : "0";
     public string? CandidatesNote => !IsLoading && matching > MostShown ? $"Affichage des {MostShown} meilleurs." : null;
     public string? EmptyMessage => IsLoading ? "Chargement des items compatibles…"
+        : hasFailed ? "DofusDB ne répond pas : réessaie dans un instant."
         : !IsShown ? "Lance une recherche pour afficher les items compatibles."
-        : candidates.Count == 0 ? $"Aucun item compatible avec {Rune.Name} dans ce métier."
-        : matching == 0 ? "Aucun item ne correspond aux filtres."
+        : candidates.Count == 0 ? $"Aucun item compatible avec {Rune.Name} dans ce métier : change de rune ou de métier."
+        : matching == 0 ? "Aucun item ne correspond aux filtres : élargis les niveaux, le type ou le nom."
         : null;
+
+    public string? EmptyAction => !IsLoading && hasFailed ? "Réessayer" : null;
 
     private RuneAcquisition? Acquisition => RuneAcquisition.Cheapest(Rune, book.Get);
     private bool IsShown => hasSearched && equipment.Has(Job.TypeIds);
@@ -153,8 +157,8 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
         var typeIds = Job.TypeIds;
         hasSearched = true;
         IsLoading = true;
+        hasFailed = false;
         Refresh();
-        var hasFailed = false;
         try
         {
             await equipment.ReadAsync(typeIds, index => Status = $"Chargement DofusDB {index + 1} / {typeIds.Count}");
@@ -165,7 +169,6 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
         }
         IsLoading = false;
         FindCandidates();
-        if (hasFailed) Status = "Chargement DofusDB impossible.";
     }
 
     private void FindCandidates()
@@ -174,7 +177,9 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
         candidates = IsShown ? [.. equipment.Of(Job.TypeIds).Select(item => SmithmagicCandidate.Of(item, Rune)).OfType<SmithmagicCandidate>()] : [];
         TypeChoices = [AllTypes, .. candidates.DistinctBy(candidate => candidate.Item.TypeId).OrderBy(candidate => candidate.TypeName, French.Alphabetical).Select(candidate => new Choice<int?>(candidate.TypeName, candidate.Item.TypeId))];
         SelectedType = AllTypes;
-        Status = IsShown ? $"{French.Number(candidates.Count)} {French.Plural(candidates.Count, "item compatible", "items compatibles")} pour {Rune.Name}."
+        hasFailed &= !IsShown;
+        Status = hasFailed ? null
+            : IsShown ? $"{French.Number(candidates.Count)} {French.Plural(candidates.Count, "item compatible", "items compatibles")} pour {Rune.Name}."
             : hasSearched ? "Relance une recherche avec les nouveaux critères."
             : null;
         Offers.Clear();
@@ -187,6 +192,6 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
         IReadOnlyList<SmithmagicOffer> found = IsLoading ? [] : SmithmagicOffer.Search(candidates, new(SelectedType?.Value, FormNumbers.Quantity(MinLevelText), FormNumbers.Quantity(MaxLevelText), SearchText.Trim()), Order.Value, Acquisition?.Cost, book.Get);
         matching = found.Count;
         KeyedRows.Match(Offers, [.. found.Take(MostShown)], row => row.Item.Id, offer => offer.Candidate.Item.Id, offer => new(offer, Rune, book), (row, offer) => row.Show(offer));
-        foreach (var name in (string[])[nameof(RuneNote), nameof(RuneCostText), nameof(RuneCostNote), nameof(CandidatesText), nameof(CandidatesNote), nameof(EmptyMessage)]) OnPropertyChanged(name);
+        foreach (var name in (string[])[nameof(RuneNote), nameof(RuneCostText), nameof(RuneCostNote), nameof(CandidatesText), nameof(CandidatesNote), nameof(EmptyMessage), nameof(EmptyAction)]) OnPropertyChanged(name);
     }
 }
