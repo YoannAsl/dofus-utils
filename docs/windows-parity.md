@@ -91,13 +91,15 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 - With a rune price missing, the site shows no result. The app shows what is known with « ≥ » (« ≤ » for the break-even coefficient), names the missing runes, and ranks nothing until every price is there.
 - The coefficient is saved only when it was typed. The site also saves the default 100 when the field is left without a change.
-- The profit says that it is counted before the 2 % sale tax.
+- The 2 % sale tax is taken off the runes in the best result, the profit and the break-even coefficient, with the same calculation as the detail in Prix (`ItemVerdict`). The site does not count it. The value of each line, the total without focus and the « Focus noté » list stay before tax.
+- The answer comes first, under the fields: « Si tu l’achètes » against the item price, « Si tu le craftes » against the recipe, as in the detail of Prix. It gives no verdict that a missing price could reverse, nor with the coefficient of 100 % shown by default, until that one is typed.
+- « Suivi des objets » and « Noter ce brisage » still count the runes before tax.
 - A malus shows its sign in its value and its range, lowest first (-20 to -16). The site shows « 18 » between « -16 » and « -20 ». Both count a malus as giving no rune.
 
 ### Open points
 
 - The site also reads a ShareX capture of the item. In the app, Win+Shift+S then Ctrl+V does it. The app's own capture key still reads the auction house only: finding a tooltip in the whole game window needs real screenshots to be reliable.
-- The label « Le coefficient actuel est rentable. » compares with the rounded break-even coefficient. At 100 %, an item that costs 1 004 k and yields 1 000 k needs 100.4 %, rounded to 100 %, so it is called profitable. The profit shown is right.
+- The label « Le coefficient actuel est rentable. » compares with the rounded break-even coefficient. At 100 %, an item that costs 1 004 k and yields 1 000 k after tax needs 100.4 %, rounded to 100 %, so it is called profitable. The profit shown is right.
 - ADR 2 says that rune counts are rounded to whole runes. The forecast keeps hundredths, and « Noter ce brisage » rounds them: 75.5 runes at 10 k are worth 755 k in the calculator and 760 k in the log.
 
 ## 3. Ressources (`/prix`) and Équipements (`/equipements`)
@@ -121,10 +123,12 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - Each price says when it was seen, in a sortable column. A price older than 7 days is greyed.
 - An item's detail compares selling it, shattering it and its craft cost, and says what pays most for an item already owned and for one to craft. The site only shows the recipe there.
   - « Noter la vente » opens the sale form with the item, one unit and its saved price.
-  - The brisage is the best result of « Calcul de brisage » with average jets and the saved coefficient. The 2 % tax is then taken off it as off the sale; « Calcul de brisage » does not count that tax.
+  - The brisage is the best result of « Calcul de brisage » with average jets and the saved coefficient. The 2 % tax is taken off it as off the sale, on both pages.
+  - The advice comes right under the name. The recipe is in two columns, with the quantity and the cost under each name.
   - Without a saved coefficient, no result is shown: the detail gives the coefficient above which the brisage beats the sale.
   - An answer that rests on a price older than 7 days says so.
   - With a missing price, amounts carry « ≥ » or « ≤ », and a choice is marked only when it holds whatever the missing prices are. Crafting is advised as soon as one way of using the item is sure to pay.
+- The search field says what it searches. « Type d’objet » only shows in the categories of the catalogue.
 - When a category cannot be loaded, the table is emptied, says so and offers to try again.
 - A search that finds no saved price offers to search the whole catalogue.
 
@@ -146,6 +150,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 ### Differences
 
 - The two tables share one place, switched by « Objets à crafter » and « Ressources à acheter ». The choice lasts until the app closes.
+- The missing prices are a link to « Ressources à acheter », with the unpriced resources first and the cursor in the first price. That order holds until the link is used again or « Objets à crafter » is opened, so a row does not move once its price is typed.
 - Removing a line and clearing the list can be undone.
 
 ## 5. Items FM (`/items-fm`)
