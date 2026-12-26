@@ -88,6 +88,18 @@ public sealed class PricesPageTests : IDisposable
     }
 
     [Fact]
+    public async Task The_type_is_offered_only_where_it_can_be_used()
+    {
+        dofusDb.TypeNames[34] = "Céréale";
+        Assert.Equal((false, "Chercher dans tes prix"), (page.CanFilterByType, page.Category.SearchHint));
+
+        page.Category = page.Categories.Single(category => category.Label == "Ressources et runes");
+        await WaitFor(() => page.CanFilterByType);
+        page.Category = page.Categories[0];
+        Assert.False(page.CanFilterByType);
+    }
+
+    [Fact]
     public async Task Without_any_price_it_leads_to_the_catalogue()
     {
         Assert.Equal("Chercher dans le catalogue", page.EmptyAction);

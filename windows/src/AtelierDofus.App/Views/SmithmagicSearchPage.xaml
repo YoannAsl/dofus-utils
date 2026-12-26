@@ -38,7 +38,10 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Item" />
-                    <TextBox AutomationProperties.Name="Item" MaxLength="120" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                    <Grid>
+                        <TextBox AutomationProperties.HelpText="Filtrer par nom" AutomationProperties.Name="Item" MaxLength="120" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource FieldHint}" Text="Filtrer par nom" Visibility="{Binding SearchText, Converter={StaticResource VisibleWhenAbsent}}" />
+                    </Grid>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="12,0,0,0">
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Niv. min" />

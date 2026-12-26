@@ -4,6 +4,7 @@
                     xmlns:views="clr-namespace:AtelierDofus.App.Views">
     <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
     <views:VisibleWhenPresentConverter x:Key="VisibleWhenPresent" />
+    <views:VisibleWhenAbsentConverter x:Key="VisibleWhenAbsent" />
     <views:FrenchNumberConverter x:Key="FrenchNumber" />
     <views:ItemIconConverter x:Key="ItemIcon" />
     <views:VisibleWhenFalseConverter x:Key="VisibleWhenFalse" />
@@ -48,6 +49,13 @@
     </Style>
     <Style x:Key="FieldLabel" TargetType="TextBlock">
         <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style x:Key="FieldHint" TargetType="TextBlock">
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Margin" Value="12,0" />
+        <Setter Property="Opacity" Value="0.6" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style x:Key="Panel" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />

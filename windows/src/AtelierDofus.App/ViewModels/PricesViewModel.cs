@@ -11,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AtelierDofus.App.ViewModels;
 
-public sealed record CatalogCategory(string Label, IReadOnlyList<int> CategoryIds)
+public sealed record CatalogCategory(string Label, string SearchHint, IReadOnlyList<int> CategoryIds)
 {
     public bool IsSavedPrices => CategoryIds.Count == 0;
 }
@@ -58,17 +58,17 @@ public sealed partial class PricesViewModel : ObservableObject
         Reload();
     }
 
-    private static CatalogCategory WholeCatalog { get; } = new("Tout le catalogue", [0, 1, 2]);
+    private static CatalogCategory WholeCatalog { get; } = new("Tout le catalogue", "Chercher dans tout le catalogue", [0, 1, 2]);
     private static Choice<int?> AllTypes { get; } = new("Tous les types", null);
 
     public IReadOnlyList<CatalogCategory> Categories { get; } =
     [
-        new("Prix enregistrés", []),
+        new("Prix enregistrés", "Chercher dans tes prix", []),
         WholeCatalog,
-        new("Ressources et consommables", [1, 2]),
-        new("Ressources et runes", [2]),
-        new("Consommables", [1]),
-        new("Équipements", [0]),
+        new("Ressources et consommables", "Chercher une ressource ou un consommable", [1, 2]),
+        new("Ressources et runes", "Chercher une ressource ou une rune", [2]),
+        new("Consommables", "Chercher un consommable", [1]),
+        new("Équipements", "Chercher un équipement", [0]),
     ];
 
     public ObservableCollection<PriceRowViewModel> Rows { get; } = [];
