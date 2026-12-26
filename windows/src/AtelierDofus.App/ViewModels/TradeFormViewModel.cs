@@ -12,7 +12,11 @@ public enum FormField
     Item,
     Quantity,
     Amount,
+    Fees,
+    UnitCost,
+    Coefficient,
     Rune,
+    WrongRune,
 }
 
 public sealed partial class TradeFormViewModel : ObservableObject
@@ -66,7 +70,16 @@ public sealed partial class TradeFormViewModel : ObservableObject
     public partial Trade? Editing { get; private set; }
 
     [ObservableProperty]
-    public partial string? Errors { get; private set; }
+    public partial string? ItemError { get; private set; }
+
+    [ObservableProperty]
+    public partial string? QuantityError { get; private set; }
+
+    [ObservableProperty]
+    public partial string? AmountError { get; private set; }
+
+    [ObservableProperty]
+    public partial string? FeesError { get; private set; }
 
     public bool IsSale => Kind == TradeKind.Sale;
     public bool IsEditing => Editing is not null;
@@ -99,6 +112,7 @@ public sealed partial class TradeFormViewModel : ObservableObject
     {
         Kind = kind;
         Amount = Fees = "";
+        ForgetErrors();
         LoadRecipe();
     }
 
@@ -112,6 +126,8 @@ public sealed partial class TradeFormViewModel : ObservableObject
         LoadRecipe();
         FocusRequested?.Invoke(FormField.Amount);
     }
+
+    public void AskForItem() => FocusRequested?.Invoke(FormField.Item);
 
     public void Edit(Trade trade)
     {
@@ -131,17 +147,18 @@ public sealed partial class TradeFormViewModel : ObservableObject
     [RelayCommand]
     private void Submit()
     {
-        var problems = new List<string>();
-        if (Picker.Item is null) problems.Add("Choisis l’objet.");
-        if (QuantityValue is null) problems.Add("La quantité doit être un entier positif.");
-        if (AmountValue is null) problems.Add(IsSale ? "Renseigne le prix de vente total." : "Renseigne le coût total du craft.");
         long? fees = !IsSale || string.IsNullOrWhiteSpace(Fees) ? 0 : FormNumbers.Amount(Fees);
-        if (fees is null) problems.Add("La taxe doit être un nombre positif.");
-        if (problems.Count > 0 || Picker.Item is not { } item)
+        ItemError = Picker.Item is null ? "Choisis l’objet dans la liste." : null;
+        QuantityError = QuantityValue is null ? "Écris un entier positif." : null;
+        AmountError = AmountValue is not null ? null : IsSale ? "Renseigne le prix de vente total." : "Renseigne le coût total du craft.";
+        FeesError = fees is null ? "Écris un nombre positif." : null;
+        FormField? wrong = ItemError is not null ? FormField.Item : QuantityError is not null ? FormField.Quantity : AmountError is not null ? FormField.Amount : FeesError is not null ? FormField.Fees : null;
+        if (wrong is { } field)
         {
-            Errors = string.Join(Environment.NewLine, problems);
+            FocusRequested?.Invoke(field);
             return;
         }
+        var item = Picker.Item!;
         var previous = Editing;
         var saved = new Trade(Editing?.Id ?? Guid.NewGuid().ToString(), Editing?.Date ?? SiteDate.Now(clock), Kind, item.Id, item.Name, item.IconId, item.Level, QuantityValue!.Value, AmountValue!.Value, fees!.Value, []);
         log.Save(saved);
@@ -166,7 +183,7 @@ public sealed partial class TradeFormViewModel : ObservableObject
         Picker.Fill(null);
         Quantity = "1";
         Amount = Fees = "";
-        Errors = null;
+        ForgetErrors();
         LoadRecipe();
     }
 
@@ -188,19 +205,25 @@ public sealed partial class TradeFormViewModel : ObservableObject
         if (Picker.Item is { } item) openPrices(item);
     }
 
-    partial void OnQuantityChanged(string value) => OnEdited();
-    partial void OnAmountChanged(string value) => OnEdited();
-    partial void OnFeesChanged(string value) => OnEdited();
-
-    private void OnEdited()
+    partial void OnQuantityChanged(string value)
     {
-        Errors = null;
+        QuantityError = null;
         RefreshHints();
     }
 
+    partial void OnAmountChanged(string value)
+    {
+        AmountError = null;
+        RefreshHints();
+    }
+
+    partial void OnFeesChanged(string value) => FeesError = null;
+
+    private void ForgetErrors() => ItemError = QuantityError = AmountError = FeesError = null;
+
     private void OnItemChanged()
     {
-        Errors = null;
+        ItemError = null;
         LoadRecipe();
     }
 

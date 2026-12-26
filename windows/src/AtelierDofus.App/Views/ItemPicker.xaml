@@ -6,25 +6,27 @@
     <UserControl.Resources>
         <views:IsSameConverter x:Key="IsSame" />
     </UserControl.Resources>
-    <Grid>
-        <TextBox x:Name="SearchBox" AutomationProperties.Name="{Binding Label}" MaxLength="120" PreviewKeyDown="OnKeyDown" GotKeyboardFocus="OnFocused" LostKeyboardFocus="OnFocusLost" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
-        <TextBlock Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.6" Text="{Binding Placeholder, ElementName=Picker}" TextTrimming="CharacterEllipsis">
-            <TextBlock.Style>
-                <Style TargetType="TextBlock">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Text}" Value="">
-                            <Setter Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </TextBlock.Style>
-        </TextBlock>
+    <StackPanel x:Name="Layout">
+        <Grid>
+            <TextBox x:Name="SearchBox" AutomationProperties.HelpText="{Binding (AutomationProperties.HelpText), ElementName=Picker}" AutomationProperties.Name="{Binding Label}" MaxLength="120" PreviewKeyDown="OnKeyDown" GotKeyboardFocus="OnFocused" LostKeyboardFocus="OnFocusLost" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.6" Text="{Binding Placeholder, ElementName=Picker}" TextTrimming="CharacterEllipsis">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text}" Value="">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Grid>
         <Popup x:Name="Results" MinWidth="{Binding ActualWidth, ElementName=SearchBox}" MaxWidth="460" AllowsTransparency="True" IsOpen="{Binding IsOpen}" Placement="Bottom" PlacementTarget="{Binding ElementName=SearchBox}">
-            <Border Margin="0,4,8,8" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}" BorderThickness="1" CornerRadius="8" Padding="4">
+            <Border x:Name="ResultList" Margin="0,4,8,8" Background="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" BorderBrush="{DynamicResource ControlStrokeColorSecondaryBrush}" BorderThickness="1" CornerRadius="8" Padding="4">
                 <StackPanel>
                     <TextBlock Margin="8,6" Style="{StaticResource Secondary}" Text="{Binding Status}" Visibility="{Binding Status, Converter={StaticResource VisibleWhenPresent}}" />
-                    <ScrollViewer MaxHeight="380" Focusable="False" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer x:Name="ResultScroller" MaxHeight="380" Focusable="False" VerticalScrollBarVisibility="Auto">
                         <ItemsControl x:Name="Rows" AutomationProperties.Name="Objets trouvés" ItemsSource="{Binding Suggestions}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -59,5 +61,5 @@
                 </StackPanel>
             </Border>
         </Popup>
-    </Grid>
+    </StackPanel>
 </UserControl>

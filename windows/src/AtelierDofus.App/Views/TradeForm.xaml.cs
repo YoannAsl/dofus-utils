@@ -14,6 +14,6 @@ public partial class TradeForm : UserControl
     private void Focus(FormField field)
     {
         if (field == FormField.Item) ItemField.FocusSearch();
-        else (field == FormField.Amount ? AmountField : QuantityField).Focus();
+        else (field switch { FormField.Amount => AmountField, FormField.Fees => FeesField, _ => QuantityField }).Focus();
     }
 }

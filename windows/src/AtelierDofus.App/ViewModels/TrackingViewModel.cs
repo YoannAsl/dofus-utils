@@ -128,7 +128,7 @@ public sealed partial class TrackingViewModel : ObservableObject
     public SortableRows<HistoryRow> History { get; } = new(HistoryValue, "Date", isDescending: true);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTrade), nameof(IsShatter), nameof(IsSmithmagic), nameof(IsNoting))]
+    [NotifyPropertyChangedFor(nameof(IsTrade), nameof(IsShatter), nameof(IsSmithmagic), nameof(IsNoting), nameof(EmptyAction))]
     public partial EntryKind? Kind { get; set; }
 
     [ObservableProperty]
@@ -160,7 +160,8 @@ public sealed partial class TrackingViewModel : ObservableObject
         Totals.NetRevenue != 0 || Totals.Fees > 0 ? $"Ventes {French.Money(Totals.NetRevenue)}{(Totals.Fees > 0 ? $" net de {French.Money(Totals.Fees)} de taxes" : "")}" : "",
         Totals.RuneValue > 0 || Totals.RuneMissing > 0 ? $"Runes {French.Money(Totals.RuneValue)}{(Totals.RuneMissing > 0 ? $" · {French.MissingPrices(Totals.RuneMissing)}" : "")}" : "");
     public double? Balance => HasEntries ? Totals.Balance : null;
-    public string? EmptyMessage => HasEntries ? null : "Aucun objet suivi.";
+    public string? EmptyMessage => HasEntries ? null : "Aucun objet suivi : note un craft ou une vente pour commencer.";
+    public string? EmptyAction => HasEntries || IsNoting ? null : "Noter un craft";
     public string StockText => $"{French.Number((long)Totals.Stock)} {French.Plural((long)Totals.Stock, "objet")}";
     public string? StockNote => Totals.Stock > 0 ? $"≈ {French.Money(Totals.StockValue)} au prix HDV{(Totals.Unpriced > 0 ? $" · {French.MissingPrices(Totals.Unpriced)}" : "")}" : null;
 
@@ -199,6 +200,13 @@ public sealed partial class TrackingViewModel : ObservableObject
         if (Trade.IsEditing) Trade.ClearCommand.Execute(null);
         if (Shatter.IsEditing) Shatter.ClearCommand.Execute(null);
         Kind = null;
+    }
+
+    [RelayCommand]
+    private void NoteFirstCraft()
+    {
+        Kind = EntryKind.Craft;
+        Trade.AskForItem();
     }
 
     [RelayCommand]
@@ -274,7 +282,7 @@ public sealed partial class TrackingViewModel : ObservableObject
         HasEntries = log.Trades.Count + log.Shatters.Count > 0;
         Ledgers.Show([.. ledgers.Select(ledger => LedgerRow.Of(ledger, ledger.ItemId is { } id ? book.Get(id) : null, DetailsOf(ledger.Key)))]);
         ShowHistory();
-        foreach (var name in new[] { nameof(SpentText), nameof(SpentNote), nameof(IncomeText), nameof(IncomeNote), nameof(Balance), nameof(StockText), nameof(StockNote), nameof(EmptyMessage) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(SpentText), nameof(SpentNote), nameof(IncomeText), nameof(IncomeNote), nameof(Balance), nameof(StockText), nameof(StockNote), nameof(EmptyMessage), nameof(EmptyAction) }) OnPropertyChanged(name);
         Trade.Refresh();
         Shatter.Refresh();
         Recorder.Refresh();

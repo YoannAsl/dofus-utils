@@ -1,4 +1,8 @@
+using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
 using AtelierDofus.App.Capture;
 using AtelierDofus.App.ViewModels;
 using AtelierDofus.App.Views;
@@ -173,8 +177,48 @@ public sealed class TrackingTests : IDisposable
         page.Trade.Quantity = "0";
         page.Trade.SubmitCommand.Execute(null);
 
-        Assert.Equal(["Choisis l’objet.", "La quantité doit être un entier positif.", "Renseigne le coût total du craft."], page.Trade.Errors!.Split(Environment.NewLine));
+        Assert.Equal(("Choisis l’objet dans la liste.", "Écris un entier positif.", "Renseigne le coût total du craft."), (page.Trade.ItemError, page.Trade.QuantityError, page.Trade.AmountError));
         Assert.Empty(log.Trades);
+    }
+
+    [Fact]
+    public void Each_message_leaves_once_its_field_is_corrected()
+    {
+        page.Shatter.Quantity = "0";
+        page.Shatter.SubmitCommand.Execute(null);
+        Assert.Equal((true, true, true, "Ajoute au moins une rune obtenue."), (page.Shatter.ItemError is not null, page.Shatter.QuantityError is not null, page.Shatter.UnitCostError is not null, page.Shatter.WrongRune?.Error));
+
+        page.Shatter.Quantity = "2";
+        page.Shatter.Picker.PickCommand.Execute(Ring);
+        Assert.Equal((null, null, true), (page.Shatter.ItemError, page.Shatter.QuantityError, page.Shatter.UnitCostError is not null));
+        Assert.Empty(log.Shatters);
+    }
+
+    [Fact]
+    public void A_refused_form_moves_to_its_first_wrong_field() => AppThread.Run(() =>
+    {
+        var form = new TradeForm { DataContext = page.Trade };
+        using var window = new HwndSource(new HwndSourceParameters("test", 400, 800) { WindowStyle = 0 }) { RootVisual = form };
+        AppThread.LetBindingsUpdate();
+        page.Trade.SubmitCommand.Execute(null);
+        AppThread.LetBindingsUpdate();
+        Assert.Equal("Objet", AutomationProperties.GetName((DependencyObject)Keyboard.FocusedElement));
+
+        page.Trade.Picker.Fill(Ring);
+        page.Trade.SubmitCommand.Execute(null);
+        AppThread.LetBindingsUpdate();
+        Assert.Same(form.FindName("AmountField"), Keyboard.FocusedElement);
+    });
+
+    [Fact]
+    public void The_empty_page_opens_the_craft_form()
+    {
+        Assert.Equal("Noter un craft", page.EmptyAction);
+        page.NoteFirstCraftCommand.Execute(null);
+        Assert.Equal((true, TradeKind.Craft, null), (page.IsTrade, page.Trade.Kind, page.EmptyAction));
+
+        log.Save(ACraft("a", 500));
+        Assert.Null(page.EmptyMessage);
     }
 
     [Fact]
@@ -295,7 +339,7 @@ public sealed class TrackingTests : IDisposable
         page.Shatter.AddRuneAfterCommand.Execute(page.Shatter.Runes[0]);
         page.Shatter.Runes[1].Picker.Text = "zzz";
         page.Shatter.SubmitCommand.Execute(null);
-        Assert.Equal("Rune inconnue : « zzz ».", page.Shatter.Errors);
+        Assert.Equal("Rune inconnue : « zzz ».", page.Shatter.WrongRune?.Error);
 
         page.Shatter.RemoveRuneCommand.Execute(page.Shatter.Runes[1]);
         page.Shatter.SubmitCommand.Execute(null);

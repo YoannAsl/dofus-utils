@@ -17,9 +17,22 @@ public partial class ShatterForm : UserControl
 
     private void Focus(FormField field)
     {
-        if (field == FormField.Item) ItemField.FocusSearch();
-        else if (field == FormField.Quantity) QuantityField.Focus();
-        else FocusLastRune();
+        switch (field)
+        {
+            case FormField.Item: ItemField.FocusSearch(); break;
+            case FormField.Quantity: QuantityField.Focus(); break;
+            case FormField.UnitCost: UnitCostField.Focus(); break;
+            case FormField.Coefficient: CoefficientField.Focus(); break;
+            case FormField.WrongRune: FocusWrongRune(); break;
+            default: FocusLastRune(); break;
+        }
+    }
+
+    private void FocusWrongRune()
+    {
+        if (((ShatterFormViewModel)DataContext).WrongRune is not { } row || RuneList.ItemContainerGenerator.ContainerFromItem(row) is not ContentPresenter { ContentTemplate: { } template } place) return;
+        if (row.HasWrongQuantity) ((TextBox)template.FindName("RuneQuantity", place)).Focus();
+        else ((ItemPicker)template.FindName("RuneName", place)).FocusSearch();
     }
 
     private void FocusLastRune()

@@ -14,22 +14,26 @@
             </Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,12,0">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Objet" />
-                <views:ItemPicker x:Name="ItemField" DataContext="{Binding Picker}" Placeholder="Potion de Rappel, Gelano…" />
+                <views:ItemPicker x:Name="ItemField" DataContext="{Binding Picker}" AutomationProperties.HelpText="{Binding DataContext.ItemError, ElementName=Form}" Placeholder="Potion de Rappel, Gelano…" />
+                <TextBlock Style="{StaticResource FieldError}" Text="{Binding ItemError}" />
                 <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding Picker.Description}" Visibility="{Binding Picker.Description, Converter={StaticResource VisibleWhenPresent}}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
             <StackPanel Width="90" Margin="0,0,12,0">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Quantité" />
-                <TextBox x:Name="QuantityField" AutomationProperties.Name="Quantité" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox x:Name="QuantityField" AutomationProperties.Name="Quantité" AutomationProperties.HelpText="{Binding QuantityError}" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBlock Style="{StaticResource FieldError}" Text="{Binding QuantityError}" />
             </StackPanel>
             <StackPanel Width="170" Margin="0,0,12,0">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="{Binding AmountLabel}" />
-                <TextBox x:Name="AmountField" AutomationProperties.Name="{Binding AmountLabel}" Text="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
+                <TextBox x:Name="AmountField" AutomationProperties.Name="{Binding AmountLabel}" AutomationProperties.HelpText="{Binding AmountError}" Text="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
+                <TextBlock Style="{StaticResource FieldError}" Text="{Binding AmountError}" />
                 <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding UnitAmountText}" Visibility="{Binding UnitAmountText, Converter={StaticResource VisibleWhenPresent}}" />
             </StackPanel>
             <StackPanel Width="140" Visibility="{Binding IsSale, Converter={StaticResource VisibleWhenTrue}}">
                 <TextBlock Style="{StaticResource FieldLabel}" Text="Taxe HDV (k)" />
-                <TextBox AutomationProperties.Name="Taxe HDV (k)" Text="{Binding Fees, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
+                <TextBox x:Name="FeesField" AutomationProperties.HelpText="{Binding FeesError}" AutomationProperties.Name="Taxe HDV (k)" Text="{Binding Fees, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.SpacesAmount="True" />
+                <TextBlock Style="{StaticResource FieldError}" Text="{Binding FeesError}" />
                 <Button Margin="0,4,0,0" HorizontalAlignment="Left" Command="{Binding UseTaxCommand}" Style="{StaticResource LinkButton}" ToolTip="Appliquer la taxe de l’hôtel de vente" Visibility="{Binding TaxText, Converter={StaticResource VisibleWhenPresent}}">
                     <TextBlock FontSize="12" Text="{Binding TaxText}" TextDecorations="Underline" />
                 </Button>
@@ -43,6 +47,5 @@
             <Button Command="{Binding UseSuggestionCommand}" Content="{Binding UseSuggestionText}" Visibility="{Binding UseSuggestionText, Converter={StaticResource VisibleWhenPresent}}" />
             <Button Command="{Binding CompleteRecipeCommand}" Content="Compléter les prix" Visibility="{Binding CanCompleteRecipe, Converter={StaticResource VisibleWhenTrue}}" />
         </WrapPanel>
-        <TextBlock Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Text="{Binding Errors}" TextWrapping="Wrap" Visibility="{Binding Errors, Converter={StaticResource VisibleWhenPresent}}" />
     </StackPanel>
 </UserControl>
