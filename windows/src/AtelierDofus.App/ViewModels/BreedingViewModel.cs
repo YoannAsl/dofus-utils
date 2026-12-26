@@ -73,6 +73,9 @@ public sealed partial class BreedingViewModel : ObservableObject, IDisposable
         if (isCopied) Names.Follow(name);
     }
 
+    [RelayCommand]
+    private void OpenStable() => Tab = BreedingTab.Stable;
+
     public void Dispose() => Names.Dispose();
 
     partial void OnFamilyChanged(MountFamily value)

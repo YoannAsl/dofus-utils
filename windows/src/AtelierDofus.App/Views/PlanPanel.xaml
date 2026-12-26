@@ -68,11 +68,11 @@
                             <WrapPanel Margin="0,2,0,0" Visibility="{Binding MaleBaby, Converter={StaticResource VisibleWhenPresent}}">
                                 <StackPanel Margin="0,0,12,0" Orientation="Horizontal">
                                 <TextBlock Margin="0,0,4,0" FontSize="12" Style="{StaticResource SexSymbol}" Text="♂" />
-                                <views:MountNameLink DataContext="{Binding MaleBaby}" FontSize="12" />
+                                <views:MountNameLink x:Name="MaleBabyName" DataContext="{Binding MaleBaby}" FontSize="12" />
                             </StackPanel>
                                 <StackPanel Margin="0,0,12,0" Orientation="Horizontal">
                                 <TextBlock Margin="0,0,4,0" FontSize="12" Style="{StaticResource SexSymbol}" Text="♀" />
-                                <views:MountNameLink DataContext="{Binding FemaleBaby}" FontSize="12" />
+                                <views:MountNameLink x:Name="FemaleBabyName" DataContext="{Binding FemaleBaby}" FontSize="12" />
                             </StackPanel>
                             </WrapPanel>
                             <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="{Binding OffTargetWarning}" TextWrapping="Wrap" Visibility="{Binding OffTargetWarning, Converter={StaticResource VisibleWhenPresent}}" />
@@ -115,7 +115,11 @@
                     <Setter TargetName="FemaleName" Property="IsQueued" Value="True" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsDone}" Value="True">
-                    <Setter TargetName="Couple" Property="Opacity" Value="0.5" />
+                    <Setter TargetName="Couple" Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <Setter TargetName="MaleName" Property="IsQuiet" Value="True" />
+                    <Setter TargetName="FemaleName" Property="IsQuiet" Value="True" />
+                    <Setter TargetName="MaleBabyName" Property="IsQuiet" Value="True" />
+                    <Setter TargetName="FemaleBabyName" Property="IsQuiet" Value="True" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -200,6 +204,6 @@
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
         </DockPanel>
-        <TextBlock MaxWidth="460" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="Pas encore de reproductions. Remplis l’étable, puis lance le calcul." TextAlignment="Center" Visibility="{Binding HasPlan, Converter={StaticResource VisibleWhenFalse}}" />
+        <views:EmptyState Action="Ouvrir l’étable" Command="{Binding DataContext.OpenStableCommand, RelativeSource={RelativeSource AncestorType={x:Type views:BreedingPage}}}" Message="Remplis l’étable, puis lance le calcul pour obtenir les reproductions à faire." Visibility="{Binding HasPlan, Converter={StaticResource VisibleWhenFalse}}" />
     </Grid>
 </UserControl>

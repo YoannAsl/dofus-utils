@@ -4,7 +4,21 @@
              xmlns:views="clr-namespace:AtelierDofus.App.Views"
              x:Name="Link"
              Focusable="False">
-    <Button HorizontalAlignment="Left" AutomationProperties.Name="{Binding AccessibleName}" Command="{Binding DataContext.CopyNameCommand, RelativeSource={RelativeSource AncestorType={x:Type views:BreedingPage}}}" CommandParameter="{Binding}" Style="{StaticResource LinkButton}" ToolTip="{Binding ToolTip}">
+    <Button HorizontalAlignment="Left" AutomationProperties.Name="{Binding AccessibleName}" Command="{Binding DataContext.CopyNameCommand, RelativeSource={RelativeSource AncestorType={x:Type views:BreedingPage}}}" CommandParameter="{Binding}" ToolTip="{Binding ToolTip}">
+        <Button.Style>
+            <Style TargetType="Button" BasedOn="{StaticResource LinkButton}">
+                <Style.Triggers>
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding IsQuiet, ElementName=Link}" Value="True" />
+                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="False" />
+                            <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="False" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </MultiDataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Button.Style>
         <TextBlock FontFamily="Cascadia Mono, Consolas" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">
