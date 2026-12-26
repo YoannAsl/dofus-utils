@@ -17,7 +17,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Brisage: runes found by name with or without « Rune », duplicates added up, Enter on the last quantity adds a row, one empty row always left.
 - [x] Brisage: live cost, rune value, missing prices and profit.
 - [x] Brisage: rune prices frozen at save; an edit keeps the frozen price of runes already there; runes saved without a price take the first price known later.
-- [x] Summary: spent (crafts, FM, purchases), received (net sales, taxes, runes, missing prices), balance, stock and its value at HDV price.
+- [x] Summary: balance, unsold stock and its value at HDV price, received (net sales, taxes, runes, missing prices), spent (crafts, FM, purchases).
 - [x] Table per item: crafted, sold, shattered, stock, spent, received, margin, balance, with their details, and sales without a noted craft.
 - [x] Per item shortcuts: note a craft, a sale (quantity = stock), a brisage (quantity = stock, cost = stock cost).
 - [x] History: date, kind, item, runes, quantity, amount, tax, per unit; newest first.
@@ -40,7 +40,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] While the hôtel de vente is watched, opening « Historique des ventes » adds the sales of crafted items, with the game's date, quantity, amount and the 2 % tax ([ADR 16](adr/0016-game-sales-history.md)).
 - [x] A sale is never added twice, and an undone or deleted one does not come back.
 - [x] A sale already typed after it happened is linked, not added; « + » in « Historique » adds it anyway.
-- [x] Sales beyond the crafted stock wait in « Suivi », to add or ignore.
+- [x] Sales beyond the crafted stock wait in « Suivi », to add or ignore. They are folded into one line, which opens to show them and disappears when none is left.
 - [x] The whole batch can be undone from the overlay or the app.
 
 ### How it was checked
@@ -55,7 +55,9 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 ### Differences
 
 - The two tables share one place, switched by « Bilan par objet » and « Historique ». The choice lasts until the app closes.
-- The form is closed until a kind is chosen under « Noter », and « Fermer » closes it.
+- The totals and the table come first. « Noter » is a row of buttons beside the title.
+- The form is closed until a kind is chosen under « Noter », and « Fermer » closes it. It opens in a panel beside the results and scrolls by itself. The tables leave out some columns while it is open, and in a narrow window also the shortcuts of « Bilan par objet » and the dates of « Historique ».
+- Beside the tabs, a note says that « Marge » covers only the items sold or shattered, and that « Solde » also deducts the unsold stock.
 - Each item has one amount per column. The parts of an amount, the level and the sales without a noted craft open under the row. An income with unpriced runes starts with « ≥ ».
 - A brisage being noted with an unpriced rune shows its runes and its profit with « ≥ ».
 - Craft, sale and brisage say what was saved and can be undone.
