@@ -81,7 +81,7 @@ public sealed partial class StableViewModel : ObservableObject
     public IReadOnlyList<ObtainedGenerationViewModel> Obtained { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ReadText), nameof(Inventory), nameof(HasNames), nameof(CompletedText), nameof(RefusedText), nameof(ReportedText))]
+    [NotifyPropertyChangedFor(nameof(ReadText), nameof(Inventory), nameof(HasNames), nameof(IsEmpty), nameof(CompletedText), nameof(RefusedText), nameof(ReportedText), nameof(HasUnusedNames))]
     [NotifyCanExecuteChangedFor(nameof(ComputeCommand))]
     public partial MountListReading Reading { get; private set; }
 
@@ -96,7 +96,11 @@ public sealed partial class StableViewModel : ObservableObject
     public partial string? CorrectedText { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUnusedNames))]
     public partial string? UnreadableText { get; private set; }
+
+    [ObservableProperty]
+    public partial string? ReadingProblem { get; private set; }
 
     [ObservableProperty]
     public partial string? Problem { get; private set; }
@@ -134,6 +138,8 @@ public sealed partial class StableViewModel : ObservableObject
         set => store.SetAvoidsObtained(family, value);
     }
 
+    public bool HasUnusedNames => (RefusedText ?? UnreadableText ?? ReportedText) is not null;
+    public bool IsEmpty => !HasNames;
     public bool HasNames => Reading.Codes.Count > 0;
     public string RecomputeText => IsComputing ? "Calcul en cours…" : "Recalculer";
     public string ComputeText => IsComputing ? "Calcul en cours…" : "Calculer les reproductions";
@@ -165,7 +171,7 @@ public sealed partial class StableViewModel : ObservableObject
         if (batchesToRead++ == 0)
         {
             earlierBatches = NothingRead;
-            (Problem, CorrectedText, UnreadableText) = (null, null, null);
+            (Problem, ReadingProblem, CorrectedText, UnreadableText) = (null, null, null, null);
         }
         await oneBatchAtATime.WaitAsync();
         var batch = NothingRead;
@@ -183,7 +189,7 @@ public sealed partial class StableViewModel : ObservableObject
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             Trace.TraceError($"Étable : {error}");
-            Problem = $"Lecture impossible : {error.Message}";
+            ReadingProblem = $"Lecture impossible : {error.Message}";
         }
         finally
         {
@@ -243,7 +249,7 @@ public sealed partial class StableViewModel : ObservableObject
         var cleared = stable;
         store.Clear(family);
         earlierBatches = NothingRead;
-        (CaptureStatus, CorrectedText, UnreadableText, Problem) = (null, null, null, null);
+        (CaptureStatus, CorrectedText, UnreadableText, Problem, ReadingProblem) = (null, null, null, null, null);
         notifications.Show($"Étable vidée · {family.Label}", () => store.PutBack(family, cleared));
     }
 

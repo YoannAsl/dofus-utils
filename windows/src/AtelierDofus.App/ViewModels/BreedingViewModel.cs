@@ -27,18 +27,23 @@ public sealed partial class BreedingViewModel : ObservableObject, IDisposable
         this.notifications = notifications;
         this.copy = copy;
         Names = new(new(stables, copy), watch, notifications);
-        Names.PropertyChanged += (_, _) => ShowQueued();
+        Names.PropertyChanged += (_, _) =>
+        {
+            ShowQueued();
+            OnPropertyChanged(nameof(OffersNames));
+        };
         Fuels = new(prices, book);
         pages = MountFamily.All.ToDictionary(family => family, family =>
         {
             var stable = new StableViewModel(family, stables, reader, notifications, () => ShowPlanOf(family));
             return new FamilyPages(stable, new(family, stables, stable), new(family));
         });
+        foreach (var page in pages.Values) page.Plan.PropertyChanged += (_, _) => OnPropertyChanged(nameof(OffersNames));
         Family = MountFamily.Dragodinde;
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Stable), nameof(Plan), nameof(Couples))]
+    [NotifyPropertyChangedFor(nameof(Stable), nameof(Plan), nameof(Couples), nameof(OffersNames))]
     public partial MountFamily Family { get; set; }
 
     [ObservableProperty]
@@ -52,12 +57,9 @@ public sealed partial class BreedingViewModel : ObservableObject, IDisposable
     public FuelsViewModel Fuels { get; }
     public bool ReadsImagesNow => Tab is BreedingTab.Stable or BreedingTab.Plan;
 
-    public string? Description => Tab switch
-    {
-        BreedingTab.Stable => "Les montures fécondes, sous leur nom de 13 lettres (onglet Couples pour les renommer).",
-        BreedingTab.Fuels => "Le coût du palier compte les unités entières pour passer du plafond précédent à celui du carburant.",
-        _ => null,
-    };
+    public bool OffersNames => Plan.HasPlan || Names.IsListening;
+
+    public string? Description => Tab == BreedingTab.Fuels ? "Le coût du palier compte les unités entières pour passer du plafond précédent à celui du carburant." : null;
 
     public Task ReadImagesAsync(IEnumerable<PixelImage> images)
     {
