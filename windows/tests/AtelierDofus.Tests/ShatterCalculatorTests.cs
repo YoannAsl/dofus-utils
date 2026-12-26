@@ -50,7 +50,8 @@ public sealed class ShatterCalculatorTests : IDisposable
         page.Picker.PickCommand.Execute(Ring);
 
         Assert.Equal(["40", "5"], page.Lines.Select(line => line.JetText));
-        Assert.Equal((1, "Focus Force"), (page.Lines[1].Rank, page.BestNote));
+        Assert.Equal(1, page.Lines[1].Rank);
+        Assert.EndsWith(" de runes, moins 2 % de taxe. Focus Force", page.BestNote);
         page.NoteCommand.Execute(null);
         var focused = Assert.Single(noted!.Runes);
         Assert.Equal((StrengthRune, 100.0), (focused.Rune.Id, noted.Coefficient));
@@ -91,7 +92,7 @@ public sealed class ShatterCalculatorTests : IDisposable
     {
         prices.Set(300, 40);
         page.Picker.PickCommand.Execute(Ring);
-        var best = page.Forecast!.Best!.Value.Value;
+        var best = NetOfTax(page.Forecast!.Best!.Value.Value);
         Assert.Equal((null, null), (prices.Get(7), page.Price));
         Assert.Equal((best - 80, "Face au coût de craft : 80 k. Aucun prix HDV enregistré."), (page.Profit, page.ProfitNote));
         page.NoteCommand.Execute(null);
@@ -171,7 +172,8 @@ public sealed class ShatterCalculatorTests : IDisposable
 
         prices.Set(VitalityRune, null);
         Assert.Equal((true, "1 prix manquant : Vi", page.Lines[0]), (page.IsIncomplete, page.MissingText, page.FirstUnpriced));
-        Assert.Equal(($"≥ {complete.BestText}", "Focus Force", complete.Kamas - 1_000_000), (page.BestText, page.BestNote, page.Profit));
+        Assert.Equal(($"≥ {complete.BestText}", NetOfTax(complete.Kamas!.Value) - 1_000_000), (page.BestText, page.Profit));
+        Assert.EndsWith("Focus Force", page.BestNote);
         Assert.StartsWith("≤ ", page.BreakEvenText);
         Assert.Equal("À confirmer avec les prix manquants.", page.BreakEvenNote);
         Assert.StartsWith("≥ ", page.TotalText);
@@ -179,6 +181,59 @@ public sealed class ShatterCalculatorTests : IDisposable
 
         prices.Set(StrengthRune, null);
         Assert.Equal(("–", "Prix requis · 2 prix manquants", "2 prix manquants : Vi, Fo"), (page.BestText, page.TotalText, page.MissingText));
+    }
+
+    [Fact]
+    public void Says_first_whether_shattering_pays()
+    {
+        log.SaveCoefficient(7, 100);
+        prices.Set(7, 10);
+        prices.Set(300, 1_000_000);
+        page.Picker.PickCommand.Execute(Ring);
+        var (purchase, craft) = (page.Conclusions[0], page.Conclusions[1]);
+        Assert.Equal((2, true, false, true), (page.Conclusions.Count, purchase.IsGain, craft.IsGain, craft.IsLoss));
+        Assert.Matches(@"^Achète-le pour le briser : \+.+ k en le brisant\.$", purchase.Text);
+        Assert.Matches(@"^Ne le crafte pas pour le briser : -.+ k en le brisant\.$", craft.Text);
+
+        prices.Set(7, (long)NetOfTax(page.Forecast!.Best!.Value.Value));
+        Assert.Matches(@"^Ni gain ni perte : 0.k en le brisant\.$", page.Conclusions[0].Text);
+    }
+
+    [Fact]
+    public void Gives_no_verdict_that_a_missing_price_could_reverse()
+    {
+        log.SaveCoefficient(7, 100);
+        prices.Set(7, 1_000_000);
+        prices.Set(VitalityRune, null);
+        page.Picker.PickCommand.Execute(Ring);
+        var unsure = Assert.Single(page.Conclusions);
+        Assert.Equal((false, false), (unsure.IsGain, unsure.IsLoss));
+        Assert.StartsWith("À confirmer avec les prix manquants : au moins -", unsure.Text);
+
+        prices.Set(7, 10);
+        Assert.True(page.Conclusions[0].IsGain);
+        Assert.StartsWith("Achète-le pour le briser : au moins +", page.Conclusions[0].Text);
+
+        prices.Set(7, null);
+        Assert.Equal("Renseigne le prix de l’objet pour connaître le gain.", Assert.Single(page.Conclusions).Text);
+        prices.Set(StrengthRune, null);
+        Assert.Equal("Renseigne le prix des runes pour connaître le gain.", Assert.Single(page.Conclusions).Text);
+    }
+
+    [Fact]
+    public void The_usual_coefficient_gives_no_verdict_until_it_is_typed()
+    {
+        prices.Set(7, 10);
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.False(page.Conclusions[0].IsGain);
+        Assert.StartsWith("À confirmer avec le coefficient affiché en jeu : +", page.Conclusions[0].Text);
+
+        page.CoefficientText = "";
+        Assert.Equal("Renseigne le coefficient pour connaître le gain.", Assert.Single(page.Conclusions).Text);
+        page.CoefficientText = "100";
+        Assert.True(page.Conclusions[0].IsGain);
+        page.RememberCoefficientCommand.Execute(null);
+        Assert.True(page.Conclusions[0].IsGain);
     }
 
     [Fact]
@@ -270,6 +325,8 @@ public sealed class ShatterCalculatorTests : IDisposable
         page.RetryCommand.Execute(null);
         Assert.Equal(("Anneau Brûlé", null, null), (page.Item?.Name, page.EmptyMessage, page.EmptyAction));
     }
+
+    private static double NetOfTax(double amount) => amount - Math.Ceiling(amount * 0.02);
 
     private async Task CaptureWhileTheItemIsUnavailableAsync()
     {

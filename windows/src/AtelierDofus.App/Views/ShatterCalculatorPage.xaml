@@ -34,6 +34,31 @@
                             <Button VerticalAlignment="Bottom" Command="{Binding NoteCommand}" Content="Noter ce brisage" Style="{DynamicResource AccentButtonStyle}" />
                         </StackPanel>
                     </WrapPanel>
+                    <ItemsControl Margin="0,8,0,0" AutomationProperties.Name="Conclusion" Focusable="False" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Conclusions}" Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Case" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Margin="0,0,16,0" Style="{StaticResource Secondary}" Text="{Binding Case}" Visibility="{Binding Case, Converter={StaticResource VisibleWhenPresent}}" />
+                                    <TextBlock Grid.Column="1" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap"><Run Text="{Binding Lead, Mode=OneWay}" /><Run Text="{Binding Amount, Mode=OneWay}"><Run.Style>
+                                        <Style TargetType="Run">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsGain}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsLoss}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Run.Style></Run><Run Text="{Binding Rest, Mode=OneWay}" /></TextBlock>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
 
@@ -55,7 +80,7 @@
                                 <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Bénéfice" />
                                 <views:GainText FontSize="16" FontWeight="SemiBold" IsAtLeast="{Binding IsIncomplete}" Value="{Binding Profit}" />
                                 <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ProfitNote}" Visibility="{Binding ProfitNote, Converter={StaticResource VisibleWhenPresent}}" />
-                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Avant la taxe de vente de 2 %." Visibility="{Binding Profit, Converter={StaticResource VisibleWhenPresent}}" />
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Taxe de 2 % déduite." Visibility="{Binding Profit, Converter={StaticResource VisibleWhenPresent}}" />
                             </StackPanel>
                         </Border>
                         <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
@@ -78,7 +103,7 @@
                     </DockPanel>
 
                     <DockPanel DockPanel.Dock="Bottom" Margin="4,8,24,0">
-                        <TextBlock FontWeight="SemiBold" Text="Total kamas sans focus" />
+                        <TextBlock FontWeight="SemiBold" Text="Total kamas sans focus, avant taxe" />
                         <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                             <views:RankBadge Rank="{Binding TotalRank}" />
                             <TextBlock FontWeight="SemiBold" Text="{Binding TotalText}" />

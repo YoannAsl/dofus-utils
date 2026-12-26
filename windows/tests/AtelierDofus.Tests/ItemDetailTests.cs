@@ -66,8 +66,39 @@ public sealed class ItemDetailTests : IDisposable
         page.OpenShatterCommand.Execute(detail.Item);
 
         Assert.Equal("Anneau Brûlé", calculator.Item!.Name);
-        Assert.Equal((calculator.BestText, $"{calculator.BestText} de runes, moins 2 % de taxe. {calculator.BestNote}, jets moyens.", calculator.MissingText), (detail.RunesText, detail.ShatterNote, detail.MissingRunes));
+        Assert.Equal((calculator.BestText, $"{calculator.BestNote}, jets moyens.", calculator.MissingText), (detail.ShatterText, detail.ShatterNote, detail.MissingRunes));
         Assert.Equal(missesPrice, detail.ShatterText.StartsWith('≥'));
+    }
+
+    [Theory]
+    [InlineData(100, null)]
+    [InlineData(1, null)]
+    [InlineData(250, VitalityRune)]
+    [InlineData(250, 301)]
+    public void The_gain_on_a_craft_is_the_same_as_on_the_full_page(double coefficient, int? unpriced)
+    {
+        log.SaveCoefficient(7, coefficient);
+        prices.Set(7, 200);
+        if (unpriced is { } id) prices.Set(id, null);
+        var detail = Open();
+        page.OpenShatterCommand.Execute(detail.Item);
+
+        var craft = calculator.Conclusions.Single(conclusion => conclusion.Case == "Si tu le craftes");
+        Assert.Contains($"{craft.Amount}{craft.Rest.TrimEnd('.')}", detail.CraftAnswer);
+    }
+
+    [Fact]
+    public void Buying_at_the_break_even_coefficient_repays_the_price_once_the_tax_is_paid()
+    {
+        log.SaveCoefficient(7, 100);
+        prices.Set(7, 100_000);
+        page.OpenShatterCommand.Execute(Open().Item);
+        var threshold = long.Parse(string.Concat(calculator.BreakEvenText.Where(char.IsDigit)));
+
+        calculator.CoefficientText = $"{threshold * 1.01}";
+        Assert.True(calculator.Conclusions[0].IsGain);
+        calculator.CoefficientText = $"{threshold * 0.99}";
+        Assert.True(calculator.Conclusions[0].IsLoss);
     }
 
     [Fact]
@@ -78,7 +109,7 @@ public sealed class ItemDetailTests : IDisposable
         page.OpenShatterCommand.Execute(detail.Item);
         detail.CoefficientText = "42,5";
         detail.RememberCoefficientCommand.Execute(null);
-        Assert.Equal((42.5, "42,5", calculator.BestText), (log.CoefficientOf(7), calculator.CoefficientText, detail.RunesText));
+        Assert.Equal((42.5, "42,5", calculator.BestText), (log.CoefficientOf(7), calculator.CoefficientText, detail.ShatterText));
     }
 
     [Fact]
@@ -254,15 +285,18 @@ public sealed class ItemDetailTests : IDisposable
         log.SaveCoefficient(7, 100);
         prices.Set(7, 200);
         var detail = Open();
-        Assert.DoesNotContain("À revérifier", detail.OwnedAnswer + detail.CraftAnswer);
+        Assert.Equal((null, null), (detail.OwnedWarning, detail.CraftWarning));
 
         prices.Restore(300, (40, DateTimeOffset.UtcNow.AddDays(-9)));
-        Assert.DoesNotContain("À revérifier", detail.OwnedAnswer);
-        Assert.EndsWith(" À revérifier : un prix a été vu il y a 9 j.", detail.CraftAnswer);
+        Assert.Null(detail.OwnedWarning);
+        Assert.Equal("À revérifier : un prix a été vu il y a 9 j.", detail.CraftWarning);
 
         prices.Restore(StrengthRune, (100, DateTimeOffset.UtcNow.AddDays(-45)));
-        Assert.EndsWith(" À revérifier : un prix a été vu il y a 45 j.", detail.OwnedAnswer);
-        Assert.EndsWith(" À revérifier : un prix a été vu il y a 45 j.", detail.CraftAnswer);
+        Assert.Equal("À revérifier : un prix a été vu il y a 45 j.", detail.OwnedWarning);
+        Assert.Equal("À revérifier : un prix a été vu il y a 45 j.", detail.CraftWarning);
+
+        prices.Set(7, null);
+        Assert.Null(detail.OwnedWarning);
     }
 
     [Theory]

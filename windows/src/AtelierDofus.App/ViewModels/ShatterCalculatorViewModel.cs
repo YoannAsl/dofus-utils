@@ -36,6 +36,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     private IReadOnlyList<RecipeIngredient>? recipe;
     private int latestLoad;
     private (GameItem Item, ItemCapture? Capture)? failed;
+    private ItemVerdict verdict = new(null, null, null, false);
     private bool isCoefficientEdited;
     private bool isRefreshing;
 
@@ -101,14 +102,27 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     }
 
     public bool IsIncomplete => Forecast is { Missing: > 0 };
-    public string BestText => Forecast?.BestKnown is { } best ? French.AtLeast(French.Money(best.Value), IsIncomplete) : "–";
+    public string BestText => verdict.Shatter is { } shatter ? EstimateText.Money(shatter) : "–";
     public string BestNote => Forecast switch
     {
         null => "Renseigne le coefficient.",
-        { BestKnown: { } best } => best.FocusedLine is { } index ? $"Focus {ActiveLines[index].Label}" : "Sans focus",
+        { BestKnown: { } best } => $"{French.AtLeast(French.Money(best.Value), IsIncomplete)} de runes, moins 2 % de taxe. {(best.FocusedLine is { } index ? $"Focus {ActiveLines[index].Label}" : "Sans focus")}",
         _ => "Renseigne le prix des runes.",
     };
-    public double? Profit => Forecast?.BestKnown is { } best && Cost is { } cost ? best.Value - cost : null;
+    public IReadOnlyList<ShatterConclusion> Conclusions
+    {
+        get
+        {
+            if (!HasItem) return [];
+            if (Forecast is null) return [ShatterConclusion.Missing("Renseigne le coefficient pour connaître le gain.")];
+            if (verdict.Shatter is null) return [ShatterConclusion.Missing("Renseigne le prix des runes pour connaître le gain.")];
+            var known = new List<ShatterConclusion>();
+            if (Price is { } price && verdict.ShatterGainOver(price) is { } purchase) known.Add(ShatterConclusion.OfPurchase(purchase, IsCoefficientKnown));
+            if (verdict.GainOf(ItemUse.Shatter) is { } craft) known.Add(ShatterConclusion.OfCraft(craft, IsCoefficientKnown));
+            return known.Count > 0 ? known : [ShatterConclusion.Missing(verdict.Craft is null ? "Renseigne le prix de l’objet pour connaître le gain." : "Renseigne le prix de l’objet ou les prix manquants pour connaître le gain.")];
+        }
+    }
+    public double? Profit => Cost is { } cost ? verdict.ShatterGainOver(cost)?.Value : null;
     public string? ProfitNote => !HasItem || Price is not null ? null : CraftCost is { } cost ? $"Face au coût de craft : {French.Money(cost)}. Aucun prix HDV enregistré." : "Renseigne le prix de l’objet.";
     public string BreakEvenText => BreakEven is { } coefficient ? $"{(IsIncomplete ? "≤ " : "")}{French.Number((long)coefficient)} %" : "–";
     public string? BreakEvenNote => BreakEven is not { } coefficient ? null
@@ -129,7 +143,8 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     private long? CraftCost => recipe is null ? null : costs.KnownCostOf(recipe);
     private long? Cost => Price ?? CraftCost;
     private double? Coefficient => FormNumbers.Coefficient(CoefficientText);
-    private double? BreakEven => Forecast?.BestKnown is { } best && Cost is { } cost && Coefficient is { } coefficient ? ShatterForecast.BreakEvenCoefficient(cost, coefficient, best.Value) : null;
+    private double? BreakEven => Cost is { } cost && Coefficient is { } coefficient ? verdict.BreakEvenCoefficient(cost, coefficient) : null;
+    private bool IsCoefficientKnown => isCoefficientEdited || Item is { } item && log.CoefficientOf(item.Id) is not null;
     private List<ShatterLineViewModel> ActiveLines => [.. Lines.Where(line => line.HasRune)];
 
     public void Open(GameItem item, bool goesToMissingPrice = false)
@@ -295,6 +310,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
         isRefreshing = true;
         var active = ActiveLines;
         Forecast = Item is { } item && Coefficient is { } coefficient ? ShatterForecast.Of(item, coefficient, active.Select(line => line.Line), book.Get) : null;
+        verdict = ItemVerdict.Of(Price, Forecast, recipe is null ? null : costs.CostOf(recipe), HasItem);
         var used = active.Select(line => line.Rune!).ToHashSet();
         foreach (var line in Lines)
         {
@@ -303,7 +319,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
             if (line.IsExo) line.OfferExos(used);
         }
         ShowFocusChoices(active);
-        foreach (var name in new[] { nameof(Price), nameof(IsIncomplete), nameof(MissingText), nameof(BestText), nameof(BestNote), nameof(Profit), nameof(ProfitNote), nameof(BreakEvenText), nameof(BreakEvenNote), nameof(TotalText), nameof(TotalRank) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(Price), nameof(IsIncomplete), nameof(MissingText), nameof(BestText), nameof(BestNote), nameof(Conclusions), nameof(Profit), nameof(ProfitNote), nameof(BreakEvenText), nameof(BreakEvenNote), nameof(TotalText), nameof(TotalRank) }) OnPropertyChanged(name);
         isRefreshing = false;
     }
 
