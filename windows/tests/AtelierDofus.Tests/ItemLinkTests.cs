@@ -65,6 +65,19 @@ public sealed class ItemLinkTests : IDisposable
     }
 
     [Fact]
+    public void A_name_of_the_prices_leads_back_only_to_another_detail()
+    {
+        shell.Current = shell.Sections[0];
+        shell.OpenItemCommand.Execute(Ring);
+        Assert.Equal(("Anneau Brûlé", null), (prices.Detail?.Item.Name, prices.BackText));
+
+        shell.OpenItemCommand.Execute(Wood);
+        Assert.Equal("Retour à « Anneau Brûlé »", prices.BackText);
+        prices.GoBackCommand.Execute(null);
+        Assert.Equal(("Anneau Brûlé", null), (prices.Detail?.Item.Name, prices.BackText));
+    }
+
+    [Fact]
     public void Closing_the_detail_stays_on_the_prices()
     {
         shell.Current = shell.Sections[1];

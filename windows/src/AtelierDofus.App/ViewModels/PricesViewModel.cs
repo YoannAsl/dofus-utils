@@ -211,7 +211,8 @@ public sealed partial class PricesViewModel : ObservableObject
     public void OpenFromDetail(GameItem item)
     {
         if (Detail?.Item.Id == item.Id) return;
-        OpenWithWayBack(Detail?.Item.Name ?? "Prix", item, () => { });
+        if (Detail is { } open) OpenWithWayBack(open.Item.Name, item, () => { });
+        else ShowDetail(item);
     }
 
     private void OpenWithWayBack(string place, GameItem item, Action goBack)
@@ -223,8 +224,7 @@ public sealed partial class PricesViewModel : ObservableObject
             Detail?.Refresh();
             goBack();
         }));
-        var known = knownItems.Find(item.Id) is { TypeId: not null } saved ? saved : item;
-        ShowDetail(known, known.TypeName ?? itemTypes.FirstOrDefault(type => type.Id == known.TypeId)?.Name ?? "");
+        ShowDetail(item);
         OnPropertyChanged(nameof(BackText));
     }
 
@@ -232,6 +232,12 @@ public sealed partial class PricesViewModel : ObservableObject
     {
         wayBack.Clear();
         OnPropertyChanged(nameof(BackText));
+    }
+
+    private void ShowDetail(GameItem item)
+    {
+        var known = knownItems.Find(item.Id) is { TypeId: not null } saved ? saved : item;
+        ShowDetail(known, known.TypeName ?? itemTypes.FirstOrDefault(type => type.Id == known.TypeId)?.Name ?? "");
     }
 
     private void ShowDetail(GameItem item, string typeName)

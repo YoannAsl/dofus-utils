@@ -110,7 +110,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Add an item to the craft list from its detail.
 - [x] Sale, brisage and craft compared in the item's detail. Only in the app.
 - [x] Copy a name with the button beside it, in its row or its detail.
-- [x] A click on an item name in any page opens its detail here, with or without a saved price. « Retour à … » leads back to the page, its tab, its place and the item. Only in the app.
+- [x] A click on an item name in any page opens its detail here, with or without a saved price. « Retour à … » leads back to the page, its tab, its place and the item. A name of the Prix table opened with no detail on screen has no way back. Only in the app.
 
 ### How it was checked
 
