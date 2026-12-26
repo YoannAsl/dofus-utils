@@ -93,8 +93,8 @@
             </UniformGrid>
 
             <StackPanel DockPanel.Dock="Top" Margin="0,12,0,8" Orientation="Horizontal">
-                <RadioButton x:Name="ShowsLedgers" Content="Bilan par objet" IsChecked="True" Style="{StaticResource Segment}" />
-                <RadioButton x:Name="ShowsHistory" Content="Historique" Style="{StaticResource Segment}" />
+                <RadioButton x:Name="ShowsLedgers" Content="Bilan par objet" IsChecked="{Binding Tab, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:TrackingTab.Ledgers}}" Style="{StaticResource Segment}" />
+                <RadioButton x:Name="ShowsHistory" Content="Historique" IsChecked="{Binding Tab, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:TrackingTab.History}}" Style="{StaticResource Segment}" />
             </StackPanel>
 
             <Grid>
