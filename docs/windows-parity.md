@@ -93,7 +93,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - The coefficient is saved only when it was typed. The site also saves the default 100 when the field is left without a change.
 - The 2 % sale tax is taken off the runes in the best result, the profit and the break-even coefficient, with the same calculation as the detail in Prix (`ItemVerdict`). The site does not count it. The value of each line, the total without focus and the « Focus noté » list stay before tax.
 - The answer comes first, under the fields: « Si tu l’achètes » against the item price, « Si tu le craftes » against the recipe, as in the detail of Prix. It gives no verdict that a missing price could reverse, nor with the coefficient of 100 % shown by default, until that one is typed. Until then the profit has no colour and the break-even coefficient is only to be compared with the one of the game.
-- « Suivi des objets » and « Noter ce brisage » still count the runes before tax.
+- « Suivi des objets » and « Noter ce brisage » still count the runes before tax. The form says so under « Runes obtenues ».
 - A malus shows its sign in its value and its range, lowest first (-20 to -16). The site shows « 18 » between « -16 » and « -20 ». Both count a malus as giving no rune.
 
 ### Open points
@@ -157,7 +157,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 - [x] Rune chosen among those with a density, searched by name or effect.
 - [x] Rune cost: bought, or made from 3 of the tier below or 9 simple ones, whichever is cheaper.
-- [x] Items by trade, then type, level range, text; sorted by potential, cost per density, level or name; 40 shown.
+- [x] Items by trade, then type, level range, text; sorted by any column, both ways; 40 shown.
 - [x] Jet, number of runes, density, item price, cost per 1 000 density, explanation.
 
 ### How it was checked
@@ -171,6 +171,8 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - The site downloads the items again in each session. The app keeps them by type in `equipements`, and downloads a type again only when DofusDB's game version or item count changes. Without a connection it uses the saved ones.
 - The explanation is the tooltip of the cost, not a column.
 - Changing the rune shows its items at once when the trade is already loaded.
+- The sort list has the names of the columns, and a click on a heading does the same. « Runes » is the site's potential and stays the first order. « Jet » and « Prix item » are new. Items without a price come last both ways.
+- The page says how many shown items have no price and leads to the first empty field. A rune without a price has a link to its detail in Prix, with a way back.
 - The site keeps the filters in the page's address. The app forgets them when it closes.
 
 ## 6. Élevage (`/elevage`)
@@ -257,6 +259,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] The « CHASSE LÉGENDAIRE » panel is read wherever it is, and `/travel x y` for the next clue is copied once ([ADR 17](adr/0017-treasure-hunt-helper.md)).
 - [x] The overlay and the « Chasse au trésor » page show the clue, distance, direction and target, and can copy again.
 - [x] Any found clue can have its position corrected.
+- [x] A switch at the top of the page turns the reading on and off, like « Suivre les chasses au trésor » in the menu and the tray. When it is off, the page says what to do.
 - [x] DofusDB answers are kept on disk and reused without network.
 - `TreasureHuntTests` reads crops of real panels with Windows OCR, and covers the chain, the clipboard, doubtful readings and the kept answers.
 - Not checked: a hunt followed live in the game, and the look of a failed attempt.
