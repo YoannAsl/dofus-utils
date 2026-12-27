@@ -1,8 +1,10 @@
+using System.Windows;
 using System.Windows.Controls;
 using AtelierDofus.App.ViewModels;
 using AtelierDofus.App.Views;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Storage;
+using AtelierDofus.Core.Text;
 
 namespace AtelierDofus.Tests;
 
@@ -76,6 +78,67 @@ public sealed class CraftListTests : IDisposable
         page.Shopping[1].Price = 5;
         Assert.Equal(("70 k", "50 k", "Prix manquant"), (page.TotalText, page.Lines[0].SubtotalText, new ShoppingLineViewModel(new(Ring, 1, null), null!).SubtotalText));
     }
+
+    [Fact]
+    public void Compares_the_price_of_an_item_with_its_craft_cost()
+    {
+        prices.Set(300, 400);
+        prices.Set(301, 200);
+        Add(Ring);
+        var line = page.Lines[0];
+        Assert.Equal((null, null, null), (line.Price, line.Difference, line.DifferenceHint));
+
+        line.Price = 1_010;
+        Assert.Equal(1_010, prices.Get(Ring.Id));
+        Assert.Equal((10, false, $"Net de 2 % de taxe : {French.Gain(-11)}"), (line.Difference, line.IsDifferenceAtMost, line.DifferenceHint));
+
+        line.Price = null;
+        Assert.Equal((null, null), (prices.Get(Ring.Id), line.Difference));
+    }
+
+    [Fact]
+    public void A_missing_ingredient_price_makes_the_difference_an_upper_bound()
+    {
+        prices.Set(Ring.Id, 1_000);
+        Add(Ring);
+        var line = page.Lines[0];
+        Assert.Equal((1_000, null, null), (line.Price, line.Difference, line.DifferenceHint));
+
+        prices.Set(300, 400);
+        Assert.Equal((200, true, $"Net de 2 % de taxe : au mieux {French.Gain(180)}"), (line.Difference, line.IsDifferenceAtMost, line.DifferenceHint));
+
+        prices.Set(301, 50);
+        Assert.Equal((150, false), (line.Difference, line.IsDifferenceAtMost));
+    }
+
+    [Fact]
+    public void A_price_changed_elsewhere_shows_on_every_line_of_the_item_without_moving_the_rows()
+    {
+        prices.Set(300, 400);
+        prices.Set(301, 200);
+        Add(Hat, Ring, Ring);
+        page.Lines[1].SplitOneCommand.Execute(null);
+        var rows = page.Lines.ToList();
+        var updates = 0;
+        rows[2].PropertyChanged += (_, _) => updates++;
+
+        prices.Set(Ring.Id, 900);
+        Assert.Equal([null, -100, -100], page.Lines.Select(line => line.Difference));
+        Assert.Equal(rows, page.Lines);
+        Assert.Equal(1, updates);
+    }
+
+    [Fact]
+    public void An_upper_bound_is_coloured_only_when_it_is_a_sure_loss() => AppThread.Run(() =>
+    {
+        var difference = new GainText { Value = 5, IsAtMost = true };
+        Assert.Equal($"≤ {French.Gain(5)}", difference.Text);
+        Assert.Equal(DependencyProperty.UnsetValue, difference.ReadLocalValue(TextBlock.ForegroundProperty));
+
+        difference.Value = -5;
+        Assert.Equal($"≤ {French.Gain(-5)}", difference.Text);
+        Assert.NotEqual(DependencyProperty.UnsetValue, difference.ReadLocalValue(TextBlock.ForegroundProperty));
+    });
 
     [Fact]
     public void Missing_prices_come_first_and_stay_in_place_while_they_are_filled_in()

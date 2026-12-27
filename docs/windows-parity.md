@@ -145,6 +145,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Clear the list or the groups shown.
 - [x] Total cost, items, different resources; « ≥ » and missing prices; retry failed recipes.
 - [x] Shopping list with editable prices and subtotals.
+- [x] For each item to craft: its HDV price, editable and shared with Prix, its craft cost and the difference, per unit. Only in the app.
 
 ### How it was checked
 
@@ -157,6 +158,9 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - The two tables share one place, switched by « Objets à crafter » and « Ressources à acheter ». The choice lasts until the app closes.
 - The missing prices are a link to « Ressources à acheter », with the unpriced resources first and the cursor in the first price. That order holds until the link is used again or « Objets à crafter » is opened, so a row does not move once its price is typed.
 - Removing a line and clearing the list can be undone.
+- « Coût de craft » is the site's « Coût unitaire ». « Différence » is the HDV price minus this cost, before tax. Its tooltip gives it after the 2 % tax. Without an HDV price or any ingredient price, it shows « – ».
+- With some ingredient prices missing, the craft cost starts with « ≥ » and the difference with « ≤ ». The difference then has no gain colour, but a loss keeps its colour, because the missing prices can only make it worse.
+- In a narrow window, « Objets à crafter » leaves out « Sous-total ».
 
 ## 5. Items FM (`/items-fm`)
 
