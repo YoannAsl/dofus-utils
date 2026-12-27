@@ -42,6 +42,9 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] A sale already typed after it happened is linked, not added; « + » in « Historique » adds it anyway.
 - [x] Sales beyond the crafted stock wait in « Suivi », to add or ignore. They are folded into one line, which opens to show them and disappears when none is left.
 - [x] The whole batch can be undone from the overlay or the app.
+- [x] The list can mix sold and unsold items. Every clear row is kept for later, crafted or not, with the character on which it was first seen. There is no page for this history yet.
+- [x] The history is shared by the characters of an account, so opening it on another character adds nothing and does not bring back a handled item.
+- [x] « invendus à remettre en vente » folds the unsold items into one line, with their lot price, date and « vu sur » the character. It says when the price asked was higher than the saved HDV price. « Remis en vente », « Ignorer » and « Tout ignorer » can be undone. The balance does not change.
 
 ### How it was checked
 
@@ -50,6 +53,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - `TrackingTests` covers the forms, the recorder, editing, frozen prices and changes written by the site.
 - Screens looked at in the real app with a temporary database, in both themes.
 - `SalesHistoryTests` reads a crop of a real sales history with Windows OCR, and covers scrolling, filtering, doubtful readings, matching and undo.
+- `GameHistoryTests` reads three windows with unsold items with Windows OCR. They are real windows whose dates, quantities, prices and counters were replaced by made-up ones, drawn with digits of the same pictures. The third is at the usual Windows scale, with rows copied and « INVENDU » badges pasted in. It also covers scrolling, sorting, filters, two characters, restarts and backups.
 - Not checked: recording a real smithmagic in the game, and reading the sales history in the game itself.
 
 ### Differences

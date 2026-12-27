@@ -95,30 +95,74 @@ public sealed class WaitingSaleRow(GameSale sale)
     public override string ToString() => $"{Name} · {Text}";
 }
 
+public sealed class UnsoldRow
+{
+    public UnsoldRow(IReadOnlyList<HistoryRecord> lots, long? marketPrice)
+    {
+        Lots = lots;
+        var sale = lots[0].Sale;
+        var unitPrice = (long)Rounding.Whole((double)sale.Price / sale.Quantity);
+        Name = sale.ItemName;
+        IconUrl = sale.IconUrl;
+        Text = string.Join(" · ", new[]
+        {
+            (lots.Count, sale.Quantity) switch
+            {
+                (1, 1) => "",
+                (1, _) => $"Lot de {French.Number(sale.Quantity)}",
+                (_, 1) => $"{French.Number(lots.Count)} exemplaires",
+                _ => $"{French.Number(lots.Count)} lots de {French.Number(sale.Quantity)}",
+            },
+            $"{French.Money(sale.Price)}{(sale.Quantity > 1 ? $" le lot, soit {French.Price(unitPrice)} k/u" : lots.Count > 1 ? " l’un" : "")}",
+            DateTime.Parse(sale.ListedAt, CultureInfo.InvariantCulture).ToString("dd/MM 'à' HH:mm", French.Culture),
+            string.Join(", ", lots.Select(lot => lot.Character).OfType<string>().Distinct()) is { Length: > 0 } characters ? $"vu sur {characters}" : "",
+        }.Where(part => part.Length > 0));
+        IsAboveMarket = unitPrice > marketPrice;
+        MarketText = marketPrice is not { } market ? "Pas de prix HDV enregistré"
+            : IsAboveMarket ? $"Plus cher que le prix HDV enregistré : {French.Price(unitPrice)} contre {French.Price(market)} k/u"
+            : $"Prix HDV enregistré : {French.Price(market)} k/u";
+    }
+
+    public IReadOnlyList<HistoryRecord> Lots { get; }
+    public string Name { get; }
+    public string? IconUrl { get; }
+    public string Text { get; }
+    public string MarketText { get; }
+    public bool IsAboveMarket { get; }
+    public string Key => $"{string.Join(',', Lots.Select(lot => lot.Id))}|{Text}|{MarketText}";
+
+    public override string ToString() => $"{Name} · {Text} · {MarketText}";
+}
+
 public sealed partial class TrackingViewModel : ObservableObject
 {
     private readonly TradeLog log;
     private readonly PriceBook book;
     private readonly GameSaleStore gameSales;
+    private readonly GameHistoryStore gameHistory;
     private readonly Notifications notifications;
     private readonly Dictionary<string, RowDetails> details = [];
 
-    public TrackingViewModel(TradeLog log, PriceStore prices, PriceBook book, GameSaleStore gameSales, Notifications notifications, TradeFormViewModel trade, ShatterFormViewModel shatter, RecorderViewModel recorder)
+    public TrackingViewModel(TradeLog log, PriceStore prices, PriceBook book, GameSaleStore gameSales, GameHistoryStore gameHistory, Notifications notifications, TradeFormViewModel trade, ShatterFormViewModel shatter, RecorderViewModel recorder)
     {
         this.log = log;
         this.book = book;
         this.gameSales = gameSales;
+        this.gameHistory = gameHistory;
         this.notifications = notifications;
         Trade = trade;
         Shatter = shatter;
         Recorder = recorder;
         log.Changed += Refresh;
         gameSales.Changed += ShowGameSales;
+        gameHistory.Changed += ShowUnsold;
         prices.Changed += Refresh;
+        prices.Changed += ShowUnsold;
         trade.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(trade.Editing)) ShowEditing(); };
         shatter.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(shatter.Editing)) ShowEditing(); };
         Refresh();
         ShowGameSales();
+        ShowUnsold();
     }
 
     public TradeFormViewModel Trade { get; }
@@ -144,6 +188,14 @@ public sealed partial class TrackingViewModel : ObservableObject
     public bool HasWaitingSales => WaitingSales.Count > 0;
     public bool HasSeveralWaitingSales => WaitingSales.Count > 1;
     public string WaitingSalesTitle => $"{French.Number(WaitingSales.Count)} {French.Plural(WaitingSales.Count, "vente")} à vérifier : plus de craft en stock";
+
+    [ObservableProperty]
+    public partial bool ShowsUnsold { get; set; }
+
+    public ObservableCollection<UnsoldRow> Unsold { get; } = [];
+    public bool HasUnsold => Unsold.Count > 0;
+    public bool HasSeveralUnsold => Unsold.Count > 1;
+    public string UnsoldTitle => $"{UnsoldCount(gameHistory.ToPutBack.Count)} à remettre en vente";
 
     [ObservableProperty]
     public partial bool HasEntries { get; private set; }
@@ -279,6 +331,34 @@ public sealed partial class TrackingViewModel : ObservableObject
         foreach (var name in new[] { nameof(HasWaitingSales), nameof(HasSeveralWaitingSales), nameof(WaitingSalesTitle) }) OnPropertyChanged(name);
         ShowHistory();
     }
+
+    [RelayCommand]
+    private void PutBackOnSale(UnsoldRow row) => Handle(row.Lots, UnsoldHandling.PutBackOnSale, $"{UnsoldCount(row.Lots.Count)} remis en vente · {row.Name}");
+
+    [RelayCommand]
+    private void IgnoreUnsold(UnsoldRow row) => Handle(row.Lots, UnsoldHandling.Ignored, $"{UnsoldCount(row.Lots.Count)} {French.Plural(row.Lots.Count, "ignoré")} · {row.Name}");
+
+    [RelayCommand]
+    private void IgnoreAllUnsold() => Handle(gameHistory.ToPutBack, UnsoldHandling.Ignored, $"{UnsoldCount(gameHistory.ToPutBack.Count)} {French.Plural(gameHistory.ToPutBack.Count, "ignoré")}");
+
+    private void Handle(IReadOnlyList<HistoryRecord> lots, UnsoldHandling handling, string message)
+    {
+        gameHistory.Handle(lots, handling);
+        notifications.Show(message, () => gameHistory.Handle(lots, null));
+    }
+
+    private void ShowUnsold()
+    {
+        var groups = gameHistory.ToPutBack
+            .GroupBy(record => (record.Sale.ListedAt, record.Sale.ItemId, record.Sale.ItemName, record.Sale.Quantity, record.Sale.Price))
+            .Select(group => new UnsoldRow([.. group], group.Key.ItemId is { } id ? book.Get(id) : null))
+            .ToList();
+        KeyedRows.Match(Unsold, groups, row => row.Key, row => row.Key, row => row, (_, _) => { });
+        if (Unsold.Count == 0) ShowsUnsold = false;
+        foreach (var name in new[] { nameof(HasUnsold), nameof(HasSeveralUnsold), nameof(UnsoldTitle) }) OnPropertyChanged(name);
+    }
+
+    private static string UnsoldCount(int count) => $"{French.Number(count)} {French.Plural(count, "invendu")}";
 
     [RelayCommand]
     private void ResumeSmithmagic(HistoryRow row)

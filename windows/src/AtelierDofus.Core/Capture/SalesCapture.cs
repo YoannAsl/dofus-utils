@@ -1,5 +1,6 @@
 using System.Globalization;
 using AtelierDofus.Core.Items;
+using AtelierDofus.Core.MultiAccount;
 using AtelierDofus.Core.Ocr;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
@@ -10,7 +11,6 @@ namespace AtelierDofus.Core.Capture;
 public enum SalesProblem
 {
     CatalogueMissing,
-    UnsoldItemsMixedIn,
     ReadingUncertain,
     DatesAmbiguous,
 }
@@ -24,11 +24,12 @@ public abstract record SalesOutcome
     public sealed record NothingNew : SalesOutcome;
 }
 
-public sealed class SalesCapture(GameSaleStore sales, TradeLog log, ItemCatalogue catalogue, SettingsStore settings, TimeProvider? clock = null)
+public sealed class SalesCapture(GameSaleStore sales, TradeLog log, ItemCatalogue catalogue, SettingsStore settings, GameHistoryStore history, TimeProvider? clock = null)
 {
     private const string DateOrderSetting = "ventes-du-jeu-ordre-des-dates";
 
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
+    private readonly GameHistoryRecorder recorder = new(history, (clock ?? TimeProvider.System).LocalTimeZone);
     private readonly HashSet<SalesProblem> reported = [];
     private bool reportedUnread;
 
@@ -36,23 +37,26 @@ public sealed class SalesCapture(GameSaleStore sales, TradeLog log, ItemCatalogu
     {
         reported.Clear();
         reportedUnread = false;
+        recorder.ForgetOpenWindow();
     }
 
-    public SalesOutcome Handle(SalesHistoryReading reading)
+    public SalesOutcome Handle(SalesHistoryReading reading, Account? account = null)
     {
-        var crafted = CraftedItems.In(log.Trades);
-        if (reading.Lines.Count == 0 || reading.Sold == 0 || crafted.IsEmpty) return new SalesOutcome.NothingNew();
+        if (reading.Lines.Count == 0) return new SalesOutcome.NothingNew();
         if (catalogue.Names is not { } names) return NotSaved(SalesProblem.CatalogueMissing);
 
         var now = clock.GetLocalNow().DateTime;
         var remembered = settings.Read(DateOrderSetting) is { } saved && Enum.TryParse<DateOrder>(saved, out var known) ? known : (DateOrder?)null;
         var (order, isProven) = WrittenDate.OrderOf(reading.Lines.Select(line => line.Date).OfType<WrittenDate>(), now, remembered);
         if (isProven && order != remembered) settings.Write(DateOrderSetting, order.ToString()!);
+        if (order is { } dates) recorder.Record(reading, account, names, dates, now);
 
+        var crafted = CraftedItems.In(log.Trades);
+        if (reading.Sold == 0 || crafted.IsEmpty) return new SalesOutcome.NothingNew();
         var seen = new List<SeenSale>();
         var unread = 0;
         var undated = false;
-        foreach (var line in reading.Lines)
+        foreach (var line in reading.Lines.Where(line => line.State != SaleState.Unsold))
         {
             if (crafted.Find(line.Names, names) is not var (item, isCertain)) continue;
             if (isCertain && line.IsReadable && order is null)
@@ -71,11 +75,10 @@ public sealed class SalesCapture(GameSaleStore sales, TradeLog log, ItemCatalogu
         }
 
         if (undated) return NotSaved(SalesProblem.DatesAmbiguous);
-        var mixesUnsoldItems = reading is { Unsold: > 0, ShowsOnlySales: false };
-        if (mixesUnsoldItems || reading.Unsold is null || !reading.HasCheckedAmounts)
+        if (reading.Unsold is null || !reading.HasCheckedAmounts || !reading.AgreesWithCounters)
         {
             if (unread == 0 && !GameSaleMatch.HasNew(seen, sales.All)) return new SalesOutcome.NothingNew();
-            return NotSaved(mixesUnsoldItems ? SalesProblem.UnsoldItemsMixedIn : SalesProblem.ReadingUncertain);
+            return NotSaved(SalesProblem.ReadingUncertain);
         }
         var match = seen.Count == 0 ? GameSaleMatch.Nothing : sales.Handle(seen, !reading.MayHideLines);
         var newlyUnread = reportedUnread ? 0 : unread + match.Doubtful;
