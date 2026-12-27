@@ -17,7 +17,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Brisage: runes found by name with or without « Rune », duplicates added up, Enter on the last quantity adds a row, one empty row always left.
 - [x] Brisage: live cost, rune value, missing prices and profit.
 - [x] Brisage: rune prices frozen at save; an edit keeps the frozen price of runes already there; runes saved without a price take the first price known later.
-- [x] Summary: balance, unsold stock and its value at HDV price, received (net sales, taxes, runes, missing prices), spent (crafts, FM, purchases).
+- [x] Summary: balance, stock and its value at HDV price, received (net sales, taxes, runes, missing prices), spent (crafts, FM, purchases).
 - [x] Table per item: crafted, sold, shattered, stock, spent, received, margin, balance, with their details, and sales without a noted craft.
 - [x] Per item shortcuts: note a craft, a sale (quantity = stock), a brisage (quantity = stock, cost = stock cost).
 - [x] History: date, kind, item, runes, quantity, amount, tax, per unit; newest first.
@@ -40,7 +40,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] While the hôtel de vente is watched, opening « Historique des ventes » adds the sales of crafted items, with the game's date, quantity, amount and the 2 % tax ([ADR 16](adr/0016-game-sales-history.md)).
 - [x] A sale is never added twice, and an undone or deleted one does not come back.
 - [x] A sale already typed after it happened is linked, not added; « + » in « Historique » adds it anyway.
-- [x] Sales beyond the crafted stock wait in « Suivi », to add or ignore. They are folded into one line, which opens to show them and disappears when none is left.
+- [x] Sales that the crafts did not cover at the date of the sale wait in « Suivi », to add or ignore. They are folded into one line, which opens to show them and disappears when none is left.
 - [x] The whole batch can be undone from the overlay or the app.
 - [x] The list can mix sold and unsold items. Every clear row is kept for later, crafted or not, with the character on which it was first seen. There is no page for this history yet.
 - [x] The history is shared by the characters of an account, so opening it on another character adds nothing and does not bring back a handled item.
@@ -61,8 +61,8 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - The two tables share one place, switched by « Bilan par objet » and « Historique ». The choice lasts until the app closes.
 - The totals and the table come first. « Noter » is a row of buttons beside the title.
 - The form is closed until a kind is chosen under « Noter », and « Fermer » closes it. It opens in a panel beside the results and scrolls by itself. The tables leave out some columns while it is open, and in a narrow window also the shortcuts of « Bilan par objet » and the dates of « Historique ».
-- Beside the tabs, a note says that « Marge » covers only the items sold or shattered, and that « Solde » also deducts the unsold stock.
-- Each item has one amount per column. The parts of an amount, the level and the sales without a noted craft open under the row. An income with unpriced runes starts with « ≥ ».
+- Beside the tabs, a note says that « Marge » covers only the items sold or shattered, and that « Solde » also deducts the stock.
+- Each item has one amount per column. The parts of an amount, the level and the sales without a noted craft open under the row. With unpriced runes, the income, the margin and the balance start with « ≥ », in the table, the totals and « Historique », and have no gain or loss colour. So does the stock value when an item in stock has no price. All of them are lower bounds, because a missing price can only add to them.
 - A brisage being noted with an unpriced rune shows its runes and its profit with « ≥ ».
 - Craft, sale and brisage say what was saved and can be undone.
 - A smithmagic that cannot be saved says why.
@@ -79,6 +79,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Item price; without one, the profit is counted against the craft cost.
 - [x] Price of each rune editable in the table.
 - [x] Runes and kamas per line, with and without focus; total without focus; three best options ranked.
+- [x] A coefficient that is not above 0 is marked and says why.
 - [x] Best result, profit, break-even coefficient, and what is missing to know them.
 - [x] Exos: add, choose among characteristics not used yet, remove.
 - [x] Focus to record: best by default, or chosen.
@@ -114,7 +115,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Add an item to the craft list from its detail.
 - [x] Sale, brisage and craft compared in the item's detail. Only in the app.
 - [x] Copy a name with the button beside it, in its row or its detail.
-- [x] A click on an item name in any page opens its detail here, with or without a saved price. « Retour à … » leads back to the page, its tab, its place and the item. A name of the Prix table opened with no detail on screen has no way back. Only in the app.
+- [x] A click on an item name in any page opens its detail here, with or without a saved price. « Retour à … » leads back to the page, its tab, its place and the item. « Calculer le brisage » offers « Retour à « Prix » » in the same way, until another item is chosen. A name of the Prix table opened with no detail on screen has no way back. Only in the app.
 
 ### How it was checked
 
@@ -252,7 +253,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 ### Differences
 
-- In a window under 1500 px, the capture to check opens over the page, from its button in the menu. Under 1100 px the menu only shows icons, and tables leave out some columns: type in Prix, runes and kamas without focus in Calcul de brisage (still in a tooltip), and crafted, sold and shattered counts in Suivi.
+- In a window under 1500 px, the capture to check opens over the page, from its button in the menu. Under 1100 px the menu only shows icons (the eye and the flag are crossed out when their reading is off), and tables leave out some columns: type in Prix, runes and kamas without focus in Calcul de brisage (still in a tooltip), and crafted, sold and shattered counts in Suivi.
 - An ignored capture can be put back.
 - The site shows one capture at a time. The app keeps every capture to check, the latest first, even after a restart.
 - An import that is not valid changes nothing in the app and says why.
