@@ -11,6 +11,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using AtelierDofus.App.Capture;
+using AtelierDofus.App.Platform;
 using AtelierDofus.App.ViewModels;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
@@ -160,7 +161,7 @@ internal sealed partial class StepRunner(Screen screen, string pictures)
     private async Task ShowGameAsync(string file)
     {
         var coordinator = Internals.Get<CaptureCoordinator>(screen.Window, "coordinator");
-        var handle = Internals.Method(typeof(CaptureCoordinator), "HandleWatchEventAsync").CreateDelegate<Func<WatchEvent, PixelRect, Task>>(coordinator);
+        var handle = Internals.Method(typeof(CaptureCoordinator), "HandleWatchEventAsync").CreateDelegate<Func<WatchEvent, DofusWindow, Task>>(coordinator);
         Internals.Set(screen.Shell.Sections.Select(section => section.Page).OfType<TreasureHuntViewModel>().Single(), "isGameInFront", () => true);
         watcher ??= new(Internals.Get<IScreenTextReader>(coordinator, "reader"), clock);
 
@@ -175,7 +176,7 @@ internal sealed partial class StepRunner(Screen screen, string pictures)
             clock.Advance();
             if (await watcher.ObserveAsync(look < LooksAtAnEmptyGame ? empty : game) is not { } seen) continue;
             wasRead |= look >= LooksAtAnEmptyGame;
-            await handle(seen, game.Bounds);
+            await handle(seen, new(0, game.Bounds));
         }
         if (!wasRead) throw new StepException("The app read nothing in this picture.");
     }
