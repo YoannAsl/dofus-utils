@@ -43,7 +43,8 @@
                     </StackPanel>
                 </Grid>
                 <TextBlock Margin="0,4,0,0" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CostNote}" Visibility="{Binding CostNote, Converter={StaticResource VisibleWhenPresent}}" />
-                <TextBlock Margin="0,10,0,4" Text="Runes obtenues" />
+                <TextBlock Margin="0,10,0,0" Text="Runes obtenues" />
+                <TextBlock Margin="0,0,0,4" FontSize="12" Style="{StaticResource Secondary}" Text="Comptées avant la taxe de 2 %." />
                 <ItemsControl x:Name="RuneList" AutomationProperties.Name="Runes obtenues" Focusable="False" ItemsSource="{Binding Runes}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
