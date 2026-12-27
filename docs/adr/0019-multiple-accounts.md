@@ -28,9 +28,13 @@ The user plays several accounts in windows on one PC and switched between them w
 - A low-level mouse hook exists only while the mode is on. It passes every event on and ignores clicks made by software.
 - The next window comes 150 ms after the button is released, so that the game sees the release first. A pointer that moved more than 8 pixels was a drag and does not count.
 - Each window gets one click. After the last one, the account of the first click comes back and the mode stops.
-- If Windows refuses to change the front window, the mode stops and says so.
+- If Windows refuses to change the front window, the app asks a second time while it shares its input with the front window (`AttachThreadInput`). This sends nothing to the game. It is not tried when either window has stopped responding, and it runs on its own thread with a time limit so that the game cannot freeze the app. The same second try serves the shortcuts and the page.
+- If Windows still refuses, the mode stops and says so.
+- The mode writes `tour-de-clics.txt` in the data folder: what it saw and did, with places in the list instead of names.
 
 ## Consequences
 
-- Windows normally gives the right to change the front window to the program that received the last input. A shortcut gives it to the app, but a click goes to the game, so Windows may refuse in this mode.
+- Windows normally gives the right to change the front window to the program that received the last input. A shortcut gives it to the app, but a click goes to the game. Windows can then refuse with no time limit: on the user's PC the foreground lock time-out is 2147483647 ms, although the registry says 0. The app does not change this setting, because it applies to every program.
+- Microsoft does not list shared input among the conditions that allow the change, so a Windows update may stop it. `SwitchToThisWindow` was rejected because Microsoft says it is not for general use.
+- The hidden desktop of the screenshot tool never has a front window, so neither the refusal nor the second try can be reproduced there. Only a trial in the game proves them.
 - Remote control programs often make clicks by software. The mode does not see those.

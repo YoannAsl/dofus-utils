@@ -66,7 +66,7 @@ public sealed partial class MultiAccountViewModel : ObservableObject, IDisposabl
         this.switcher = switcher;
         Finder = finder;
         this.overlay = overlay;
-        clicks = new((isDown, x, y) => dispatcher.InvokeAsync(() => OnLeftButton(isDown, x, y), DispatcherPriority.Input));
+        clicks = new(button => dispatcher.InvokeAsync(() => OnLeftButton(button), DispatcherPriority.Input));
         afterClick.Tick += (_, _) => FinishClick();
         bannerTimer.Tick += (_, _) => ShowBanner();
         front.Changed += Refresh;
@@ -256,12 +256,17 @@ public sealed partial class MultiAccountViewModel : ObservableObject, IDisposabl
         Tell(ClickModeName, reason);
     }
 
-    private void OnLeftButton(bool isDown, int x, int y)
+    private void OnLeftButton(LeftButton button)
     {
         if (!IsClickModeOn) return;
+        if (button.IsInjected)
+        {
+            switcher.NoteInjected(button.IsDown);
+            return;
+        }
         afterClick.Stop();
-        if (isDown) switcher.Press(x, y);
-        else if (switcher.Release(x, y)) afterClick.Start();
+        if (button.IsDown) switcher.Press(button.X, button.Y);
+        else if (switcher.Release(button.X, button.Y)) afterClick.Start();
     }
 
     private void FinishClick()

@@ -1,3 +1,4 @@
+using System.IO;
 using AtelierDofus.App.Platform;
 using AtelierDofus.Core.MultiAccount;
 using AtelierDofus.Core.Storage;
@@ -226,6 +227,69 @@ public sealed class MultiAccountTests : IDisposable
     }
 
     [Fact]
+    public void The_log_of_a_round_says_what_happened_without_a_character_name()
+    {
+        Open((1, "Alba"), (2, "Brune"), (3, "Cyan"));
+        desktop.Front = 1;
+        switcher.StartRound();
+        switcher.NoteInjected(isDown: true);
+        switcher.Press(100, 100);
+        switcher.Release(160, 100);
+        desktop.IsPointerInGame = false;
+        switcher.Press(100, 100);
+        switcher.Release(100, 100);
+        desktop.IsPointerInGame = true;
+        Click();
+        switcher.Press(100, 100);
+        switcher.Release(100, 100);
+        desktop.Front = 99;
+        switcher.FinishClick();
+        switcher.StopRound();
+        Click();
+
+        Assert.Equal(
+        [
+            "Début : 3 fenêtre(s), fenêtre 1 devant",
+            "Bouton enfoncé : ignoré, clic fait par un logiciel",
+            "Bouton enfoncé : fenêtre 1",
+            "Bouton relâché : ignoré, glissement",
+            "Bouton enfoncé : ignoré, pas sur une fenêtre du jeu",
+            "Bouton relâché : ignoré",
+            "Bouton enfoncé : fenêtre 1",
+            "Bouton relâché : clic",
+            "Passage à la fenêtre 2",
+            "Résultat : fenêtre 2 devant",
+            "Bouton enfoncé : fenêtre 2",
+            "Bouton relâché : clic",
+            "Pas de changement : clic sur la fenêtre 2, mais autre programme devant",
+            "Résultat : autre programme devant",
+            "Fin",
+        ], LoggedNotes());
+
+        switcher.StartRound();
+        Assert.Single(LoggedNotes());
+    }
+
+    [Fact]
+    public void The_log_stops_growing_at_its_limit()
+    {
+        var log = new ClickModeLog(data.Directory.ClickModeLogFile, TimeProvider.System);
+        log.Start("Début");
+        for (var line = 0; line < 5000; line++) log.Note("Bouton enfoncé : fenêtre 1");
+        Assert.InRange(new FileInfo(data.Directory.ClickModeLogFile).Length, ClickModeLog.LongestLength - 100, ClickModeLog.LongestLength);
+    }
+
+    [Fact]
+    public void A_log_that_cannot_be_written_does_not_stop_the_mode()
+    {
+        Open((1, "Alba"), (2, "Brune"));
+        desktop.Front = 1;
+        Directory.CreateDirectory(data.Directory.ClickModeLogFile);
+        Assert.True(switcher.StartRound());
+        Assert.Equal((SwitchResult.Switched, 2), Click());
+    }
+
+    [Fact]
     public void A_round_needs_two_windows()
     {
         Open((1, "Alba"));
@@ -241,7 +305,7 @@ public sealed class MultiAccountTests : IDisposable
         Assert.Equal(4, AccountShortcuts.Wanted(isOn: true, isGameInFront: true).Intersect(AccountShortcuts.Direct).Count());
     }
 
-    private AccountSwitcher Restarted() => new(desktop, new(new SettingsStore(database)));
+    private AccountSwitcher Restarted() => new(desktop, new(new SettingsStore(database)), new(data.Directory.ClickModeLogFile, new ManualClock(new(2026, 12, 27, 20, 0, 0, TimeSpan.Zero))));
 
     private void Open(params (nint Window, string Title)[] windows)
     {
@@ -249,6 +313,8 @@ public sealed class MultiAccountTests : IDisposable
         if (desktop.Windows.All(window => window.Handle != desktop.Front)) desktop.Front = windows[0].Window;
         switcher.Refresh();
     }
+
+    private string[] LoggedNotes() => [.. File.ReadAllLines(data.Directory.ClickModeLogFile).Select(line => line["20:00:00.000  ".Length..])];
 
     private IEnumerable<string?> Names() => switcher.Accounts.Select(account => account.Character);
 

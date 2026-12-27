@@ -3,11 +3,13 @@ using AtelierDofus.Core.MultiAccount;
 
 namespace AtelierDofus.App.Platform;
 
-public sealed class GameWindows : IGameWindows
+public sealed class GameWindows(ClickModeLog log) : IGameWindows
 {
     private const int SmallestWidth = 800;
     private const int SmallestHeight = 500;
     private const int LongestTitle = 512;
+
+    private readonly WindowChange change = new(new Foreground(), log);
 
     public nint Front => NativeMethods.GetForegroundWindow();
 
@@ -25,10 +27,8 @@ public sealed class GameWindows : IGameWindows
 
     public bool BringForward(nint window)
     {
-        var before = Front;
-        if (before == window) return true;
         if (NativeMethods.IsIconic(window)) NativeMethods.ShowWindowAsync(window, NativeMethods.ShowRestore);
-        return NativeMethods.SetForegroundWindow(window) && (before == 0 || Front != before);
+        return change.BringForward(window);
     }
 
     internal static bool IsClientSize(int width, int height) => width >= SmallestWidth && height >= SmallestHeight;

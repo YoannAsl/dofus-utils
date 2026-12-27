@@ -189,7 +189,7 @@ public sealed class MultiAccountPageTests : IDisposable
         var dispatcher = Dispatcher.CurrentDispatcher;
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
         var options = new MultiAccountOptions(settings);
-        var switcher = new AccountSwitcher(desktop, new(settings));
+        var switcher = new AccountSwitcher(desktop, new(settings), new(data.Directory.ClickModeLogFile, TimeProvider.System));
         var dofusDb = new FakeDofusDb { Icon = File.ReadAllBytes(InventoryScreen.Fixture("stapes_icon.png")) }.Client();
         var items = new ItemSuggestions(dofusDb, new(dofusDb, data.Directory.CatalogueFile));
         using var finder = new ItemFinderViewModel(options, archive, items, new(dofusDb, data.Directory.IconsFolder, ImageConversion.WithTransparency), switcher, watch, dispatcher);

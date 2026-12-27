@@ -2,7 +2,9 @@ using System.Runtime.InteropServices;
 
 namespace AtelierDofus.App.Platform;
 
-public sealed class MouseClicks(Action<bool, int, int> onLeftButton) : IDisposable
+public readonly record struct LeftButton(bool IsDown, bool IsInjected, int X, int Y);
+
+public sealed class MouseClicks(Action<LeftButton> onLeftButton) : IDisposable
 {
     private const uint Injected = 0x01 | 0x02;
 
@@ -43,8 +45,6 @@ public sealed class MouseClicks(Action<bool, int, int> onLeftButton) : IDisposab
         GC.KeepAlive(procedure);
     }
 
-    private void Note(bool isDown, NativeMethods.MouseEvent click)
-    {
-        if ((click.Flags & Injected) == 0) onLeftButton(isDown, click.Position.X, click.Position.Y);
-    }
+    private void Note(bool isDown, NativeMethods.MouseEvent click) =>
+        onLeftButton(new(isDown, (click.Flags & Injected) != 0, click.Position.X, click.Position.Y));
 }
