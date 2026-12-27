@@ -1,74 +1,97 @@
+using AtelierDofus.Core.Imaging;
+
 namespace AtelierDofus.Core.MultiAccount;
 
-public enum SharedInputResult
+public enum StackPlace
 {
-    Asked,
-    NotShared,
-    TookTooLong,
+    Topmost,
+    NotTopmost,
 }
 
-public interface IForeground
+public sealed record StackedWindow(nint Handle, PixelRect Area);
+
+public interface IWindowStack
 {
     nint Front { get; }
 
-    bool IsHung(nint window);
-
     bool Ask(nint window);
 
-    SharedInputResult AskSharingInputWith(nint front, nint window);
+    bool IsMinimized(nint window);
+
+    bool IsTopmost(nint window);
+
+    void RestoreWithoutActivating(nint window);
+
+    void PlaceWithoutActivating(nint window, StackPlace place);
+
+    IReadOnlyList<StackedWindow> FromTop(IReadOnlyList<nint> windows);
 
     void WaitABit();
 }
 
-public sealed class WindowChange(IForeground foreground, ClickModeLog log)
+public sealed class WindowChange(IWindowStack stack, ClickModeLog log)
 {
     public const int LongestWait = 20;
+    private const int LooksBeforeItIsSettled = 3;
+
+    public bool WaitForFront(nint window) => Wait(LongestWait, () => stack.Front == window);
 
     public bool BringForward(nint window)
     {
-        var before = foreground.Front;
+        var before = stack.Front;
         if (before == window) return true;
-        if (foreground.Ask(window) && HasLeft(before))
-        {
-            log.Note("Appel normal : accepté");
-            return true;
-        }
-        log.Note("Appel normal : refusé");
-        return BringForwardSharingInput(before, window);
+        var isAccepted = stack.Ask(window) && Wait(LongestWait, () => stack.Front is var front && front != 0 && front != before);
+        log.Note($"Appel normal : {(isAccepted ? "accepté" : "refusé")}");
+        return isAccepted;
     }
 
-    private bool BringForwardSharingInput(nint before, nint window)
+    public bool Show(nint window, IReadOnlyList<nint> games, int x, int y)
     {
-        if (before == 0)
+        if (stack.IsMinimized(window))
         {
-            log.Note("Second moyen : impossible, aucune fenêtre n’était devant");
-            return false;
+            log.Note("Fenêtre réduite : affichée sans l’activer");
+            stack.RestoreWithoutActivating(window);
         }
-        if (foreground.IsHung(before) || foreground.IsHung(window))
-        {
-            log.Note("Second moyen : pas essayé, une fenêtre ne répond pas");
-            return false;
-        }
-        var result = foreground.AskSharingInputWith(before, window);
-        var succeeded = result == SharedInputResult.NotShared ? HasLeftNow(before) : HasLeft(before);
-        log.Note($"Second moyen : {(succeeded ? "accepté" : "refusé")}{result switch
-        {
-            SharedInputResult.NotShared => ", rattachement impossible",
-            SharedInputResult.TookTooLong => ", réponse trop lente",
-            _ => "",
-        }}");
-        return succeeded;
+        else if (BringForward(window)) return true;
+        return Raise(window, games, x, y);
     }
 
-    private bool HasLeft(nint before)
+    private bool Raise(nint window, IReadOnlyList<nint> games, int x, int y)
     {
-        for (var wait = 0; wait < LongestWait; wait++)
+        var wasTopmost = stack.IsTopmost(window);
+        try
         {
-            if (HasLeftNow(before)) return true;
-            foreground.WaitABit();
+            stack.PlaceWithoutActivating(window, StackPlace.Topmost);
         }
-        return HasLeftNow(before);
+        finally
+        {
+            if (!wasTopmost) stack.PlaceWithoutActivating(window, StackPlace.NotTopmost);
+        }
+        var goodLooks = 0;
+        var isRaised = Wait(LongestWait, () =>
+        {
+            goodLooks = stack.IsTopmost(window) == wasTopmost && IsUncovered(window, stack.FromTop(games), x, y) ? goodLooks + 1 : 0;
+            return goodLooks == LooksBeforeItIsSettled;
+        });
+        if (!wasTopmost && stack.IsTopmost(window)) stack.PlaceWithoutActivating(window, StackPlace.NotTopmost);
+        log.Note($"Mise au-dessus : {(isRaised ? "acceptée" : "refusée")}");
+        return isRaised;
     }
 
-    private bool HasLeftNow(nint before) => foreground.Front is var front && front != 0 && front != before;
+    private static bool IsUncovered(nint window, IReadOnlyList<StackedWindow> games, int x, int y)
+    {
+        if (games.FirstOrDefault(game => game.Handle == window) is not { } wanted) return false;
+        var needed = wanted.Area.Contains(x, y) ? new(x, y, 1, 1) : wanted.Area;
+        return !games.TakeWhile(game => game != wanted).Any(above => above.Area.Intersects(needed));
+    }
+
+    private bool Wait(int longest, Func<bool> isDone)
+    {
+        for (var wait = 0; wait < longest; wait++)
+        {
+            if (isDone()) return true;
+            stack.WaitABit();
+        }
+        return isDone();
+    }
 }

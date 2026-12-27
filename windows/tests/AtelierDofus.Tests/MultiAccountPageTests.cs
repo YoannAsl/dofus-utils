@@ -226,6 +226,10 @@ public sealed class MultiAccountPageTests : IDisposable
 
         public nint GameAreaAt(int x, int y) => 0;
 
+        public bool WaitForFront(nint window) => Front == window;
+
+        public bool Show(nint window, IReadOnlyList<nint> games, int x, int y) => BringForward(window);
+
         public bool BringForward(nint window)
         {
             if (!Refuses) Front = window;

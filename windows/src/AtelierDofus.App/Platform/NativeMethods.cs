@@ -6,6 +6,7 @@ internal static partial class NativeMethods
 {
     public const int GwlExStyle = -20;
     public const nint WsExNoActivate = 0x08000000;
+    public const nint WsExTopmost = 0x00000008;
     public const nint WsExToolWindow = 0x00000080;
     public const int WmHotkey = 0x0312;
     public const int WmMouseActivate = 0x0021;
@@ -16,7 +17,9 @@ internal static partial class NativeMethods
     public const uint ModShift = 0x0004;
     public const uint ModNoRepeat = 0x4000;
     public const uint SwpNoSize = 0x0001;
+    public const uint SwpNoMove = 0x0002;
     public const uint SwpNoActivate = 0x0010;
+    public const uint SwpAsyncWindowPos = 0x4000;
     public const int WhKeyboardLowLevel = 13;
     public const int WhMouseLowLevel = 14;
     public const int WmLeftButtonDown = 0x0201;
@@ -26,15 +29,16 @@ internal static partial class NativeMethods
     public const int WmSysKeyDown = 0x0104;
     public const int WmSysKeyUp = 0x0105;
     public const uint WmQuit = 0x0012;
-    public const uint LeaveInQueue = 0x0000;
     public const uint EventSystemForeground = 0x0003;
     public const uint GetOwner = 4;
     public const uint GetRoot = 2;
+    public const int ShowNoActivate = 4;
     public const int ShowRestore = 9;
     public const uint SourceCopy = 0x00CC0020;
     public const int StdErrorHandle = -12;
     public const uint AttachParentProcess = uint.MaxValue;
     public static readonly nint HwndTopmost = -1;
+    public static readonly nint HwndNotTopmost = -2;
     public static readonly nint HwndMessageOnly = -3;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -146,18 +150,6 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetForegroundWindow(nint window);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool AttachThreadInput(uint thread, uint otherThread, [MarshalAs(UnmanagedType.Bool)] bool isShared);
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool IsHungAppWindow(nint window);
-
-    [LibraryImport("user32.dll", EntryPoint = "PeekMessageW")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool PeekMessage(out Message message, nint window, uint first, uint last, uint removal);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

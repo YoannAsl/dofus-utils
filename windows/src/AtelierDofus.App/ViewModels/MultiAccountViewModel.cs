@@ -283,7 +283,7 @@ public sealed partial class MultiAccountViewModel : ObservableObject, IDisposabl
 
     private void ShowBanner()
     {
-        if (!switcher.IsGameInFront || DofusWindow.InForeground() is not { } window)
+        if (!switcher.IsGameInFront || DofusWindow.Of(switcher.VisibleWindow) is not { } window)
         {
             banner.Hide();
             return;
@@ -291,11 +291,11 @@ public sealed partial class MultiAccountViewModel : ObservableObject, IDisposabl
         banner.ShowOver(window.ClientArea, $"{ClickModeName} · {Math.Min(switcher.RoundClicks + 1, switcher.Accounts.Count)} sur {switcher.Accounts.Count}");
     }
 
-    private void NoteGameArea() => gameArea = DofusWindow.InForeground()?.ClientArea ?? gameArea;
+    private void NoteGameArea() => gameArea = DofusWindow.Of(switcher.VisibleWindow)?.ClientArea ?? gameArea;
 
     private void Tell(string heading, string details)
     {
-        if (DofusWindow.InForeground()?.ClientArea is { } area) gameArea = area;
+        if (DofusWindow.Of(switcher.VisibleWindow)?.ClientArea is { } area) gameArea = area;
         else if (NativeMethods.GetForegroundWindow() != 0 && !switcher.IsGameInFront) return;
         if (gameArea is { } place) overlay.ShowMessage(heading, details, place, null);
     }

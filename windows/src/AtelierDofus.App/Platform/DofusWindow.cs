@@ -9,16 +9,24 @@ public sealed record DofusWindow(nint Handle, PixelRect ClientArea)
 {
     private static (uint Id, bool IsDofus) lastProcess;
 
-    public static DofusWindow? InForeground()
+    public static DofusWindow? InForeground() =>
+        Of(NativeMethods.GetForegroundWindow()) is { } front && !GameWindows.IsCoveredByAnother(front.Handle, front.ClientArea) ? front : null;
+
+    public static DofusWindow? Of(nint window)
     {
-        var window = NativeMethods.GetForegroundWindow();
         if (window == 0 || NativeMethods.IsIconic(window)) return null;
         NativeMethods.GetWindowThreadProcessId(window, out var processId);
-        if (!IsDofus(processId) || !NativeMethods.GetClientRect(window, out var client)) return null;
+        if (!IsDofus(processId)) return null;
+        var area = ClientAreaOf(window);
+        return area.IsEmpty ? null : new(window, area);
+    }
+
+    internal static PixelRect ClientAreaOf(nint window)
+    {
+        if (!NativeMethods.GetClientRect(window, out var client)) return default;
         var origin = new NativeMethods.Point();
         NativeMethods.ClientToScreen(window, ref origin);
-        var area = new PixelRect(origin.X, origin.Y, client.Right, client.Bottom);
-        return area.IsEmpty ? null : new(window, area);
+        return new(origin.X, origin.Y, client.Right, client.Bottom);
     }
 
     public string? Character => Account.CharacterIn(GameWindows.TitleOf(Handle));

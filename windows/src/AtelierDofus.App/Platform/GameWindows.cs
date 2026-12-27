@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.MultiAccount;
 
 namespace AtelierDofus.App.Platform;
@@ -9,7 +10,7 @@ public sealed class GameWindows(ClickModeLog log) : IGameWindows
     private const int SmallestHeight = 500;
     private const int LongestTitle = 512;
 
-    private readonly WindowChange change = new(new Foreground(), log);
+    private readonly WindowChange change = new(new WindowStack(), log);
 
     public nint Front => NativeMethods.GetForegroundWindow();
 
@@ -19,10 +20,7 @@ public sealed class GameWindows(ClickModeLog log) : IGameWindows
     public nint GameAreaAt(int x, int y)
     {
         var window = NativeMethods.GetAncestor(NativeMethods.WindowFromPoint(new() { X = x, Y = y }), NativeMethods.GetRoot);
-        if (window == 0 || !NativeMethods.GetClientRect(window, out var client)) return 0;
-        var origin = new NativeMethods.Point();
-        NativeMethods.ClientToScreen(window, ref origin);
-        return x >= origin.X && x < origin.X + client.Right && y >= origin.Y && y < origin.Y + client.Bottom ? window : 0;
+        return window != 0 && DofusWindow.ClientAreaOf(window).Contains(x, y) ? window : 0;
     }
 
     public bool BringForward(nint window)
@@ -30,6 +28,13 @@ public sealed class GameWindows(ClickModeLog log) : IGameWindows
         if (NativeMethods.IsIconic(window)) NativeMethods.ShowWindowAsync(window, NativeMethods.ShowRestore);
         return change.BringForward(window);
     }
+
+    public bool WaitForFront(nint window) => change.WaitForFront(window);
+
+    public bool Show(nint window, IReadOnlyList<nint> games, int x, int y) => change.Show(window, games, x, y);
+
+    internal static bool IsCoveredByAnother(nint window, PixelRect area) =>
+        TopLevelWindows().TakeWhile(above => above != window).Any(above => IsClient(above) && !NativeMethods.IsIconic(above) && DofusWindow.ClientAreaOf(above).Intersects(area) && BelongsToDofus(above));
 
     internal static bool IsClientSize(int width, int height) => width >= SmallestWidth && height >= SmallestHeight;
 
@@ -65,7 +70,7 @@ public sealed class GameWindows(ClickModeLog log) : IGameWindows
         return new(text, 0, NativeMethods.GetWindowText(window, text, LongestTitle));
     }
 
-    private static unsafe List<nint> TopLevelWindows()
+    internal static unsafe List<nint> TopLevelWindows()
     {
         var found = new List<nint>();
         var handle = GCHandle.Alloc(found);
