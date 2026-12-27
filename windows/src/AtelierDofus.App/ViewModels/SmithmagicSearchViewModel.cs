@@ -10,12 +10,43 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AtelierDofus.App.ViewModels;
 
+public static class SmithmagicColumns
+{
+    public const string Item = "Item";
+    public const string Level = "Niveau";
+    public const string Jet = "Jet";
+    public const string Runes = "Runes";
+    public const string Price = "Prix item";
+    public const string Cost = "Coût / 1 000 dens.";
+
+    public static IReadOnlyList<string> All { get; } = [Item, Level, Jet, Runes, Price, Cost];
+
+    public static bool StartsWithTheHighest(string column) => column is Jet or Runes;
+
+    public static IReadOnlyList<SmithmagicOffer> Sort(IEnumerable<SmithmagicOffer> offers, string column, bool isDescending) => (column, isDescending) switch
+    {
+        (Item, false) => [.. offers.OrderBy(offer => offer.Candidate.Item.Name, French.Alphabetical)],
+        (Item, true) => [.. offers.OrderByDescending(offer => offer.Candidate.Item.Name, French.Alphabetical)],
+        _ => TableOrder.Sort(offers, offer => ValueOf(offer, column), isDescending),
+    };
+
+    private static IComparable? ValueOf(SmithmagicOffer offer, string column) => column switch
+    {
+        Level => offer.Candidate.Level,
+        Jet => offer.Candidate.MaxValue,
+        Price => offer.ItemPrice,
+        Cost => offer.CostPerDensity,
+        _ => offer.Candidate.RuneUses,
+    };
+}
+
 public sealed class SmithmagicOfferViewModel(SmithmagicOffer offer, Rune rune, PriceBook book) : ObservableObject
 {
     private SmithmagicOffer offer = offer;
 
     public GameItem Item => offer.Candidate.Item;
-    public string TypeText => $"{offer.Candidate.TypeName} · niv. {offer.Candidate.Level}";
+    public string TypeText => offer.Candidate.TypeName;
+    public string LevelText => French.Number(offer.Candidate.Level);
     public string JetText => offer.Candidate.MinValue == offer.Candidate.MaxValue ? $"{offer.Candidate.MaxValue}" : $"{offer.Candidate.MinValue} à {offer.Candidate.MaxValue}";
     public string? EffectText => rune.Effect?.Label;
     public string UsesText => French.Number(offer.Candidate.RuneUses);
@@ -23,7 +54,7 @@ public sealed class SmithmagicOfferViewModel(SmithmagicOffer offer, Rune rune, P
     public string CostText => offer.CostPerDensity is { } cost ? French.Money(cost) : "–";
     public string CostNote => offer switch
     {
-        { ItemPrice: null } => "Prix item requis",
+        { ItemPrice: null } => "Prix manquant",
         { RuneCost: null } => "Hors coût runes",
         _ => $"{French.Money(offer.TotalCost!.Value)} total",
     };
@@ -50,7 +81,7 @@ public sealed class SmithmagicOfferViewModel(SmithmagicOffer offer, Rune rune, P
     }
 }
 
-public sealed partial class SmithmagicSearchViewModel : ObservableObject
+public sealed partial class SmithmagicSearchViewModel : ObservableObject, ISortableRows
 {
     private const int MostShown = 40;
 
@@ -69,7 +100,7 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
         Job = Jobs[0];
         TypeChoices = [AllTypes];
         SelectedType = AllTypes;
-        Order = Orders[0];
+        Order = SmithmagicColumns.Runes;
         RunePicker = ItemPickerViewModel.ForDenseRunes("Rune");
         RunePicker.Fill(Rune.ToItem());
         RunePicker.Picked += item => Rune = GameData.DenseRunes.First(rune => rune.Id == item.Id);
@@ -83,8 +114,12 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
 
     public ItemPickerViewModel RunePicker { get; }
     public IReadOnlyList<SmithmagicJob> Jobs => SmithmagicJob.All;
-    public IReadOnlyList<Choice<SmithmagicOrder>> Orders { get; } = [new("Potentiel XP", SmithmagicOrder.Potential), new("Coût / densité", SmithmagicOrder.Cost), new("Niveau", SmithmagicOrder.Level), new("Nom", SmithmagicOrder.Name)];
-    public ObservableCollection<SmithmagicOfferViewModel> Offers { get; } = [];
+    public IReadOnlyList<string> Orders => SmithmagicColumns.All;
+    public string SortedBy => Order;
+    public bool IsDescending { get; private set; }
+
+    [ObservableProperty]
+    public partial ObservableCollection<SmithmagicOfferViewModel> Shown { get; private set; } = [];
 
     [ObservableProperty]
     public partial Rune Rune { get; private set; }
@@ -109,7 +144,7 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
     public partial string SearchText { get; set; } = "";
 
     [ObservableProperty]
-    public partial Choice<SmithmagicOrder> Order { get; set; }
+    public partial string Order { get; set; }
 
     [ObservableProperty]
     public partial string? Status { get; private set; }
@@ -120,10 +155,13 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
 
     public bool HasTypes => TypeChoices.Count > 1;
     public string RuneNote => $"{Rune.Effect!.Label} · {French.Decimal(Rune.Density)} densité par rune";
-    public string RuneCostText => Acquisition is { } best ? French.Money(best.Cost) : "Prix requis";
-    public string RuneCostNote => Acquisition?.Label ?? "Renseigne le prix direct ou le craft de la rune.";
+    public GameItem? UnpricedRune => Acquisition is null ? Rune.ToItem() : null;
+    public string RuneCostText => Acquisition is { } best ? French.Money(best.Cost) : "Prix manquant";
+    public string RuneCostNote => Acquisition?.Label ?? "Sans lui, les coûts ne comptent pas les runes.";
     public string CandidatesText => IsLoading ? "…" : IsShown ? $"{French.Number(matching)} / {French.Number(candidates.Count)}" : "0";
-    public string? CandidatesNote => !IsLoading && matching > MostShown ? $"Affichage des {MostShown} meilleurs." : null;
+    public string? CandidatesNote => !IsLoading && matching > MostShown ? $"Les {MostShown} premiers sont affichés." : null;
+    public SmithmagicOfferViewModel? FirstUnpriced => Shown.FirstOrDefault(offer => offer.Price is null);
+    public string? MissingText => Shown.Count(offer => offer.Price is null) is > 0 and var missing ? $"Il manque le prix de {French.Number(missing)} {French.Plural(missing, "item")} pour comparer les coûts." : null;
     public string? EmptyMessage => IsLoading ? "Chargement des items compatibles…"
         : hasFailed ? "DofusDB ne répond pas : réessaie dans un instant."
         : !IsShown ? "Lance une recherche pour afficher les items compatibles."
@@ -149,7 +187,20 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value) => Refresh();
 
-    partial void OnOrderChanged(Choice<SmithmagicOrder> value) => Refresh();
+    partial void OnOrderChanged(string value) => Sort(SmithmagicColumns.StartsWithTheHighest(value));
+
+    public void SortBy(string column)
+    {
+        if (column == Order) Sort(!IsDescending);
+        else Order = column;
+    }
+
+    private void Sort(bool isDescending)
+    {
+        IsDescending = isDescending;
+        Shown = [];
+        Refresh();
+    }
 
     [RelayCommand(CanExecute = nameof(CanSearch))]
     private async Task SearchAsync()
@@ -182,16 +233,16 @@ public sealed partial class SmithmagicSearchViewModel : ObservableObject
             : IsShown ? $"{French.Number(candidates.Count)} {French.Plural(candidates.Count, "item compatible", "items compatibles")} pour {Rune.Name}."
             : hasSearched ? "Relance une recherche avec les nouveaux critères."
             : null;
-        Offers.Clear();
+        Shown.Clear();
         Refresh();
     }
 
     private void Refresh()
     {
         if (RunePicker is null) return;
-        IReadOnlyList<SmithmagicOffer> found = IsLoading ? [] : SmithmagicOffer.Search(candidates, new(SelectedType?.Value, FormNumbers.Quantity(MinLevelText), FormNumbers.Quantity(MaxLevelText), SearchText.Trim()), Order.Value, Acquisition?.Cost, book.Get);
+        var found = IsLoading ? [] : SmithmagicColumns.Sort(SmithmagicOffer.Search(candidates, new(SelectedType?.Value, FormNumbers.Quantity(MinLevelText), FormNumbers.Quantity(MaxLevelText), SearchText.Trim()), SmithmagicOrder.Potential, Acquisition?.Cost, book.Get), Order, IsDescending);
         matching = found.Count;
-        KeyedRows.Match(Offers, [.. found.Take(MostShown)], row => row.Item.Id, offer => offer.Candidate.Item.Id, offer => new(offer, Rune, book), (row, offer) => row.Show(offer));
-        foreach (var name in (string[])[nameof(RuneNote), nameof(RuneCostText), nameof(RuneCostNote), nameof(CandidatesText), nameof(CandidatesNote), nameof(EmptyMessage), nameof(EmptyAction)]) OnPropertyChanged(name);
+        KeyedRows.Match(Shown, [.. found.Take(MostShown)], row => row.Item.Id, offer => offer.Candidate.Item.Id, offer => new(offer, Rune, book), (row, offer) => row.Show(offer));
+        foreach (var name in (string[])[nameof(RuneNote), nameof(UnpricedRune), nameof(MissingText), nameof(RuneCostText), nameof(RuneCostNote), nameof(CandidatesText), nameof(CandidatesNote), nameof(EmptyMessage), nameof(EmptyAction)]) OnPropertyChanged(name);
     }
 }
