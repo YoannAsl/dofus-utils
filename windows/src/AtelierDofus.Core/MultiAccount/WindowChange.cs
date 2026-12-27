@@ -52,7 +52,7 @@ public sealed class WindowChange(IWindowStack stack, ClickModeLog log)
             log.Note("Fenêtre réduite : affichée sans l’activer");
             stack.RestoreWithoutActivating(window);
         }
-        else if (BringForward(window)) return true;
+        else if (stack.Front != window && BringForward(window)) return true;
         return Raise(window, games, x, y);
     }
 

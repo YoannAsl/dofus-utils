@@ -16,6 +16,7 @@ The user plays several accounts in windows on one PC and switched between them w
 ### Shortcuts
 
 - Next, previous and « Tour de clics » work everywhere. A shortcut that is already taken is marked « Déjà pris » where the page shows it, and tried again while the page is open.
+- Next and previous start from the account on screen. After « Tour de clics » it may not be the active one. If the account to show is already active but covered, it is only raised, as in the mode.
 - Ctrl+Alt+1 to 4 are held only while a listed Dofus window is in front. AltGr is Ctrl+Alt to Windows, so holding them all the time would block `~`, `#` and `{` on French keyboards in every program. They are still blocked in the game's chat.
 
 ### Page

@@ -43,6 +43,15 @@ public sealed class WindowChangeTests : IDisposable
     }
 
     [Fact]
+    public void An_active_window_covered_by_another_is_raised()
+    {
+        stack.Order.Remove(Other);
+        stack.Order.Insert(0, Other);
+        Assert.True(change.Show(Clicked, [Clicked, Next, Other], 100, 100));
+        Assert.Equal((Clicked, Clicked), (stack.Top, stack.Front));
+    }
+
+    [Fact]
     public void A_window_the_player_keeps_topmost_stays_topmost()
     {
         stack.Topmost.UnionWith([Clicked, Next]);

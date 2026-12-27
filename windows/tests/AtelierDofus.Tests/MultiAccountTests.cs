@@ -233,6 +233,42 @@ public sealed class MultiAccountTests : IDisposable
         Assert.Equal(2, switcher.VisibleWindow);
     }
 
+    [Theory]
+    [InlineData(2, 1)]
+    [InlineData(2, -1)]
+    [InlineData(3, 1)]
+    [InlineData(3, -1)]
+    public void Next_and_previous_after_a_round_start_from_the_visible_account(int count, int step)
+    {
+        Open([.. new[] { (1, "Alba"), (2, "Brune"), (3, "Cyan") }.Take(count).Select(window => ((nint)window.Item1, window.Item2))]);
+        desktop.Front = desktop.OnTop = 1;
+        desktop.OnlyRaises = true;
+        switcher.StartRound();
+        for (var click = 0; click < count; click++) ClickAndActivate();
+        Assert.Equal((1, count), (desktop.OnTop, desktop.Front));
+
+        var expected = step == 1 ? 2 : count;
+        Assert.Equal(SwitchResult.Switched, switcher.Step(step));
+        Assert.Equal((expected, expected), (desktop.OnTop, switcher.VisibleWindow));
+        Assert.Equal(SwitchResult.Switched, switcher.Step(-step));
+        Assert.Equal(1, desktop.OnTop);
+    }
+
+    [Fact]
+    public void A_window_the_player_brings_back_after_a_round_is_the_visible_one()
+    {
+        Open((1, "Alba"), (2, "Brune"), (3, "Cyan"));
+        desktop.Front = desktop.OnTop = 1;
+        desktop.OnlyRaises = true;
+        switcher.StartRound();
+        for (var click = 0; click < 3; click++) ClickAndActivate();
+
+        desktop.Front = 2;
+        switcher.Refresh();
+        desktop.Front = 3;
+        Assert.Equal((SwitchResult.Switched, 1), (switcher.Step(1), desktop.Front));
+    }
+
     [Fact]
     public void A_click_counts_only_once_its_window_is_in_front()
     {
@@ -389,8 +425,10 @@ public sealed class MultiAccountTests : IDisposable
 
         public bool BringForward(nint window)
         {
-            if (!Refuses) Front = window;
-            return !Refuses;
+            if (Refuses) return false;
+            if (OnTop != 0 && Front != window) OnTop = window;
+            Front = window;
+            return true;
         }
     }
 }

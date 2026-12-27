@@ -5,7 +5,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 ## 1. Suivi des objets (`/ventes`)
 
 - [x] Three kinds in one form: craft, sale, brisage. Smithmagic comes from its own recorder.
-- [x] Item search limited to craftable items, 8 results, highest level first, from two words in any spelling (accents, `oe`/`œ`, punctuation). Up and Down highlight a result. Enter picks the highlighted result, or the first one. Escape closes the list.
+- [x] Item search limited to craftable items, 8 results: the exact name first, then the names that start with the text, then the others, each time with the highest level first. It works from two words in any spelling (accents, `oe`/`œ`, punctuation). Up and Down highlight a result. Enter picks the highlighted result, or the first one. Escape closes the list.
 - [x] Craft: total cost suggested from the recipe and saved prices, per unit and for the quantity; missing prices counted, with a link to complete them.
 - [x] Sale: total suggested from the saved HDV price; tax field with a « 2 % » shortcut, rounded up.
 - [x] Price per unit shown under the amount when the quantity is above 1.
@@ -22,7 +22,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Per item shortcuts: note a craft, a sale (quantity = stock), a brisage (quantity = stock, cost = stock cost).
 - [x] History: date, kind, item, runes, quantity, amount, tax, per unit; newest first.
 - [x] Every column of both tables sorts both ways, empty values last.
-- [x] Edit and delete any entry, with a confirmation; the entry being edited is highlighted; deleting it empties the form.
+- [x] Edit and delete any entry, with a confirmation; the entry being edited is highlighted; deleting it empties the form. While an entry is edited, no « Noter » button is selected: pressing one starts a new entry and leaves the edited one as it was.
 - [x] Copy a name with the button beside it.
 
 ### Smithmagic recorder
@@ -272,7 +272,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 - [x] The open Dofus windows are listed by character, in an order the user chooses with « Réordonner » and the app keeps ([ADR 19](adr/0019-multiple-accounts.md)). A click brings the window forward.
 - [x] Each character shows when its inventory and its bank were last read. Characters that were read but are not open come last, marked « Pas ouvert ».
-- [x] Ctrl+Alt+D and Ctrl+Alt+Maj+D bring the next and previous account forward. From another program, both go back to the last active account.
+- [x] Ctrl+Alt+D and Ctrl+Alt+Maj+D bring the next and previous account forward. From another program, both go back to the last active account. After « Tour de clics », they start from the account on screen, even when Windows has left another one active.
 - [x] Ctrl+Alt+1 to 4 go straight to the first four accounts, only while Dofus is in front.
 - [x] « Tour de clics » brings the next account forward after each click, and stops after one round. Ctrl+Alt+C starts and stops it. The last round is described in `tour-de-clics.txt`, without names.
 - [x] The shortcuts can be turned off in Réglages. One taken by another program is marked « Déjà pris » on the page.

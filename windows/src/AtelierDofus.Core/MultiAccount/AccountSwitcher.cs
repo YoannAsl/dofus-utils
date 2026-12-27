@@ -38,6 +38,7 @@ public sealed class AccountSwitcher
     {
         roster.Update(windows.Open());
         if (IsGameInFront) lastActive = windows.Front;
+        if (shown.Front != windows.Front || PlaceOf(shown.Window) < 0) shown = default;
     }
 
     public bool CanMove(Account account, int step) => roster.CanMove(account, step);
@@ -48,7 +49,7 @@ public sealed class AccountSwitcher
     {
         Refresh();
         if (Accounts.Count == 0) return SwitchResult.None;
-        var place = PlaceOf(windows.Front);
+        var place = PlaceOf(VisibleWindow);
         var target = place >= 0 ? (place + step + Accounts.Count) % Accounts.Count : Math.Max(0, PlaceOf(lastActive));
         return BringForward(Accounts[target].Window);
     }
@@ -124,15 +125,14 @@ public sealed class AccountSwitcher
             log.Note($"Clic pas compté : la fenêtre {PlaceOf(window) + 1} n’est pas passée devant, {Front()}");
             return SwitchResult.None;
         }
-        nint[] games = [.. Accounts.Select(account => account.Window)];
-        var (next, isOver) = round.After(window, games);
+        var (next, isOver) = round.After(window, Games);
         var isRefused = false;
         if (!isInFront) log.Note($"Pas de changement : clic sur la fenêtre {PlaceOf(window) + 1}, mais {Front()}");
         else if (next == 0) log.Note("Pas de changement : la première fenêtre est fermée");
         else
         {
             log.Note($"Passage à la fenêtre {PlaceOf(next) + 1}");
-            isRefused = !windows.Show(next, games, point.X, point.Y);
+            isRefused = !windows.Show(next, Games, point.X, point.Y);
             if (!isRefused) shown = (next, windows.Front);
         }
         log.Note($"Résultat : {Front()}, {UnderThePointer()}");
@@ -145,10 +145,13 @@ public sealed class AccountSwitcher
 
     private SwitchResult BringForward(nint window)
     {
-        if (!windows.BringForward(window)) return SwitchResult.Refused;
-        lastActive = window;
+        var isCovered = window == windows.Front && window != VisibleWindow;
+        if (!(isCovered ? windows.Show(window, Games, point.X, point.Y) : windows.BringForward(window))) return SwitchResult.Refused;
+        (lastActive, shown) = (window, default);
         return SwitchResult.Switched;
     }
+
+    private nint[] Games => [.. Accounts.Select(account => account.Window)];
 
     private string Front() => windows.Front is var front && front == 0 ? "aucune fenêtre devant"
         : PlaceOf(front) is var place and >= 0 ? $"fenêtre {place + 1} devant"
