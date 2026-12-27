@@ -76,7 +76,7 @@ public sealed partial class ReviewsViewModel : ObservableObject
     public string? Title => Review?.Problem.Title();
     public string? Explanation => Review?.Explanation();
     public string? ReadName => Review is { } review ? review.Reading.ItemName is not { } name ? "Nom illisible sur la capture." : name == SelectedItem?.Name ? null : $"Nom lu : {name}" : null;
-    public string Lots => string.Join("   ", (Review?.Reading.Lots ?? []).Select(lot => $"×{French.Number(lot.Quantity)} {French.Number(lot.TotalPrice)} k"));
+    public string Lots => string.Join("   ", (Review?.Reading.Lots ?? []).Select(lot => $"×{French.Number(lot.Quantity)} · {French.Number(lot.TotalPrice)} k"));
     public string Remaining => capture.Reviews.Count > 1 ? $"Captures à vérifier ({capture.Reviews.Count})" : "Capture à vérifier";
     public string WaitingText => $"Captures à vérifier : {capture.Reviews.Count}";
     public string? Seen => Review is { } review ? $"Vu le {review.SeenAt.ToLocalTime():d MMMM à HH:mm}{(review.Times > 1 ? $", {review.Times} fois" : "")}" : null;

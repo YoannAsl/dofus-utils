@@ -40,6 +40,13 @@ public sealed class ReviewPanelTests : IDisposable
         data.Dispose();
     }
 
+    [Fact]
+    public async Task The_lots_keep_their_quantity_apart_from_their_price()
+    {
+        await FailAsync(null, [new(1, 48), new(10, 450)], AuctionWarning.PriceDigitsMissing);
+        Assert.Equal("×1 · 48 k   ×10 · 450 k", new ReviewsViewModel(capture, matcher, new()).Lots);
+    }
+
     [Theory]
     [InlineData(AuctionWarning.PriceDigitsMissing)]
     [InlineData(AuctionWarning.PriceMissing)]
