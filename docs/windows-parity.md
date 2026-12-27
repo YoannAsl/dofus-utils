@@ -52,7 +52,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - `ForgeReadingTests` reads forge screenshots, once with recorded OCR and once with Windows OCR.
 - `TrackingTests` covers the forms, the recorder, editing, frozen prices and changes written by the site.
 - Screens looked at in the real app with a temporary database, in both themes.
-- `SalesHistoryTests` reads a crop of a real sales history with Windows OCR, and covers scrolling, filtering, doubtful readings, matching and undo.
+- `SalesHistoryTests` reads a real sales history window, with made-up dates, prices and total, with Windows OCR, and covers scrolling, filtering, doubtful readings, matching and undo.
 - `GameHistoryTests` reads three windows with unsold items with Windows OCR. They are real windows whose dates, quantities, prices and counters were replaced by made-up ones, drawn with digits of the same pictures. The third is at the usual Windows scale, with rows copied and « INVENDU » badges pasted in. It also covers scrolling, sorting, filters, two characters, restarts and backups.
 - Not checked: recording a real smithmagic in the game, and reading the sales history in the game itself.
 
