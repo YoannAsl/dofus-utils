@@ -17,14 +17,6 @@ public sealed record GameHistoryMatch(IReadOnlyList<ListedSale> Added, IReadOnly
 {
     public static GameHistoryMatch Between(IReadOnlyList<ListedSale> seen, string? character, IReadOnlyList<HistoryRecord> known)
     {
-        if (character is not null) return Among([.. known.Where(record => record.Character is null || record.Character == character)], seen, character);
-        return known.Select(record => record.Character).Append(null).Distinct()
-            .Select(owner => Among([.. known.Where(record => record.Character is null || record.Character == owner)], seen, null))
-            .MinBy(match => match.Added.Count)!;
-    }
-
-    private static GameHistoryMatch Among(IReadOnlyList<HistoryRecord> known, IReadOnlyList<ListedSale> seen, string? character)
-    {
         var unseen = known.ToList();
         var unmatched = seen.ToList();
         var completed = new List<HistoryRecord>();

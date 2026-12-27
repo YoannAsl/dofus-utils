@@ -196,8 +196,8 @@ public sealed class TrackingTests : IDisposable
         Assert.Equal("3 invendus à remettre en vente", page.UnsoldTitle);
         Assert.Equal(
             [
-                ("Lot de 10 · 2\u202f500 k le lot, soit 250 k/u · 01/12 à 10:00 · Alba", "Prix HDV enregistré : 320 k/u", false),
-                ("2 lots de 10 · 3\u202f954 k le lot, soit 395 k/u · 01/12 à 09:00 · Alba", "Plus cher que le prix HDV enregistré : 395 contre 320 k/u", true),
+                ("Lot de 10 · 2\u202f500 k le lot, soit 250 k/u · 01/12 à 10:00 · vu sur Alba", "Prix HDV enregistré : 320 k/u", false),
+                ("2 lots de 10 · 3\u202f954 k le lot, soit 395 k/u · 01/12 à 09:00 · vu sur Alba", "Plus cher que le prix HDV enregistré : 395 contre 320 k/u", true),
             ],
             page.Unsold.Select(row => (row.Text, row.MarketText, row.IsAboveMarket)));
 
@@ -206,6 +206,15 @@ public sealed class TrackingTests : IDisposable
         Assert.Empty(log.Trades);
         Assert.Null(page.Balance);
         Assert.False(page.HasWaitingSales);
+    }
+
+    [Fact]
+    public void Unsold_items_seen_on_two_characters_share_one_row()
+    {
+        history.Record([UnsoldLot("2026-12-01T09:00", 3954)], "0", "9", "Alba");
+        history.Record([UnsoldLot("2026-12-01T09:00", 3954), UnsoldLot("2026-12-01T09:00", 3954)], "0", "9", "Brune");
+
+        Assert.Equal("2 lots de 10 · 3\u202f954 k le lot, soit 395 k/u · 01/12 à 09:00 · vu sur Alba, Brune", Assert.Single(page.Unsold).Text);
     }
 
     [Fact]

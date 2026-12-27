@@ -143,14 +143,71 @@ public sealed class GameHistoryTests : IDisposable
     }
 
     [Fact]
-    public async Task Two_characters_can_have_the_same_row()
+    public async Task The_same_history_on_two_characters_is_recorded_once()
     {
         await ShowAsync(new(Unsold, Unsold, Soul), Alba);
-        await ShowAsync(new(Unsold, Soul), Brune);
-        await ShowAsync(new(Unsold, Unsold, Soul), Alba);
+        await ShowAsync(new(Unsold, Unsold, Soul), Brune);
+        await WatchAsync(Frame(new(Unsold, Unsold, Soul, Soul)), 8, Brune);
         await ShowAsync(new(Unsold, Soul), new(3, null));
 
-        Assert.Equal(["Alba", "Alba", "Alba", "Brune", "Brune"], Records().Select(record => record.Character).Order());
+        Assert.Equal(["Alba", "Alba", "Alba", "Brune"], Records().OrderBy(record => record.Id).Select(record => record.Character));
+        Assert.Equal((2, 2), (Records().Count(record => record.Sale.ItemName == Unsold.Name), Records().Count(record => record.Sale.ItemName == Soul.Name)));
+    }
+
+    [Theory]
+    [InlineData(UnsoldHandling.PutBackOnSale)]
+    [InlineData(UnsoldHandling.Ignored)]
+    public async Task An_item_handled_on_one_character_does_not_come_back_through_another(UnsoldHandling handling)
+    {
+        await ShowAsync(new(Unsold, Unsold, Soul), Alba);
+        history.Handle(history.ToPutBack, handling);
+        await ShowAsync(new(Unsold, Unsold, Soul), Brune);
+
+        Assert.Empty(history.ToPutBack);
+        Assert.Equal(3, Records().Count);
+    }
+
+    [Fact]
+    public async Task Two_histories_opened_in_turn_are_both_kept_and_never_joined()
+    {
+        WrittenSale[] shared = [Key, Unsold, Soul, OtherSoul];
+        var alba = new SalesWindow([Key with { When = "12/16/2026 • 07:20" }, .. shared]);
+        var brune = new SalesWindow([.. shared, Soul with { When = "12/13/2026 • 09:15" }]);
+        await WatchAsync(scene.Frame(), 8);
+        for (var turn = 0; turn < 2; turn++)
+        {
+            await WatchAsync(Frame(alba), 8, Alba);
+            await WatchAsync(Frame(brune), 8, Brune);
+        }
+
+        Assert.Equal(["Alba", "Alba", "Alba", "Alba", "Alba", "Brune"], Records().OrderBy(record => record.Id).Select(record => record.Character));
+        Assert.Equal(["2026-12-13T09:15", "2026-12-16T07:20"], Records().Select(record => record.Sale.ListedAt).Where(listedAt => listedAt is "2026-12-13T09:15" or "2026-12-16T07:20"));
+    }
+
+    [Fact]
+    public async Task Scrolling_the_same_long_history_on_two_characters_adds_nothing()
+    {
+        WrittenSale[] list = [Key, Unsold, .. Enumerable.Repeat(Soul, 9), .. Enumerable.Repeat(OtherSoul, 5), Key with { When = "12/12/2026 • 10:00" }, Unsold with { When = "12/12/2026 • 09:00" }];
+        await WatchAsync(scene.Frame(), 8);
+        foreach (var account in new[] { Alba, Brune, Alba })
+        {
+            foreach (var first in new[] { 0, 3, 6, 3, 0 }) await WatchAsync(Frame(new(list) { ScrolledBy = first * SalesWindow.RowHeight }), 6, account);
+        }
+
+        Assert.Equal((list.Length, 9, 5), (Records().Count, Records().Count(record => record.Sale.Price == 61_905), Records().Count(record => record.Sale.Price == 63_549)));
+        Assert.All(Records(), record => Assert.Equal("Alba", record.Character));
+    }
+
+    [Fact]
+    public async Task A_crafted_sale_read_on_two_characters_counts_once_in_the_balance()
+    {
+        log.Save(new Trade("craft", "2026-12-01T10:00:00.000Z", TradeKind.Craft, 1, Key.Name, null, 100, 5, 100, 0, []));
+        await ShowAsync(new(Key, Key, Unsold), Alba);
+        await ShowAsync(new(Key, Key, Unsold), Brune);
+
+        Assert.Equal(2, log.Trades.Count(trade => trade.Kind == TradeKind.Sale));
+        Assert.Equal(2, sales.All.Count);
+        Assert.Equal(3, Records().Count);
     }
 
     [Fact]

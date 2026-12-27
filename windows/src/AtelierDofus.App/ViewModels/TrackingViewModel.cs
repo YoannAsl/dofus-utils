@@ -115,7 +115,7 @@ public sealed class UnsoldRow
             },
             $"{French.Money(sale.Price)}{(sale.Quantity > 1 ? $" le lot, soit {French.Price(unitPrice)} k/u" : lots.Count > 1 ? " l’un" : "")}",
             DateTime.Parse(sale.ListedAt, CultureInfo.InvariantCulture).ToString("dd/MM 'à' HH:mm", French.Culture),
-            lots[0].Character ?? "",
+            string.Join(", ", lots.Select(lot => lot.Character).OfType<string>().Distinct()) is { Length: > 0 } characters ? $"vu sur {characters}" : "",
         }.Where(part => part.Length > 0));
         IsAboveMarket = unitPrice > marketPrice;
         MarketText = marketPrice is not { } market ? "Pas de prix HDV enregistré"
@@ -350,7 +350,7 @@ public sealed partial class TrackingViewModel : ObservableObject
     private void ShowUnsold()
     {
         var groups = gameHistory.ToPutBack
-            .GroupBy(record => (record.Sale.ListedAt, record.Sale.ItemId, record.Sale.ItemName, record.Sale.Quantity, record.Sale.Price, record.Character))
+            .GroupBy(record => (record.Sale.ListedAt, record.Sale.ItemId, record.Sale.ItemName, record.Sale.Quantity, record.Sale.Price))
             .Select(group => new UnsoldRow([.. group], group.Key.ItemId is { } id ? book.Get(id) : null))
             .ToList();
         KeyedRows.Match(Unsold, groups, row => row.Key, row => row.Key, row => row, (_, _) => { });

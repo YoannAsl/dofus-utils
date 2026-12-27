@@ -21,10 +21,11 @@ The game lists past sales in « Historique des ventes ». Reading them saves typ
 
 ### What is recorded
 
-- Every sold or unsold row read clearly goes into the history: date, item, quantity, price of the lot, state, and the character from the title of the game window. The history never changes stock or the balance.
+- Every sold or unsold row read clearly goes into the history: date, item, quantity, price of the lot, state, and the character on which it was first seen, from the title of the game window. The history never changes stock or the balance.
 - A row whose name is cut or not in the catalogue keeps the name as read. It is left out if the readings of the name differ. It takes the item once the catalogue knows it.
 - Rows repeated within one minute are counted. As the player scrolls, a reading is joined to the previous ones when they share at least four rows, of two kinds or more, without any contradiction. Otherwise only the visible rows count, so a copy may be missed but is never invented.
-- The same row for two characters is two records. A row read without a character is completed when one is known.
+- The game shares this history between the characters of one account on one server. A row is therefore matched against every record, whatever the character, as for the balance. The character only says where the row was first seen, and is filled in later if it was unknown.
+- Rows read on two characters are never joined into one list, because the two histories may differ.
 - Only sales of items with a recorded craft go further, with the rules below.
 - A game sale matches a typed sale of the same item, quantity and amount, typed from the minute of the sale up to 7 days after it. The closest in time is linked, one to one. A sale typed before the game's time is another sale.
 - A sale is added only if the crafted stock covers it at that date. Otherwise it waits for the user, and is never added on its own later, even if stock is freed by an undo.
@@ -43,4 +44,5 @@ The game lists past sales in « Historique des ventes ». Reading them saves typ
 
 - A craft recorded late does not add its waiting sale. The user adds it from « Suivi ».
 - More copies of a row in one minute than fit on screen are counted only if the edge of the run is seen while scrolling. The count can be too low.
+- Two accounts that have the same item, quantity, price, state and minute count as one. So do two rows whose date or price differ only by digits that OCR confuses, unless both are visible together.
 - One unreadable amount in a fully visible list holds back the whole list until it is read clearly.
