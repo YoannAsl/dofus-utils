@@ -19,12 +19,12 @@ public sealed class SalesHistoryTests : IDisposable
     private static readonly GameItem Shoes = new(2, "Les Maidartes", 199, HasRecipe: true);
     private static readonly GameItem Amulet = new(3, "Amulette Séculaire", 200, HasRecipe: true);
     private static readonly GameItem Gloves = new(4, "Les Maidantes", 190, HasRecipe: true);
-    private static readonly WrittenSale ShoesSale = new("12/22/2026 • 16:01", "Les Maidartes", "663 333");
-    private static readonly WrittenSale CheaperShoesSale = ShoesSale with { Price = "661 000" };
-    private static readonly WrittenSale SealSale = new("12/22/2026 • 17:17", "Sceau Souverain du Roissingue", "1 666 666");
+    private static readonly WrittenSale ShoesSale = new("12/20/2026 • 20:16", "Les Maidartes", "661 336");
+    private static readonly WrittenSale CheaperShoesSale = ShoesSale with { Price = "610 300" };
+    private static readonly WrittenSale SealSale = new("12/20/2026 • 22:06", "Sceau Souverain du Roissingue", "1 616 006");
     private static readonly SalesWindow Screenshot = new(
         SealSale, ShoesSale, CheaperShoesSale, ShoesSale,
-        SealSale with { When = "12/22/2026 • 15:40" }, new("12/22/2026 • 15:31", "Amulette Séculaire", "3 333 333"));
+        SealSale with { When = "12/20/2026 • 14:05" }, new("12/20/2026 • 12:35", "Amulette Séculaire", "3 166 331"));
 
     private readonly TemporaryData data = new();
     private readonly ParisClock clock = new(new(2026, 12, 22, 16, 30, 0, TimeSpan.Zero));
@@ -62,7 +62,7 @@ public sealed class SalesHistoryTests : IDisposable
     public async Task Adds_the_six_sales_of_the_real_window_once(double scale)
     {
         CraftEverything();
-        NoteByHand(Shoes, 661_000, "2026-12-22T13:27:00.000Z");
+        NoteByHand(Shoes, 610_300, "2026-12-20T17:42:00.000Z");
         var reader = new UpscalingTextReader(new WindowsTextRecognizer());
         watcher = new(reader, clock);
         var game = new PixelImage((int)(2000 * scale), (int)(1070 * scale));
@@ -72,10 +72,10 @@ public sealed class SalesHistoryTests : IDisposable
 
         await WatchAsync(game, 3);
         var added = Assert.IsType<SalesOutcome.Handled>(Assert.Single(await WatchAsync(open, 6))).Match.Added;
-        Assert.Equal(8_654_331, added.Sum(sale => sale.Row.Amount));
-        Assert.Equal(["2026-12-22T14:31:00.000Z", "2026-12-22T14:40:00.000Z", "2026-12-22T15:01:00.000Z", "2026-12-22T15:01:00.000Z", "2026-12-22T15:01:00.000Z", "2026-12-22T16:17:00.000Z"], added.Select(sale => sale.Date).Order());
+        Assert.Equal(8_331_315, added.Sum(sale => sale.Row.Amount));
+        Assert.Equal(["2026-12-20T11:35:00.000Z", "2026-12-20T13:05:00.000Z", "2026-12-20T19:16:00.000Z", "2026-12-20T19:16:00.000Z", "2026-12-20T19:16:00.000Z", "2026-12-20T21:06:00.000Z"], added.Select(sale => sale.Date).Order());
         Assert.Equal(6 + 1, GameSales().Count);
-        Assert.Equal([33_334, 33_334, 66_667], GameSales().Where(sale => sale.Amount > 1_000_000).Select(sale => sale.Fees).Order());
+        Assert.Equal([32_321, 32_321, 63_327], GameSales().Where(sale => sale.Amount > 1_000_000).Select(sale => sale.Fees).Order());
 
         await WatchAsync(game, 6);
         Assert.Empty(await WatchAsync(open, 6));
@@ -140,14 +140,14 @@ public sealed class SalesHistoryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2026-12-22T13:27:00.000Z", 2)]
-    [InlineData("2026-12-22T15:00:59.000Z", 2)]
-    [InlineData("2026-12-22T15:01:00.000Z", 1)]
-    [InlineData("2026-12-22T15:30:00.000Z", 1)]
+    [InlineData("2026-12-20T17:42:00.000Z", 2)]
+    [InlineData("2026-12-20T19:15:59.000Z", 2)]
+    [InlineData("2026-12-20T19:16:00.000Z", 1)]
+    [InlineData("2026-12-20T19:45:00.000Z", 1)]
     public async Task Only_a_sale_typed_after_the_game_sold_it_is_the_same_sale(string typedAt, int expected)
     {
         Craft(Shoes, 3);
-        NoteByHand(Shoes, 661_000, typedAt);
+        NoteByHand(Shoes, 610_300, typedAt);
         await ShowAsync(new SalesWindow(CheaperShoesSale));
 
         Assert.Equal(expected, GameSales().Count);
@@ -159,7 +159,7 @@ public sealed class SalesHistoryTests : IDisposable
     {
         Craft(Shoes, 5);
         clock.Advance(TimeSpan.FromDays(3));
-        NoteByHand(Shoes, 663_333, "2026-12-24T09:00:00.000Z");
+        NoteByHand(Shoes, 661_336, "2026-12-24T09:00:00.000Z");
         var match = Assert.IsType<SalesOutcome.Handled>(Assert.Single(await ShowAsync(new SalesWindow(ShoesSale, ShoesSale)))).Match;
         Assert.Equal((1, 1), (match.Added.Count, match.AlreadyNoted.Count));
 
@@ -204,7 +204,7 @@ public sealed class SalesHistoryTests : IDisposable
         Assert.Empty(await ShowAsync(Screenshot));
         Assert.Empty(GameSales());
 
-        NoteByHand(Shoes, match.Waiting[0].Row.Amount, "2026-12-22T16:20:00.000Z");
+        NoteByHand(Shoes, match.Waiting[0].Row.Amount, "2026-12-20T20:35:00.000Z");
         Assert.Single(Assert.IsType<SalesOutcome.Handled>(Assert.Single(await ShowAsync(Screenshot))).Match.AlreadyNoted);
         Assert.Equal((1, 0), (GameSales().Count, sales.All.Count(sale => sale.State == GameSaleState.Waiting)));
     }
@@ -212,7 +212,7 @@ public sealed class SalesHistoryTests : IDisposable
     [Fact]
     public async Task A_sale_older_than_the_craft_waits_for_the_user()
     {
-        log.Save(new Trade("late", "2026-12-22T15:30:00.000Z", TradeKind.Craft, Shoes.Id, Shoes.Name, null, 199, 1, 100, 0, []));
+        log.Save(new Trade("late", "2026-12-20T19:45:00.000Z", TradeKind.Craft, Shoes.Id, Shoes.Name, null, 199, 1, 100, 0, []));
         await ShowAsync(new SalesWindow(ShoesSale));
 
         Assert.Empty(GameSales());
@@ -223,7 +223,7 @@ public sealed class SalesHistoryTests : IDisposable
     public async Task A_price_that_breaks_the_total_is_not_saved_until_it_is_read_well()
     {
         CraftEverything();
-        var misread = new SalesWindow([SealSale with { Price = "666 666" }, .. Screenshot.Sales[1..]]) { Total = "8 654 331" };
+        var misread = new SalesWindow([SealSale with { Price = "616 006" }, .. Screenshot.Sales[1..]]) { Total = "8 331 315" };
         Assert.Equal(new SalesOutcome.NotSaved(SalesProblem.ReadingUncertain), Assert.Single(await ShowAsync(misread)));
         Assert.Empty(GameSales());
 
@@ -232,8 +232,8 @@ public sealed class SalesHistoryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("12/22/2026 • 16:0l", "1")]
-    [InlineData("12/22/2026 • 16:01", "")]
+    [InlineData("12/20/2026 • 20:l6", "1")]
+    [InlineData("12/20/2026 • 20:16", "")]
     public async Task An_unreadable_row_is_left_out_and_said_once(string when, string quantity)
     {
         CraftEverything();
@@ -247,13 +247,13 @@ public sealed class SalesHistoryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("663 33")]
-    [InlineData("66B 333")]
+    [InlineData("661 33")]
+    [InlineData("6B1 336")]
     [InlineData("")]
     public async Task One_unreadable_price_holds_a_whole_list_back(string price)
     {
         CraftEverything();
-        var window = new SalesWindow(SealSale, ShoesSale with { Price = price }) { Total = "2 329 999" };
+        var window = new SalesWindow(SealSale, ShoesSale with { Price = price }) { Total = "2 277 342" };
         Assert.Equal(new SalesOutcome.NotSaved(SalesProblem.ReadingUncertain), Assert.Single(await ShowAsync(window)));
         Assert.Empty(GameSales());
 
@@ -264,13 +264,13 @@ public sealed class SalesHistoryTests : IDisposable
     [Fact]
     public void Readings_that_disagree_keep_only_what_they_share()
     {
-        SalesHistoryReading Read(params WrittenSale[] rows) => SalesHistoryParser.Parse((new SalesWindow(rows) { Total = "2 329 999" }).Document, new(880, 605))!;
+        SalesHistoryReading Read(params WrittenSale[] rows) => SalesHistoryParser.Parse((new SalesWindow(rows) { Total = "2 277 342" }).Document, new(880, 605))!;
         var good = Read(SealSale, ShoesSale);
         bool[] Readable(params SalesHistoryReading[] readings) => [.. SalesHistoryReading.Combined([SalesHistoryReading.Agreed(readings)]).Lines.Select(line => line.IsReadable)];
 
         Assert.Equal([true, true], Readable(good, good, Read(SealSale)));
         Assert.Equal([true, false], Readable(good, Read(SealSale), Read(SealSale)));
-        Assert.Equal([true, false], Readable(good, good, Read(SealSale, ShoesSale with { When = "12/22/2026 • 16:07" })));
+        Assert.Equal([true, false], Readable(good, good, Read(SealSale, ShoesSale with { When = "12/20/2026 • 20:18" })));
         Assert.Null(SalesHistoryReading.Agreed([good, good, Read(SealSale) with { Total = 1 }]).Total);
     }
 
@@ -281,9 +281,9 @@ public sealed class SalesHistoryTests : IDisposable
             SalesHistoryParser.Parse(new SalesWindow([.. prices.Select(price => ShoesSale with { Price = price })]) { Total = total }.Document, new(880, 605))!;
         long?[] Amounts(params SalesHistoryReading[] readings) => [.. SalesHistoryReading.Combined([SalesHistoryReading.Agreed(readings)]).Lines.Select(line => line.Amount)];
 
-        Assert.Equal([1_666_666, 661_000], Amounts(Read("2 327 666", "666 666", "661 000"), Read("2 327 666", "1 666 666", "661 000"), Read("2 327 666", "666 666", "661 000")));
-        Assert.Equal([null, null], Amounts(Read("1 328 886", "663 333", "665 553"), Read("1 328 886", "665 553", "663 333")));
-        Assert.Equal([null, null], Amounts(Read("2 327 666", "666 666", "661 000"), Read("2 327 666", "666 666", "661 000")));
+        Assert.Equal([1_616_006, 610_300], Amounts(Read("2 226 306", "616 006", "610 300"), Read("2 226 306", "1 616 006", "610 300"), Read("2 226 306", "616 006", "610 300")));
+        Assert.Equal([null, null], Amounts(Read("1 326 672", "661 336", "665 336"), Read("1 326 672", "665 336", "661 336")));
+        Assert.Equal([null, null], Amounts(Read("2 226 306", "616 006", "610 300"), Read("2 226 306", "616 006", "610 300")));
     }
 
     [Fact]
@@ -291,10 +291,10 @@ public sealed class SalesHistoryTests : IDisposable
     {
         Craft(Shoes, 5);
         await ShowAsync(new SalesWindow(ShoesSale));
-        await ShowAsync(new SalesWindow(ShoesSale with { When = "12/22/2026 • 16:07" }));
+        await ShowAsync(new SalesWindow(ShoesSale with { When = "12/20/2026 • 20:18" }));
         Assert.Single(GameSales());
 
-        await ShowAsync(new SalesWindow(ShoesSale with { When = "12/22/2026 • 16:07" }, ShoesSale));
+        await ShowAsync(new SalesWindow(ShoesSale with { When = "12/20/2026 • 20:18" }, ShoesSale));
         Assert.Equal(2, GameSales().Count);
     }
 
@@ -306,9 +306,9 @@ public sealed class SalesHistoryTests : IDisposable
         clock.Set(DateTimeOffset.Parse($"{today}T12:00:00Z"));
         if (remembered is { } order) new SettingsStore(database).Write("ventes-du-jeu-ordre-des-dates", order.ToString());
         log.Save(new Trade("craft", "2026-01-01T10:00:00.000Z", TradeKind.Craft, Shoes.Id, Shoes.Name, null, 199, 5, 100, 0, []));
-        await ShowAsync(new SalesWindow(ShoesSale with { When = $"{date} • 16:01" }));
+        await ShowAsync(new SalesWindow(ShoesSale with { When = $"{date} • 20:16" }));
 
-        Assert.Equal(remembered is null ? "2026-03-02T15:01:00.000Z" : "2026-02-03T15:01:00.000Z", Assert.Single(GameSales()).Date);
+        Assert.Equal(remembered is null ? "2026-03-02T19:16:00.000Z" : "2026-02-03T19:16:00.000Z", Assert.Single(GameSales()).Date);
     }
 
     [Fact]
@@ -316,11 +316,11 @@ public sealed class SalesHistoryTests : IDisposable
     {
         clock.Set(DateTimeOffset.Parse("2026-12-22T12:00:00Z"));
         log.Save(new Trade("craft", "2026-01-01T10:00:00.000Z", TradeKind.Craft, Shoes.Id, Shoes.Name, null, 199, 5, 100, 0, []));
-        Assert.Equal(new SalesOutcome.NotSaved(SalesProblem.DatesAmbiguous), Assert.Single(await ShowAsync(new SalesWindow(ShoesSale with { When = "03/02/2026 • 16:01" }))));
+        Assert.Equal(new SalesOutcome.NotSaved(SalesProblem.DatesAmbiguous), Assert.Single(await ShowAsync(new SalesWindow(ShoesSale with { When = "03/02/2026 • 20:16" }))));
 
-        await ShowAsync(new SalesWindow(ShoesSale with { When = "11/28/2026 • 16:01" }));
-        await ShowAsync(new SalesWindow(ShoesSale with { When = "03/02/2026 • 16:01" }));
-        Assert.Equal(["2026-03-02T15:01:00.000Z", "2026-11-28T15:01:00.000Z"], GameSales().Select(sale => sale.Date).Order());
+        await ShowAsync(new SalesWindow(ShoesSale with { When = "11/28/2026 • 20:16" }));
+        await ShowAsync(new SalesWindow(ShoesSale with { When = "03/02/2026 • 20:16" }));
+        Assert.Equal(["2026-03-02T19:16:00.000Z", "2026-11-28T19:16:00.000Z"], GameSales().Select(sale => sale.Date).Order());
     }
 
     [Fact]
