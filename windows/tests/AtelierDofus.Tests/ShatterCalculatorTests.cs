@@ -125,6 +125,35 @@ public sealed class ShatterCalculatorTests : IDisposable
         Assert.Equal(["30", "5"], page.Lines.Select(line => line.JetText));
     }
 
+    [Theory]
+    [InlineData("0", "Le coefficient doit être un nombre supérieur à 0.", true)]
+    [InlineData("abc", "Le coefficient doit être un nombre supérieur à 0.", true)]
+    [InlineData("", "Renseigne le coefficient pour connaître le gain.", false)]
+    public void A_coefficient_that_cannot_be_used_says_why(string typed, string expected, bool isMarked)
+    {
+        page.Picker.PickCommand.Execute(Ring);
+        page.CoefficientText = typed;
+        Assert.Equal((expected, isMarked), (Assert.Single(page.Conclusions).Text, page.CoefficientProblem is not null));
+        page.CoefficientText = "80";
+        Assert.Null(page.CoefficientProblem);
+    }
+
+    [Fact]
+    public void An_item_opened_from_another_page_leads_back_until_another_one_is_chosen()
+    {
+        var returns = 0;
+        page.Open(Ring);
+        page.OfferWayBack("Prix", () => returns++);
+        Assert.Equal(("Anneau Brûlé", "Retour à « Prix »"), (page.Item?.Name, page.BackText));
+        page.GoBackCommand.Execute(null);
+        Assert.Equal((1, null), (returns, page.BackText));
+
+        page.Open(Ring);
+        page.OfferWayBack("Prix", () => returns++);
+        page.Picker.PickCommand.Execute(Ring with { Id = 8, Name = "Anneau Brisé" });
+        Assert.Null(page.BackText);
+    }
+
     [Fact]
     public void A_malus_shows_its_sign_and_never_changes_the_result()
     {

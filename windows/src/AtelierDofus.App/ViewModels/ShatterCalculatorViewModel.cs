@@ -39,6 +39,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     private ItemVerdict verdict = new(null, null, null, false);
     private bool isCoefficientEdited;
     private bool isRefreshing;
+    private Action? goBack;
 
     public ShatterCalculatorViewModel(TradeLog log, PriceStore prices, PriceBook book, CraftCosts costs, DofusDbClient dofusDb, ItemSuggestions items, IScreenTextReader reader, Action<ShatterNote> note)
     {
@@ -50,6 +51,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
         this.reader = reader;
         this.note = note;
         Picker = new(items.EquipmentAsync, "Objet à briser", "Aucun équipement trouvé.");
+        Picker.Picked += _ => ForgetWayBack();
         Picker.Picked += item => _ = SelectAsync(item, pending is { } waiting && (waiting.ItemId ?? item.Id) == item.Id ? waiting.Capture : null);
         prices.Changed += Refresh;
         log.Changed += ShowSavedCoefficient;
@@ -82,6 +84,9 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     [ObservableProperty]
     public partial ShatterForecast? Forecast { get; private set; }
 
+    [ObservableProperty]
+    public partial string? BackText { get; private set; }
+
     public bool AwaitsMissingPrice { get; private set; }
 
     public string? EmptyMessage => HasItem || Status is not null ? null
@@ -105,7 +110,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     public string BestText => verdict.Shatter is { } shatter ? EstimateText.Money(shatter) : "–";
     public string BestNote => Forecast switch
     {
-        null => "Renseigne le coefficient.",
+        null => CoefficientProblem ?? "Renseigne le coefficient.",
         { BestKnown: { } best } => $"{French.AtLeast(French.Money(best.Value), IsIncomplete)} de runes, moins 2 % de taxe. {(best.FocusedLine is { } index ? $"Focus {ActiveLines[index].Label}" : "Sans focus")}",
         _ => "Renseigne le prix des runes.",
     };
@@ -114,7 +119,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
         get
         {
             if (!HasItem) return [];
-            if (Forecast is null) return [ShatterConclusion.Missing("Renseigne le coefficient pour connaître le gain.")];
+            if (Forecast is null) return [ShatterConclusion.Missing(CoefficientProblem ?? "Renseigne le coefficient pour connaître le gain.")];
             if (verdict.Shatter is null) return [ShatterConclusion.Missing("Renseigne le prix des runes pour connaître le gain.")];
             var known = new List<ShatterConclusion>();
             if (Price is { } price && verdict.ShatterGainOver(price) is { } purchase) known.Add(ShatterConclusion.OfPurchase(purchase, IsCoefficientKnown));
@@ -122,6 +127,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
             return known.Count > 0 ? known : [ShatterConclusion.Missing(verdict.Craft is null ? "Renseigne le prix de l’objet pour connaître le gain." : "Renseigne le prix de l’objet ou les prix manquants pour connaître le gain.")];
         }
     }
+    public string? CoefficientProblem => HasItem && Coefficient is null && CoefficientText.Trim().Length > 0 ? "Le coefficient doit être un nombre supérieur à 0." : null;
     public bool IsCoefficientKnown => isCoefficientEdited || Item is { } item && log.CoefficientOf(item.Id) is not null;
     public double? Profit => Cost is { } cost ? verdict.ShatterGainOver(cost)?.Value : null;
     public string? ProfitNote => !HasItem || Price is not null ? null : CraftCost is { } cost ? $"Face au coût de craft : {French.Money(cost)}. Aucun prix HDV enregistré." : "Renseigne le prix de l’objet.";
@@ -150,10 +156,13 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
 
     public void Open(GameItem item, bool goesToMissingPrice = false)
     {
+        ForgetWayBack();
         AwaitsMissingPrice = goesToMissingPrice;
         Picker.Fill(item);
         _ = SelectAsync(item, capture: null);
     }
+
+    public void OfferWayBack(string place, Action goBack) => (this.goBack, BackText) = (goBack, $"Retour à « {place} »");
 
     public ShatterLineViewModel? TakeMissingPrice()
     {
@@ -165,6 +174,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
     public async Task ReadImageAsync(PixelImage image)
     {
         var load = ++latestLoad;
+        ForgetWayBack();
         pending = null;
         Status = "Lecture de la capture…";
         try
@@ -198,6 +208,16 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
             if (load == latestLoad) Status = $"Capture illisible : {error.Message}";
         }
     }
+
+    [RelayCommand]
+    private void GoBack()
+    {
+        var back = goBack;
+        ForgetWayBack();
+        back?.Invoke();
+    }
+
+    private void ForgetWayBack() => (goBack, BackText) = (null, null);
 
     [RelayCommand]
     private Task RetryAsync() => failed is var (item, capture) ? SelectAsync(item, capture) : Task.CompletedTask;
@@ -320,7 +340,7 @@ public sealed partial class ShatterCalculatorViewModel : ObservableObject
             if (line.IsExo) line.OfferExos(used);
         }
         ShowFocusChoices(active);
-        foreach (var name in new[] { nameof(Price), nameof(IsIncomplete), nameof(MissingText), nameof(BestText), nameof(BestNote), nameof(Conclusions), nameof(IsCoefficientKnown), nameof(Profit), nameof(ProfitNote), nameof(BreakEvenText), nameof(BreakEvenNote), nameof(TotalText), nameof(TotalRank) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(Price), nameof(IsIncomplete), nameof(MissingText), nameof(BestText), nameof(BestNote), nameof(Conclusions), nameof(CoefficientProblem), nameof(IsCoefficientKnown), nameof(Profit), nameof(ProfitNote), nameof(BreakEvenText), nameof(BreakEvenNote), nameof(TotalText), nameof(TotalRank) }) OnPropertyChanged(name);
         isRefreshing = false;
     }
 

@@ -109,6 +109,7 @@ public partial class App : Application
         Section? trackingSection = null;
         ShatterCalculatorViewModel? shatterPage = null;
         Section? shatterSection = null;
+        Section? pricesSection = null;
         Section? settingsSection = null;
         TrackingViewModel? trackingPage = null;
         void NoteSale(GameItem item, long? price)
@@ -119,6 +120,7 @@ public partial class App : Application
         void OpenShatter(GameItem item, bool goesToMissingPrice)
         {
             shatterPage!.Open(item, goesToMissingPrice);
+            shatterPage.OfferWayBack(pricesSection!.Label, () => shell!.Current = pricesSection);
             shell!.Current = shatterSection!;
         }
         var pricesPage = new PricesViewModel(catalog, prices, knownItems, new BackupTransfer(database, prices, log), crafts, notifications, log, OpenShatter, NoteSale);
@@ -147,7 +149,7 @@ public partial class App : Application
         var itemFinder = Own(new ItemFinderViewModel(multiAccount, seenItems, items, new ItemIconStore(catalog, database.Directory.IconsFolder, ImageConversion.WithTransparency), accounts, new InventoryWatchService(reader, seenItems), Dispatcher));
         var accountsPage = Own(new MultiAccountViewModel(multiAccount, accounts, itemFinder, overlay, Dispatcher, () => shell!.Current = settingsSection!));
 
-        var pricesSection = new Section("Prix", "\uE8EC", pricesPage);
+        pricesSection = new("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
         shatterSection = new("Calcul de brisage", "\uE8EF", shatterPage);
         settingsSection = new("Réglages", "\uE713", settingsPage);

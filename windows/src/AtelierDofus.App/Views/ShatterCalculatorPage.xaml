@@ -10,6 +10,12 @@
 
             <Border DockPanel.Dock="Top" Style="{StaticResource Panel}">
                 <StackPanel>
+                    <Button Margin="0,0,0,8" HorizontalAlignment="Left" AutomationProperties.Name="{Binding BackText}" Command="{Binding GoBackCommand}" Style="{StaticResource QuietButton}" Visibility="{Binding BackText, Converter={StaticResource VisibleWhenPresent}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Text="&#xE72B;" />
+                            <TextBlock Text="{Binding BackText}" />
+                        </StackPanel>
+                    </Button>
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Objet à briser" />
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Margin="12,0,0,0" Click="OnReadImage" Content="Lire une capture de l’objet" ToolTip="Ou colle une capture avec Ctrl+V, ou dépose une image" />
@@ -21,7 +27,10 @@
                         <StackPanel Margin="0,16,0,0" Orientation="Horizontal">
                             <StackPanel Width="120" Margin="0,0,12,0">
                                 <TextBlock Style="{StaticResource FieldLabel}" Text="Coefficient (%)" />
-                                <TextBox AutomationProperties.Name="Coefficient (%)" Text="{Binding CoefficientText, UpdateSourceTrigger=PropertyChanged}" views:OnLeave.Command="{Binding RememberCoefficientCommand}" />
+                                <Grid>
+                                    <TextBox AutomationProperties.HelpText="{Binding CoefficientProblem}" AutomationProperties.Name="Coefficient (%)" Text="{Binding CoefficientText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding CoefficientProblem}" views:OnLeave.Command="{Binding RememberCoefficientCommand}" />
+                                    <Border BorderBrush="{DynamicResource SystemFillColorCriticalBrush}" BorderThickness="1.5" CornerRadius="4" IsHitTestVisible="False" Visibility="{Binding CoefficientProblem, Converter={StaticResource VisibleWhenPresent}}" />
+                                </Grid>
                             </StackPanel>
                             <StackPanel Width="140" Margin="0,0,12,0">
                                 <TextBlock Style="{StaticResource FieldLabel}" Text="Prix de l’objet (k)" />
