@@ -82,12 +82,11 @@ public sealed partial class CraftLineViewModel(CraftLineCost cost, bool hasFaile
     public string SubtotalText => cost.Subtotal is not { } subtotal || (subtotal == 0 && cost.Missing > 0) ? "–" : $"{AtLeast}{French.Money(subtotal)}";
     public string? MissingText => cost.Missing > 0 ? French.MissingPrices(cost.Missing) : null;
 
-    public double? Difference => DifferenceFrom(price)?.Value;
-    public bool IsDifferenceAtMost => DifferenceFrom(price) is { Bound: Bound.AtMost };
-    public string? DifferenceHint => DifferenceFrom(price - ItemLedger.TaxOn(price ?? 0)) is { } afterTax ? $"Net de 2 % de taxe : {EstimateText.Spoken(afterTax, French.Gain)}" : null;
+    public double? Difference => PriceOverCost?.Value;
+    public bool IsDifferenceAtMost => PriceOverCost is { Bound: Bound.AtMost };
 
-    private Estimate? DifferenceFrom(long? amount) =>
-        amount is { } income && cost.UnitCost is > 0 and var unit ? new Estimate(income).Minus(new(unit, cost.Missing > 0 ? Bound.AtLeast : Bound.Exact)) : null;
+    private Estimate? PriceOverCost =>
+        price is { } income && cost.UnitCost is > 0 and var unit ? new Estimate(income).Minus(new(unit, cost.Missing > 0 ? Bound.AtLeast : Bound.Exact)) : null;
 
     private string AtLeast => cost.Missing > 0 ? "≥ " : "";
 

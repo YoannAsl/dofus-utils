@@ -86,11 +86,11 @@ public sealed class CraftListTests : IDisposable
         prices.Set(301, 200);
         Add(Ring);
         var line = page.Lines[0];
-        Assert.Equal((null, null, null), (line.Price, line.Difference, line.DifferenceHint));
+        Assert.Equal((null, null), (line.Price, line.Difference));
 
         line.Price = 1_010;
         Assert.Equal(1_010, prices.Get(Ring.Id));
-        Assert.Equal((10, false, $"Net de 2 % de taxe : {French.Gain(-11)}"), (line.Difference, line.IsDifferenceAtMost, line.DifferenceHint));
+        Assert.Equal((10, false), (line.Difference, line.IsDifferenceAtMost));
 
         line.Price = null;
         Assert.Equal((null, null), (prices.Get(Ring.Id), line.Difference));
@@ -102,10 +102,10 @@ public sealed class CraftListTests : IDisposable
         prices.Set(Ring.Id, 1_000);
         Add(Ring);
         var line = page.Lines[0];
-        Assert.Equal((1_000, null, null), (line.Price, line.Difference, line.DifferenceHint));
+        Assert.Equal((1_000, null), (line.Price, line.Difference));
 
         prices.Set(300, 400);
-        Assert.Equal((200, true, $"Net de 2 % de taxe : au mieux {French.Gain(180)}"), (line.Difference, line.IsDifferenceAtMost, line.DifferenceHint));
+        Assert.Equal((200, true), (line.Difference, line.IsDifferenceAtMost));
 
         prices.Set(301, 50);
         Assert.Equal((150, false), (line.Difference, line.IsDifferenceAtMost));
