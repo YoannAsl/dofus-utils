@@ -75,6 +75,37 @@ public sealed class ItemNameIndexTests(ITestOutputHelper output)
     [InlineData("Sphénoïde du Kimbo", 12, 13164)]
     public void Uses_the_level_shown_to_tell_items_apart(string read, int level, int? expected) => Assert.Equal(expected, Names.Recognize(read, level)?.Id);
 
+    [Theory]
+    [InlineData("Fer")]
+    [InlineData("  FÉR ")]
+    public void A_name_typed_in_full_comes_before_the_names_that_start_with_it_then_the_others(string typed)
+    {
+        var index = new ItemNameIndex(
+        [
+            Item(1, "Bague d'Enfer", 200),
+            Item(2, "Griffe de Fer", 150),
+            Item(3, "Fermoir Usé", 20),
+            Item(4, "Ferraille Bénie", 90),
+            Item(5, "Fer", 1),
+        ]);
+        Assert.Equal([5, 4, 3, 1, 2], index.Search(typed, 8, _ => true).Select(item => item.Id));
+        Assert.Equal([5], index.Search(typed, 1, _ => true).Select(item => item.Id));
+    }
+
+    [FullCatalogueFact]
+    public void Every_tradable_name_of_the_whole_catalogue_comes_first_when_typed_in_full()
+    {
+        using var file = JsonDocument.Parse(File.ReadAllText(FullCatalogueFactAttribute.File!));
+        var items = file.RootElement.GetProperty("Items").Deserialize<List<IndexedItem>>()!;
+        var index = new ItemNameIndex(items);
+        var names = items.Where(item => item.IsTradable && ItemNameIndex.KeyOf(item.Name).Length > 0).Select(item => item.Name).Distinct().ToList();
+        var misplaced = names.AsParallel().Where(name => index.Search(name, 8, _ => true) is not [var first, ..] || ItemNameIndex.KeyOf(first.Name) != ItemNameIndex.KeyOf(name)).ToList();
+        var watch = Stopwatch.StartNew();
+        foreach (var typed in new[] { "e", "an", "fer", "anneau du bouftou" }) index.Search(typed, 8, _ => true);
+        output.WriteLine($"{names.Count} names, {watch.ElapsedMilliseconds / 4} ms per search. Not first: {string.Join(", ", misplaced)}");
+        Assert.Empty(misplaced);
+    }
+
     [Fact]
     public void Suggests_the_closest_names_first()
     {

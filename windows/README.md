@@ -30,7 +30,7 @@ GitHub Actions runs the whole suite on Windows after each push to `main`, not on
 
 A push that changes only Markdown files does not start a run, because the tests read none of them.
 
-The matching tests use invented names. Another one simulates misreadings of every real item in about 50 seconds. It is skipped unless you point it at the list the app downloaded, which must not be committed:
+The matching tests use invented names. Two others use every real item: one simulates misreadings in about 50 seconds, one checks that each name typed in full comes first. They are skipped unless you point them at the list the app downloaded, which must not be committed:
 
 ```powershell
 $env:ATELIER_CATALOGUE = "$env:LOCALAPPDATA\AtelierDofus\catalogue-objets.json"

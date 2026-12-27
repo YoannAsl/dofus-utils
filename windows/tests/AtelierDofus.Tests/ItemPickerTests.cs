@@ -34,6 +34,16 @@ public sealed class ItemPickerTests
     }
 
     [Fact]
+    public async Task Enter_takes_the_name_typed_in_full()
+    {
+        var index = new ItemNameIndex([new(1, "Griffe de Fer", 150, null, true, true), new(2, "Fer", 1, null, true, true)]);
+        var search = new ItemPickerViewModel((text, _) => Task.FromResult(index.Search(text, 8, _ => true)), "Objet", "Aucun objet trouvé.") { Text = "fer" };
+        while (search.Status is not null) await Task.Delay(20);
+        search.PickHighlightedOrFirstCommand.Execute(null);
+        Assert.Equal("Fer", search.Item?.Name);
+    }
+
+    [Fact]
     public void New_results_reset_the_highlight()
     {
         picker.Text = "Anneau";

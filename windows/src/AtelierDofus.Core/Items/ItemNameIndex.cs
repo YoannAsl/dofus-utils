@@ -60,13 +60,16 @@ public sealed partial class ItemNameIndex
         var pattern = NamePatterns.Market(name);
         if (pattern.Length == 0) return [];
         var search = new Regex(pattern);
+        var typed = KeyOf(name);
         return [.. entries
-            .SelectMany(entry => entry.Items)
-            .Where(item => isWanted(item) && search.IsMatch(GameText.Normalize(item.Name)))
-            .OrderByDescending(item => item.Level)
-            .ThenBy(item => item.Id)
+            .SelectMany(entry => entry.Items, (entry, item) => (entry.Key, Item: item))
+            .Where(found => isWanted(found.Item) && search.IsMatch(GameText.Normalize(found.Item.Name)))
+            .OrderByDescending(found => found.Key == typed)
+            .ThenByDescending(found => found.Key.StartsWith(typed, StringComparison.Ordinal))
+            .ThenByDescending(found => found.Item.Level)
+            .ThenBy(found => found.Item.Id)
             .Take(count)
-            .Select(item => item.ToItem())];
+            .Select(found => found.Item.ToItem())];
     }
 
     public IReadOnlyList<string> NamesWithIcon(int iconId, int otherThanId) =>
