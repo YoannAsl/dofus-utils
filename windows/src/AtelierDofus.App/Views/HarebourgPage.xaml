@@ -22,7 +22,7 @@
                 <Border Margin="0,16,0,0" Style="{StaticResource Panel}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SectionTitle}" Text="Pendant le combat" />
-                        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="1. Ta case." /> Mets la souris sur la case de ton personnage et fais <Run FontWeight="SemiBold" Text="{Binding Shortcut, Mode=OneWay}" />. Recommence quand tu changes de case.</TextBlock>
+                        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="1. Ta case." /> Le personnage qui joue est trouvé tout seul et suivi quand il bouge. Si MOI est mal placé, mets la souris sur la bonne case et fais <Run FontWeight="SemiBold" Text="{Binding Shortcut, Mode=OneWay}" />.</TextBlock>
                         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="2. Ta vie." /> Au début de ton tour, clique sur ta tranche de vie dans le petit panneau. Le compteur de coups revient à 0.</TextBlock>
                         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="3. Les coups au corps à corps." /> Clique sur +1 à chaque coup donné ou reçu.</TextBlock>
                         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="4. Ton sort." /> Passe la souris sur une case, par exemple celle d’un ennemi :</TextBlock>

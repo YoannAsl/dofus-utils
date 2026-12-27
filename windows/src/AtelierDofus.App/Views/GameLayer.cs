@@ -18,6 +18,8 @@ public class GameLayer : Window
         ThemeMode = ThemeMode.None;
     }
 
+    public bool IsLeftOutOfCaptures { get; private set; }
+
     protected nint Handle => new WindowInteropHelper(this).EnsureHandle();
 
     protected void MoveTo(int x, int y) => Place(new(x, y, 0, 0), NativeMethods.SwpNoSize);
@@ -34,7 +36,7 @@ public class GameLayer : Window
         var clicks = letsClicksThrough ? NativeMethods.WsExTransparent : 0;
         NativeMethods.SetWindowLongPtr(Handle, NativeMethods.GwlExStyle,
             NativeMethods.GetWindowLongPtr(Handle, NativeMethods.GwlExStyle) | NativeMethods.WsExNoActivate | NativeMethods.WsExToolWindow | clicks);
-        NativeMethods.SetWindowDisplayAffinity(Handle, NativeMethods.ExcludeFromCapture);
+        IsLeftOutOfCaptures = NativeMethods.SetWindowDisplayAffinity(Handle, NativeMethods.ExcludeFromCapture);
         HwndSource.FromHwnd(Handle).AddHook(KeepGameFocused);
     }
 

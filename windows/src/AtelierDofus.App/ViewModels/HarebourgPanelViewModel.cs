@@ -49,12 +49,15 @@ public sealed partial class HarebourgPanelViewModel : ObservableObject
         Refresh();
     }
 
-    public void Explain(string shortcut, bool isShortcutTaken, bool wasRefused, SpellGuide? guide) =>
-        Message = isShortcutTaken ? $"{shortcut} est déjà pris par une autre application."
-            : wasRefused ? $"Ta case doit être sur le sol de la salle. Mets la souris dessus, puis fais {shortcut}."
-            : fight.Player is null ? $"Mets la souris sur ta case, puis fais {shortcut}. La grille doit suivre les cases du sol."
+    public void Explain(string shortcut, bool isShortcutTaken, bool findsPlayer, bool wasRefused, SpellGuide? guide)
+    {
+        var byHand = isShortcutTaken ? $"{shortcut} est déjà pris par une autre application." : $"Fais {shortcut}, la souris sur ta case.";
+        Message = wasRefused ? $"Ta case doit être sur le sol.\n{byHand}"
             : guide is { } spell && Problems(spell) is { Length: > 0 } problems ? problems
-            : $"Refais {shortcut} si tu changes de case.";
+            : !findsPlayer ? $"Ta case ne peut pas être trouvée toute seule.\n{byHand}"
+            : fight.Player is null ? "Ta case sera trouvée quand ton tour commencera."
+            : $"MOI est mal placé ?\n{byHand}";
+    }
 
     private static string Problems(SpellGuide guide) => string.Join('\n', new[]
     {

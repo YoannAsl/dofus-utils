@@ -290,9 +290,11 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 ## Comte Harebourg (app only)
 
 - [x] The « Comte Harebourg » page turns on help drawn over Dofus, off by default ([ADR 21](adr/0021-harebourg-overlay.md)). It explains the steps of the fight.
-- [x] Ctrl+Alt+P marks the player's cell under the mouse. It is held only while the help is on, and the page says when another program has taken it.
+- [x] The cell of the character who is playing is found by itself, from the green tile with white brackets the game draws under them, and followed when they move or the turn changes. When the tile disappears, the last cell stays.
+- [x] Ctrl+Alt+P marks the cell under the mouse when the one found is wrong. That mark holds until another cell is found. The shortcut is held only while the help is on, and the page says when another program has taken it.
 - [x] A panel over the game has the five life ranges and the count of melee hits. It can be moved, and the game keeps the keyboard. Choosing a range sets the count back to 0.
 - [x] With the mouse over a cell, « VISE » marks the cell to aim at to hit it, and « TOMBE » marks where the spell goes if it is aimed at. The panel says when that is outside the room, in a wall or in a hole.
 - [x] Each Dofus window keeps its own cell, life and hits until it closes. Only the switch is saved.
 - `HarebourgTests` covers the rotation, the cells of the capture, several window sizes and the texts of the panel.
-- Not checked: the real fight, clicks passing to the real game, and window proportions other than the one of the only capture. Range, line of sight, life and position are not read.
+- `TurnMarkerTests` finds the tile on a crop of a real fight, at several sizes and compressed, and finds nothing on a crop without it.
+- Not checked: the tile followed live in the fight, its look on an enemy's turn or under the mouse, clicks passing to the real game, and window proportions other than the one of the only capture. Range, line of sight and life are not read.

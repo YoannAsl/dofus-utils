@@ -18,6 +18,9 @@ public sealed class HarebourgFight
 {
     private const int QuartersInATurn = 4;
 
+    private RoomCell? seenOnce;
+    private RoomCell? lastFound;
+
     public RoomCell? Player { get; private set; }
     public LifeRange Life { get; private set; }
     public int MeleeHits { get; private set; }
@@ -34,6 +37,15 @@ public sealed class HarebourgFight
         if (HarebourgRoom.GroundAt(cell) != Ground.Floor) return false;
         Player = cell;
         return true;
+    }
+
+    public bool NoteSeen(RoomCell? cell)
+    {
+        var isSure = cell is not null && cell == seenOnce && cell != lastFound;
+        seenOnce = cell;
+        if (!isSure) return false;
+        lastFound = cell;
+        return MarkPlayer(cell!.Value);
     }
 
     public void StartTurn(LifeRange life) => (Life, MeleeHits) = (life, 0);

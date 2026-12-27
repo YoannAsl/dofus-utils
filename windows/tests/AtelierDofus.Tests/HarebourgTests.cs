@@ -158,9 +158,9 @@ public sealed class HarebourgTests
         var fight = Fight(new(11, 11), LifeRange.From100To90);
         var panel = new HarebourgPanelViewModel();
         panel.Follow(fight);
-        panel.Explain("Ctrl+Alt+P", isShortcutTaken: false, wasRefused: false, fight.GuideFor(new(3, 14)));
+        panel.Explain("Ctrl+Alt+P", isShortcutTaken: false, findsPlayer: true, wasRefused: false, fight.GuideFor(new(3, 14)));
         Assert.Equal("Toucher ici : impossible, il faudrait viser hors de la salle.", panel.Message);
-        panel.Explain("Ctrl+Alt+P", isShortcutTaken: false, wasRefused: false, new(new(10, 10), new(12, 6)));
+        panel.Explain("Ctrl+Alt+P", isShortcutTaken: false, findsPlayer: true, wasRefused: false, new(new(10, 10), new(12, 6)));
         Assert.Equal("Viser ici : échec critique, le sort part dans un mur.\nToucher ici : impossible, il faudrait viser dans un trou.", panel.Message);
     }
 

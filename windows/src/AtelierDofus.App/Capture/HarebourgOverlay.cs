@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Threading;
 using AtelierDofus.App.Platform;
 using AtelierDofus.App.ViewModels;
@@ -10,11 +11,15 @@ public sealed class HarebourgOverlay : IDisposable
 {
     private static readonly TimeSpan PaceInGame = TimeSpan.FromMilliseconds(30);
     private static readonly TimeSpan PaceElsewhere = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan BetweenSearches = TimeSpan.FromMilliseconds(250);
 
     private readonly GlobalHotkey hotkey = new();
     private readonly DispatcherTimer timer = new(DispatcherPriority.Input);
     private readonly HarebourgFights fights = new();
     private readonly HarebourgPanelViewModel controls = new();
+    private readonly TurnMarkerWatch marker = new();
+    private readonly Stopwatch sinceSearch = Stopwatch.StartNew();
+    private bool isSearching;
     private HarebourgFloor? floor;
     private HarebourgPanel? panel;
     private DofusWindow? shown;
@@ -26,7 +31,11 @@ public sealed class HarebourgOverlay : IDisposable
     public HarebourgOverlay()
     {
         hotkey.Pressed += MarkPlayer;
-        timer.Tick += (_, _) => Look();
+        timer.Tick += (_, _) =>
+        {
+            Look();
+            _ = FindPlayerAsync();
+        };
         controls.Changed += Draw;
     }
 
@@ -44,12 +53,14 @@ public sealed class HarebourgOverlay : IDisposable
         timer.Stop();
         hotkey.Use(null);
         Hide();
+        marker.Rest();
     }
 
     public void Dispose()
     {
         Stop();
         hotkey.Dispose();
+        marker.Dispose();
         floor?.Close();
         panel?.Close();
     }
@@ -76,6 +87,22 @@ public sealed class HarebourgOverlay : IDisposable
         RoomCell? cell = pointed == front.Handle && front.ClientArea.Contains(pointer.X, pointer.Y) ? new RoomView(front.ClientArea).CellAt(pointer.X, pointer.Y) : null;
         if (cell == hovered) return;
         (hovered, wasRefused) = (cell, false);
+        Draw();
+    }
+
+    private async Task FindPlayerAsync()
+    {
+        if (shown is not { } window || floor is not { IsLeftOutOfCaptures: true } || isSearching || sinceSearch.Elapsed < BetweenSearches) return;
+        isSearching = true;
+        sinceSearch.Restart();
+        var cell = await marker.LookAsync(new(window.ClientArea));
+        isSearching = false;
+        if (shown == window && NativeMethods.GetForegroundWindow() == window.Handle && fights.In(window.Handle).NoteSeen(cell)) ShowFoundPlayer();
+    }
+
+    private void ShowFoundPlayer()
+    {
+        wasRefused = false;
         Draw();
     }
 
@@ -108,8 +135,8 @@ public sealed class HarebourgOverlay : IDisposable
         if (shown is null) return;
         var fight = fights.In(shown.Handle);
         var guide = hovered is { } cell ? fight.GuideFor(cell) : null;
-        controls.Explain(MarkShortcut.Label, !hotkey.IsHeld, wasRefused, guide);
-        floor!.Draw(new(shown.ClientArea), fight.Player, guide);
+        controls.Explain(MarkShortcut.Label, !hotkey.IsHeld, floor!.IsLeftOutOfCaptures, wasRefused, guide);
+        floor.Draw(new(shown.ClientArea), fight.Player, guide);
     }
 
     private void Hide()
