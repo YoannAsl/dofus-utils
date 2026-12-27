@@ -11,4 +11,8 @@ public interface IGameWindows
     nint GameAreaAt(int x, int y);
 
     bool BringForward(nint window);
+
+    bool WaitForFront(nint window);
+
+    bool Show(nint window, IReadOnlyList<nint> games, int x, int y);
 }

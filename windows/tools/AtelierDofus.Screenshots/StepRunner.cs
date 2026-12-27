@@ -243,6 +243,10 @@ internal sealed partial class StepRunner(Screen screen, string pictures)
         public nint GameAreaAt(int x, int y) => 0;
 
         public bool BringForward(nint window) => false;
+
+        public bool WaitForFront(nint window) => false;
+
+        public bool Show(nint window, IReadOnlyList<nint> games, int x, int y) => false;
     }
 
     private sealed class StepClock : TimeProvider

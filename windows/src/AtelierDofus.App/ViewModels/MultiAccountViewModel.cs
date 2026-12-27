@@ -66,7 +66,7 @@ public sealed partial class MultiAccountViewModel : ObservableObject, IDisposabl
         this.switcher = switcher;
         Finder = finder;
         this.overlay = overlay;
-        clicks = new((isDown, x, y) => dispatcher.InvokeAsync(() => OnLeftButton(isDown, x, y), DispatcherPriority.Input));
+        clicks = new(button => dispatcher.InvokeAsync(() => OnLeftButton(button), DispatcherPriority.Input));
         afterClick.Tick += (_, _) => FinishClick();
         bannerTimer.Tick += (_, _) => ShowBanner();
         front.Changed += Refresh;
@@ -256,12 +256,17 @@ public sealed partial class MultiAccountViewModel : ObservableObject, IDisposabl
         Tell(ClickModeName, reason);
     }
 
-    private void OnLeftButton(bool isDown, int x, int y)
+    private void OnLeftButton(LeftButton button)
     {
         if (!IsClickModeOn) return;
+        if (button.IsInjected)
+        {
+            switcher.NoteInjected(button.IsDown);
+            return;
+        }
         afterClick.Stop();
-        if (isDown) switcher.Press(x, y);
-        else if (switcher.Release(x, y)) afterClick.Start();
+        if (button.IsDown) switcher.Press(button.X, button.Y);
+        else if (switcher.Release(button.X, button.Y)) afterClick.Start();
     }
 
     private void FinishClick()
@@ -278,7 +283,7 @@ public sealed partial class MultiAccountViewModel : ObservableObject, IDisposabl
 
     private void ShowBanner()
     {
-        if (!switcher.IsGameInFront || DofusWindow.InForeground() is not { } window)
+        if (!switcher.IsGameInFront || DofusWindow.Of(switcher.VisibleWindow) is not { } window)
         {
             banner.Hide();
             return;
@@ -286,11 +291,11 @@ public sealed partial class MultiAccountViewModel : ObservableObject, IDisposabl
         banner.ShowOver(window.ClientArea, $"{ClickModeName} · {Math.Min(switcher.RoundClicks + 1, switcher.Accounts.Count)} sur {switcher.Accounts.Count}");
     }
 
-    private void NoteGameArea() => gameArea = DofusWindow.InForeground()?.ClientArea ?? gameArea;
+    private void NoteGameArea() => gameArea = DofusWindow.Of(switcher.VisibleWindow)?.ClientArea ?? gameArea;
 
     private void Tell(string heading, string details)
     {
-        if (DofusWindow.InForeground()?.ClientArea is { } area) gameArea = area;
+        if (DofusWindow.Of(switcher.VisibleWindow)?.ClientArea is { } area) gameArea = area;
         else if (NativeMethods.GetForegroundWindow() != 0 && !switcher.IsGameInFront) return;
         if (gameArea is { } place) overlay.ShowMessage(heading, details, place, null);
     }

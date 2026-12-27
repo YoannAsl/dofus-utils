@@ -142,7 +142,8 @@ public partial class App : Application
         coordinator.HuntSeen += huntPage.Handle;
 
         var seenItems = new CharacterItemsArchive(database.Directory.CharacterItemsFolder);
-        var accounts = new AccountSwitcher(new GameWindows(), new AccountRoster(settings));
+        var clickModeLog = new ClickModeLog(database.Directory.ClickModeLogFile, TimeProvider.System);
+        var accounts = new AccountSwitcher(new GameWindows(clickModeLog), new AccountRoster(settings), clickModeLog);
         var itemFinder = Own(new ItemFinderViewModel(multiAccount, seenItems, items, new ItemIconStore(catalog, database.Directory.IconsFolder, ImageConversion.WithTransparency), accounts, new InventoryWatchService(reader, seenItems), Dispatcher));
         var accountsPage = Own(new MultiAccountViewModel(multiAccount, accounts, itemFinder, overlay, Dispatcher, () => shell!.Current = settingsSection!));
 

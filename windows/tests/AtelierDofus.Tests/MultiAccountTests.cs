@@ -1,3 +1,4 @@
+using System.IO;
 using AtelierDofus.App.Platform;
 using AtelierDofus.Core.MultiAccount;
 using AtelierDofus.Core.Storage;
@@ -215,6 +216,37 @@ public sealed class MultiAccountTests : IDisposable
     }
 
     [Fact]
+    public void A_round_works_when_the_next_window_is_only_raised()
+    {
+        Open((1, "Alba"), (2, "Brune"), (3, "Cyan"));
+        desktop.Front = 1;
+        desktop.OnlyRaises = true;
+        switcher.StartRound();
+
+        Assert.Equal((SwitchResult.Switched, 1), Click());
+        Assert.Equal((2, 1), (switcher.VisibleWindow, switcher.RoundClicks));
+        Assert.Equal((SwitchResult.Switched, 2), ClickAndActivate());
+        Assert.Equal((3, 2), (switcher.VisibleWindow, switcher.RoundClicks));
+        Assert.Equal((SwitchResult.RoundOver, 3), ClickAndActivate());
+        Assert.Equal(1, switcher.VisibleWindow);
+        desktop.Front = 2;
+        Assert.Equal(2, switcher.VisibleWindow);
+    }
+
+    [Fact]
+    public void A_click_counts_only_once_its_window_is_in_front()
+    {
+        Open((1, "Alba"), (2, "Brune"), (3, "Cyan"));
+        desktop.Front = 1;
+        desktop.OnlyRaises = true;
+        switcher.StartRound();
+        Click();
+        Assert.Equal((SwitchResult.None, 1), Click());
+        Assert.Equal((2, 1), (switcher.VisibleWindow, switcher.RoundClicks));
+        Assert.Equal((SwitchResult.Switched, 2), ClickAndActivate());
+    }
+
+    [Fact]
     public void A_refusal_from_Windows_stops_the_round()
     {
         Open((1, "Alba"), (2, "Brune"));
@@ -223,6 +255,69 @@ public sealed class MultiAccountTests : IDisposable
         desktop.Refuses = true;
         Assert.Equal((SwitchResult.Refused, 1), Click());
         Assert.False(switcher.IsRoundOn);
+    }
+
+    [Fact]
+    public void The_log_of_a_round_says_what_happened_without_a_character_name()
+    {
+        Open((1, "Alba"), (2, "Brune"), (3, "Cyan"));
+        desktop.Front = 1;
+        switcher.StartRound();
+        switcher.NoteInjected(isDown: true);
+        switcher.Press(100, 100);
+        switcher.Release(160, 100);
+        desktop.IsPointerInGame = false;
+        switcher.Press(100, 100);
+        switcher.Release(100, 100);
+        desktop.IsPointerInGame = true;
+        Click();
+        switcher.Press(100, 100);
+        switcher.Release(100, 100);
+        desktop.Front = 99;
+        switcher.FinishClick();
+        switcher.StopRound();
+        Click();
+
+        Assert.Equal(
+        [
+            "Début : 3 fenêtre(s), fenêtre 1 devant",
+            "Bouton enfoncé : ignoré, clic fait par un logiciel",
+            "Bouton enfoncé : fenêtre 1",
+            "Bouton relâché : ignoré, glissement",
+            "Bouton enfoncé : ignoré, pas sur une fenêtre du jeu",
+            "Bouton relâché : ignoré",
+            "Bouton enfoncé : fenêtre 1",
+            "Bouton relâché : clic",
+            "Passage à la fenêtre 2",
+            "Résultat : fenêtre 2 devant, fenêtre 2 sous le clic",
+            "Bouton enfoncé : fenêtre 2",
+            "Bouton relâché : clic",
+            "Pas de changement : clic sur la fenêtre 2, mais autre programme devant",
+            "Résultat : autre programme devant, aucune fenêtre du jeu sous le clic",
+            "Fin",
+        ], LoggedNotes());
+
+        switcher.StartRound();
+        Assert.Single(LoggedNotes());
+    }
+
+    [Fact]
+    public void The_log_stops_growing_at_its_limit()
+    {
+        var log = new ClickModeLog(data.Directory.ClickModeLogFile, TimeProvider.System);
+        log.Start("Début");
+        for (var line = 0; line < 5000; line++) log.Note("Bouton enfoncé : fenêtre 1");
+        Assert.InRange(new FileInfo(data.Directory.ClickModeLogFile).Length, ClickModeLog.LongestLength - 100, ClickModeLog.LongestLength);
+    }
+
+    [Fact]
+    public void A_log_that_cannot_be_written_does_not_stop_the_mode()
+    {
+        Open((1, "Alba"), (2, "Brune"));
+        desktop.Front = 1;
+        Directory.CreateDirectory(data.Directory.ClickModeLogFile);
+        Assert.True(switcher.StartRound());
+        Assert.Equal((SwitchResult.Switched, 2), Click());
     }
 
     [Fact]
@@ -241,7 +336,7 @@ public sealed class MultiAccountTests : IDisposable
         Assert.Equal(4, AccountShortcuts.Wanted(isOn: true, isGameInFront: true).Intersect(AccountShortcuts.Direct).Count());
     }
 
-    private AccountSwitcher Restarted() => new(desktop, new(new SettingsStore(database)));
+    private AccountSwitcher Restarted() => new(desktop, new(new SettingsStore(database)), new(data.Directory.ClickModeLogFile, new ManualClock(new(2026, 12, 27, 20, 0, 0, TimeSpan.Zero))));
 
     private void Open(params (nint Window, string Title)[] windows)
     {
@@ -250,12 +345,22 @@ public sealed class MultiAccountTests : IDisposable
         switcher.Refresh();
     }
 
+    private string[] LoggedNotes() => [.. File.ReadAllLines(data.Directory.ClickModeLogFile).Select(line => line["20:00:00.000  ".Length..])];
+
     private IEnumerable<string?> Names() => switcher.Accounts.Select(account => account.Character);
 
     private (SwitchResult, nint) Click()
     {
         switcher.Press(100, 100);
         switcher.Release(102, 99);
+        return (switcher.FinishClick(), desktop.Front);
+    }
+
+    private (SwitchResult, nint) ClickAndActivate()
+    {
+        switcher.Press(100, 100);
+        desktop.Front = desktop.OnTop;
+        switcher.Release(100, 100);
         return (switcher.FinishClick(), desktop.Front);
     }
 
@@ -268,7 +373,19 @@ public sealed class MultiAccountTests : IDisposable
 
         public IReadOnlyList<GameWindow> Open() => Windows;
 
-        public nint GameAreaAt(int x, int y) => IsPointerInGame ? Front : 0;
+        public bool OnlyRaises { get; set; }
+        public nint OnTop { get; set; }
+
+        public nint GameAreaAt(int x, int y) => !IsPointerInGame ? 0 : OnTop != 0 ? OnTop : Front;
+
+        public bool WaitForFront(nint window) => Front == window;
+
+        public bool Show(nint window, IReadOnlyList<nint> games, int x, int y)
+        {
+            if (!OnlyRaises) return BringForward(window);
+            OnTop = window;
+            return true;
+        }
 
         public bool BringForward(nint window)
         {

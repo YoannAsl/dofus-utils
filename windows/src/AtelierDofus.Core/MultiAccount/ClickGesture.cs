@@ -6,6 +6,8 @@ public sealed class ClickGesture
 
     private (nint Window, int X, int Y)? pressed;
 
+    public bool IsPressed => pressed is not null;
+
     public void Press(nint window, int x, int y) => pressed = window == 0 ? null : (window, x, y);
 
     public nint Release(int x, int y)

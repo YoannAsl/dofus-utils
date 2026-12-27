@@ -12,20 +12,26 @@ public sealed class AccountSwitcher
 {
     private readonly IGameWindows windows;
     private readonly AccountRoster roster;
+    private readonly ClickModeLog log;
     private ClickRound? round;
     private ClickGesture gesture = new();
     private nint lastActive;
     private nint clicked;
+    private (int X, int Y) point;
+    private nint frontBeforeClick;
+    private (nint Window, nint Front) shown;
 
-    public AccountSwitcher(IGameWindows windows, AccountRoster roster)
+    public AccountSwitcher(IGameWindows windows, AccountRoster roster, ClickModeLog log)
     {
         this.windows = windows;
         this.roster = roster;
+        this.log = log;
     }
 
     public IReadOnlyList<Account> Accounts => roster.Accounts;
     public bool IsRoundOn => round is not null;
     public int RoundClicks => round?.Clicks ?? 0;
+    public nint VisibleWindow => shown.Window != 0 && shown.Front == windows.Front ? shown.Window : windows.Front;
     public bool IsGameInFront => PlaceOf(windows.Front) >= 0;
 
     public void Refresh()
@@ -66,25 +72,43 @@ public sealed class AccountSwitcher
     public bool StartRound()
     {
         Refresh();
-        if (Accounts.Count < 2) return false;
-        (round, gesture, clicked) = (new(), new(), 0);
+        log.Start($"Début : {Accounts.Count} fenêtre(s), {Front()}");
+        if (Accounts.Count < 2)
+        {
+            StopRound();
+            return false;
+        }
+        (round, gesture, clicked, shown) = (new(), new(), 0, default);
         return true;
     }
 
-    public void StopRound() => (round, clicked) = (null, 0);
+    public void StopRound()
+    {
+        (round, clicked) = (null, 0);
+        log.Note("Fin");
+        log.Stop();
+    }
+
+    public void NoteInjected(bool isDown) => log.Note($"{(isDown ? "Bouton enfoncé" : "Bouton relâché")} : ignoré, clic fait par un logiciel");
 
     public void Press(int x, int y)
     {
         if (!IsRoundOn) return;
         Refresh();
         var window = windows.GameAreaAt(x, y);
-        gesture.Press(PlaceOf(window) >= 0 ? window : 0, x, y);
+        var place = PlaceOf(window);
+        log.Note(place >= 0 ? $"Bouton enfoncé : fenêtre {place + 1}" : "Bouton enfoncé : ignoré, pas sur une fenêtre du jeu");
+        frontBeforeClick = windows.Front;
+        gesture.Press(place >= 0 ? window : 0, x, y);
     }
 
     public bool Release(int x, int y)
     {
         if (!IsRoundOn) return false;
-        if (gesture.Release(x, y) is var window and not 0) clicked = window;
+        var wasPressed = gesture.IsPressed;
+        var window = gesture.Release(x, y);
+        log.Note($"Bouton relâché : {(window != 0 ? "clic" : wasPressed ? "ignoré, glissement" : "ignoré")}");
+        if (window != 0) (clicked, point) = (window, (x, y));
         return clicked != 0;
     }
 
@@ -94,10 +118,29 @@ public sealed class AccountSwitcher
         var window = clicked;
         clicked = 0;
         Refresh();
-        var (next, isOver) = round.After(window, [.. Accounts.Select(account => account.Window)]);
-        var result = windows.Front == window && next != 0 ? BringForward(next) : SwitchResult.None;
-        if (isOver || result == SwitchResult.Refused) StopRound();
-        return isOver && result != SwitchResult.Refused ? SwitchResult.RoundOver : result;
+        var isInFront = windows.WaitForFront(window);
+        if (!isInFront && (windows.Front == 0 || windows.Front == frontBeforeClick))
+        {
+            log.Note($"Clic pas compté : la fenêtre {PlaceOf(window) + 1} n’est pas passée devant, {Front()}");
+            return SwitchResult.None;
+        }
+        nint[] games = [.. Accounts.Select(account => account.Window)];
+        var (next, isOver) = round.After(window, games);
+        var isRefused = false;
+        if (!isInFront) log.Note($"Pas de changement : clic sur la fenêtre {PlaceOf(window) + 1}, mais {Front()}");
+        else if (next == 0) log.Note("Pas de changement : la première fenêtre est fermée");
+        else
+        {
+            log.Note($"Passage à la fenêtre {PlaceOf(next) + 1}");
+            isRefused = !windows.Show(next, games, point.X, point.Y);
+            if (!isRefused) shown = (next, windows.Front);
+        }
+        log.Note($"Résultat : {Front()}, {UnderThePointer()}");
+        if (isOver || isRefused) StopRound();
+        return isRefused ? SwitchResult.Refused
+            : isOver ? SwitchResult.RoundOver
+            : isInFront ? SwitchResult.Switched
+            : SwitchResult.None;
     }
 
     private SwitchResult BringForward(nint window)
@@ -106,6 +149,12 @@ public sealed class AccountSwitcher
         lastActive = window;
         return SwitchResult.Switched;
     }
+
+    private string Front() => windows.Front is var front && front == 0 ? "aucune fenêtre devant"
+        : PlaceOf(front) is var place and >= 0 ? $"fenêtre {place + 1} devant"
+        : "autre programme devant";
+
+    private string UnderThePointer() => PlaceOf(windows.GameAreaAt(point.X, point.Y)) is var place and >= 0 ? $"fenêtre {place + 1} sous le clic" : "aucune fenêtre du jeu sous le clic";
 
     private int PlaceOf(nint window) => Accounts.Select(account => account.Window).ToList().IndexOf(window);
 }
