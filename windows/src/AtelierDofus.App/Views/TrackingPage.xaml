@@ -116,11 +116,11 @@
                             <StackPanel Orientation="Horizontal">
                                 <StackPanel Width="205" Margin="0,4">
                                     <TextBlock Style="{StaticResource Small}" Text="Solde" />
-                                    <views:GainText FontSize="16" FontWeight="SemiBold" Value="{Binding Balance}" />
+                                    <views:GainText IsAtLeast="{Binding IsIncomplete}" IsSettled="{Binding IsComplete}" FontSize="16" FontWeight="SemiBold" Value="{Binding Balance}" />
                                     <TextBlock Margin="0,0,12,0" Style="{StaticResource Small}" Text="Encaissé − dépensé" />
                                 </StackPanel>
                                 <StackPanel Width="175" Margin="0,4">
-                                    <TextBlock Style="{StaticResource Small}" Text="Stock invendu" />
+                                    <TextBlock Style="{StaticResource Small}" Text="Stock" />
                                     <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding StockValueText}" />
                                     <TextBlock Margin="0,0,12,0" Style="{StaticResource Small}" Text="{Binding StockNote}" />
                                 </StackPanel>
@@ -143,10 +143,10 @@
                     <Border DockPanel.Dock="Top" Margin="0,8,0,0" Padding="0" Style="{StaticResource Panel}" Visibility="{Binding HasWaitingSales, Converter={StaticResource VisibleWhenTrue}}">
                         <StackPanel>
                             <ToggleButton x:Name="WaitingSalesLine" AutomationProperties.Name="{Binding WaitingSalesTitle}" IsChecked="{Binding ShowsWaitingSales}" Style="{StaticResource FoldedLine}">
-                                <StackPanel Orientation="Horizontal">
+                                <DockPanel>
                                     <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="&#xE7BA;" />
-                                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding WaitingSalesTitle}" />
-                                </StackPanel>
+                                    <TextBlock Margin="0,4" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding WaitingSalesTitle}" TextWrapping="Wrap" />
+                                </DockPanel>
                             </ToggleButton>
                             <StackPanel Margin="12,4,8,8" Visibility="{Binding ShowsWaitingSales, Converter={StaticResource VisibleWhenTrue}}">
                                 <ScrollViewer MaxHeight="150" Focusable="False" VerticalScrollBarVisibility="Auto">
@@ -234,7 +234,7 @@
                         </StackPanel>
                         <StackPanel Margin="6,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{Binding IsChecked, ElementName=ShowsLedgers, Converter={StaticResource VisibleWhenTrue}}">
                             <TextBlock Style="{StaticResource Small}"><Run FontWeight="SemiBold" Text="Marge" /> : objets vendus ou brisés seulement</TextBlock>
-                            <TextBlock Style="{StaticResource Small}"><Run FontWeight="SemiBold" Text="Solde" /> : déduit aussi le stock invendu</TextBlock>
+                            <TextBlock Style="{StaticResource Small}"><Run FontWeight="SemiBold" Text="Solde" /> : déduit aussi le stock</TextBlock>
                         </StackPanel>
                     </DockPanel>
 
@@ -314,7 +314,7 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                                <views:GainText HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Margin}" />
+                                                <views:GainText IsAtLeast="{Binding IsIncomplete}" IsSettled="{Binding IsComplete}" HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Margin}" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -323,7 +323,7 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                                <views:GainText HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Balance}" />
+                                                <views:GainText IsAtLeast="{Binding IsIncomplete}" IsSettled="{Binding IsComplete}" HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Balance}" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -379,7 +379,7 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel Margin="4,6,12,6" VerticalAlignment="Center">
-                                                <views:GainText HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Net}" />
+                                                <views:GainText IsAtLeast="{Binding IsIncomplete}" IsSettled="{Binding IsComplete}" HorizontalAlignment="Right" FontWeight="SemiBold" Value="{Binding Net}" />
                                                 <TextBlock HorizontalAlignment="Right" FontSize="12" Style="{StaticResource Secondary}" Text="{Binding AmountNote}" TextAlignment="Right" Visibility="{Binding AmountNote, Converter={StaticResource VisibleWhenPresent}}" />
                                             </StackPanel>
                                         </DataTemplate>

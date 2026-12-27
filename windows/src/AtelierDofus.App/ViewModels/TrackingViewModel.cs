@@ -36,14 +36,16 @@ public sealed record LedgerRow(GameItem Item, bool IsKnown, double Crafted, doub
     {
         Item.Level is { } level ? $"Niv. {level}" : "",
         Line("Dépensé", Crafted > 0 ? $"craft {French.Money(CraftCost)}" : "", Smithmagic > 0 ? $"FM {French.Money(Smithmagic)}" : "", Bought > 0 ? $"achat {French.Money(Bought)}" : "", UnitCost is { } cost && Crafted > 1 ? $"{French.Money(cost)} / u" : ""),
-        Line("Encaissé", Sold > 0 ? $"ventes {French.Money(NetRevenue)}" : "", UnitSale is { } sale && Sold > 1 ? $"{French.Money(sale)} / u" : "", Shattered > 0 ? $"runes {French.Money(RuneValue)}" : "", RuneMissing > 0 ? French.MissingPrices(RuneMissing) : ""),
+        Line("Encaissé", Sold > 0 ? $"ventes {French.Money(NetRevenue)}" : "", UnitSale is { } sale && Sold > 1 ? $"{French.Money(sale)} / u" : "", Shattered > 0 ? $"runes {French.AtLeast(French.Money(RuneValue), IsIncomplete)}" : "", RuneMissing > 0 ? French.MissingPrices(RuneMissing) : ""),
         Line("Stock", StockValue is > 0 and var value ? $"≈ {French.Money(value)} au prix HDV" : ""),
         Line("Marge", UncostedSales > 0 ? $"{French.Number((long)UncostedSales)} {French.Plural((long)UncostedSales, "vente")} sans craft noté" : ""),
     }.Where(line => line.Length > 0));
     public bool HasDetails => DetailsText.Length > 0;
     public string SpentText => Spent > 0 ? French.Money(Spent) : "–";
     public bool HasIncome => Sold > 0 || Shattered > 0;
-    public string IncomeText => HasIncome ? French.AtLeast(French.Money(Income), RuneMissing > 0) : "–";
+    public bool IsIncomplete => RuneMissing > 0;
+    public bool IsComplete => !IsIncomplete;
+    public string IncomeText => HasIncome ? French.AtLeast(French.Money(Income), IsIncomplete) : "–";
 
     public static LedgerRow Of(ItemLedger ledger, long? price, RowDetails details) => new(
         Items.Of(ledger), ledger.ItemId is not null, ledger.Crafted, ledger.Sold, ledger.Shattered, ledger.Stock, price * ledger.Stock, ledger.StockUnitCost, ledger.Spent, ledger.CraftCost, ledger.Smithmagic, ledger.Bought,
@@ -63,7 +65,9 @@ public sealed record HistoryRow(string Id, EntryKind Kind, string Date, GameItem
     public string QuantityText => IsSmithmagic ? "–" : French.Number(Quantity);
     public string AmountNote => Fees > 0 ? $"taxe {French.Money(Fees)}" : RuneMissing > 0 ? French.MissingPrices(RuneMissing) : "";
     public double? Unit => IsSmithmagic ? null : Math.Abs(Net) / Quantity;
-    public string UnitText => Unit is { } unit ? French.Money(unit) : "–";
+    public string UnitText => Unit is { } unit ? French.AtLeast(French.Money(unit), IsIncomplete) : "–";
+    public bool IsIncomplete => RuneMissing > 0;
+    public bool IsComplete => !IsIncomplete;
 
     public static HistoryRow Of(Trade trade, bool isEditing, GameSale? inGame = null) => new(
         trade.Id,
@@ -187,7 +191,7 @@ public sealed partial class TrackingViewModel : ObservableObject
     public ObservableCollection<WaitingSaleRow> WaitingSales { get; } = [];
     public bool HasWaitingSales => WaitingSales.Count > 0;
     public bool HasSeveralWaitingSales => WaitingSales.Count > 1;
-    public string WaitingSalesTitle => $"{French.Number(WaitingSales.Count)} {French.Plural(WaitingSales.Count, "vente")} à vérifier : plus de craft en stock";
+    public string WaitingSalesTitle => $"{French.Number(WaitingSales.Count)} {French.Plural(WaitingSales.Count, "vente")} à vérifier : pas assez de crafts disponibles à la date de la vente";
 
     [ObservableProperty]
     public partial bool ShowsUnsold { get; set; }
@@ -230,14 +234,16 @@ public sealed partial class TrackingViewModel : ObservableObject
         Totals.CraftCost > 0 ? $"Crafts {French.Money(Totals.CraftCost)}" : "",
         Totals.Smithmagic > 0 ? $"FM {French.Money(Totals.Smithmagic)}" : "",
         Totals.Bought > 0 ? $"Achats {French.Money(Totals.Bought)}" : "");
-    public string IncomeText => French.Money(Totals.Income);
+    public string IncomeText => French.AtLeast(French.Money(Totals.Income), IsIncomplete);
     public string IncomeNote => Parts("Ventes nettes de taxes et runes des brisages.", leaveOutASinglePart: false,
         Totals.NetRevenue != 0 || Totals.Fees > 0 ? $"Ventes {French.Money(Totals.NetRevenue)}{(Totals.Fees > 0 ? $" net de {French.Money(Totals.Fees)} de taxes" : "")}" : "",
-        Totals.RuneValue > 0 || Totals.RuneMissing > 0 ? $"Runes {French.Money(Totals.RuneValue)}{(Totals.RuneMissing > 0 ? $" · {French.MissingPrices(Totals.RuneMissing)}" : "")}" : "");
+        Totals.RuneValue > 0 || Totals.RuneMissing > 0 ? $"Runes {French.AtLeast(French.Money(Totals.RuneValue), IsIncomplete)}{(Totals.RuneMissing > 0 ? $" · {French.MissingPrices(Totals.RuneMissing)}" : "")}" : "");
     public double? Balance => HasEntries ? Totals.Balance : null;
+    public bool IsIncomplete => Totals.RuneMissing > 0;
+    public bool IsComplete => !IsIncomplete;
     public string? EmptyMessage => HasEntries ? null : "Aucun objet suivi : note un craft ou une vente pour commencer.";
     public string? EmptyAction => HasEntries || IsNoting ? null : "Noter un craft";
-    public string StockValueText => Totals.Stock <= 0 ? "Aucun" : Totals.StockValue > 0 || Totals.Unpriced == 0 ? $"≈ {French.Money(Totals.StockValue)}" : "–";
+    public string StockValueText => Totals.Stock <= 0 ? "Aucun" : Totals.StockValue > 0 || Totals.Unpriced == 0 ? $"{(Totals.Unpriced > 0 ? "≥" : "≈")} {French.Money(Totals.StockValue)}" : "–";
     public string? StockNote => Totals.Stock > 0 ? $"{French.Number((long)Totals.Stock)} {French.Plural((long)Totals.Stock, "objet")} au prix HDV{(Totals.Unpriced > 0 ? $" · {French.MissingPrices(Totals.Unpriced)}" : "")}" : null;
 
     public void Delete(HistoryRow row)
@@ -392,7 +398,7 @@ public sealed partial class TrackingViewModel : ObservableObject
         HasEntries = log.Trades.Count + log.Shatters.Count > 0;
         Ledgers.Show([.. ledgers.Select(ledger => LedgerRow.Of(ledger, ledger.ItemId is { } id ? book.Get(id) : null, DetailsOf(ledger.Key)))]);
         ShowHistory();
-        foreach (var name in new[] { nameof(SpentText), nameof(SpentNote), nameof(IncomeText), nameof(IncomeNote), nameof(Balance), nameof(StockValueText), nameof(StockNote), nameof(EmptyMessage), nameof(EmptyAction) }) OnPropertyChanged(name);
+        foreach (var name in new[] { nameof(SpentText), nameof(SpentNote), nameof(IncomeText), nameof(IncomeNote), nameof(Balance), nameof(IsIncomplete), nameof(IsComplete), nameof(StockValueText), nameof(StockNote), nameof(EmptyMessage), nameof(EmptyAction) }) OnPropertyChanged(name);
         Trade.Refresh();
         Shatter.Refresh();
         Recorder.Refresh();

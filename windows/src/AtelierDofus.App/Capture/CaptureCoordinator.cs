@@ -224,7 +224,7 @@ public static class CaptureWording
             main.Count == 0 ? "" : main is [var only] ? $"{only.Item.Name}, {French.Money(only.Row.Amount)}" : French.Money(main.Sum(sale => sale.Row.Amount)),
             match.Added.Count > 0 && match.AlreadyNoted.Count > 0 ? $"{French.Number(match.AlreadyNoted.Count)} déjà {French.Plural(match.AlreadyNoted.Count, "notée")}" : "",
             match.Waiting.Count > 0 && main != match.Waiting ? $"{French.Number(match.Waiting.Count)} à vérifier dans le suivi" : "",
-            match.Waiting.Count > 0 && main == match.Waiting ? "plus de craft en stock, à voir dans le suivi" : "",
+            match.Waiting.Count > 0 && main == match.Waiting ? "pas assez de crafts disponibles à la date de la vente, à voir dans le suivi" : "",
             unread > 0 ? $"{French.Number(unread)} {French.Plural(unread, "ligne")} mal {French.Plural(unread, "lue")}, non {French.Plural(unread, "ajoutée")}" : "",
         }.Where(part => part.Length > 0));
     }

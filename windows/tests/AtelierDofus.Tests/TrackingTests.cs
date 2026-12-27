@@ -108,6 +108,36 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public void Every_figure_that_depends_on_a_missing_price_is_a_lower_bound_without_a_colour() => AppThread.Run(() =>
+    {
+        log.Save(ACraft("a", 100) with { Quantity = 3 });
+        log.Save(new Shatter("b", "2026-12-01T10:00:00.000Z", 7, "Anneau Brûlé", 70, 60, 2, 100, null, [new(VitalityRune, 50, 10), new(StrengthRune, 2, null)]));
+        log.Save(ACraft("c", 40) with { ItemId = 8, ItemName = "Anneau Perdu" });
+        prices.Set(8, 60);
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", 1400, 900) { WindowStyle = 0 }) { RootVisual = shown };
+        AppThread.LetBindingsUpdate();
+
+        Assert.Equal(("≥ 500 k", "≥ 60 k", "Runes ≥ 500 k · 1 prix manquant"), (Plain(page.IncomeText), Plain(page.StockValueText), Plain(page.IncomeNote)));
+        Assert.Contains("Encaissé : runes ≥ 500 k · 1 prix manquant", Plain(page.Ledgers.Shown.Single(row => row.RuneMissing > 0).DetailsText));
+        Assert.Equal(["-40 k", "–", "≥ +360 k", "≥ +400 k", "≥ +433 k"], Gains().Select(gain => Plain(gain.Text)).Order(StringComparer.Ordinal).OrderBy(text => text.Contains('≥')));
+        Assert.All(Gains().Where(gain => gain.Text.Contains('≥')), gain => Assert.Equal(DependencyProperty.UnsetValue, gain.ReadLocalValue(TextBlock.ForegroundProperty)));
+
+        page.Tab = TrackingTab.History;
+        AppThread.LetBindingsUpdate();
+        var shatter = page.History.Shown.Single(row => row.Kind == EntryKind.Shatter);
+        Assert.Equal("≥ 250 k", Plain(shatter.UnitText));
+        Assert.Contains("≥ +500 k", Gains().Select(gain => Plain(gain.Text)));
+
+        prices.Set(StrengthRune, 10);
+        Assert.Equal(("520 k", "≥ 60 k"), (Plain(page.IncomeText), Plain(page.StockValueText)));
+
+        List<GainText> Gains() => [.. VisualSearch.AllIn<GainText>(shown).Where(gain => gain.IsVisible)];
+
+        static string Plain(string text) => text.Replace('\u202f', ' ');
+    });
+
+    [Fact]
     public void A_sale_noted_from_elsewhere_is_ready_to_save()
     {
         page.NoteSale(Ring, 1, 12_000);
@@ -162,7 +192,7 @@ public sealed class TrackingTests : IDisposable
         log.Save(ACraft("a", 500));
         var match = sales.Handle([Seen("2026-12-01T08:00", 3000), Seen("2026-12-01T09:00", 4000), Seen("2026-12-01T10:00", 5000)], showsWholeList: true);
         Assert.Equal(("1 vente ajoutée", "Anneau Brûlé, 3\u202f000 k · 2 à vérifier dans le suivi"), (match.Heading(), match.Details(unread: 0)));
-        Assert.Equal((2, "2 ventes à vérifier : plus de craft en stock", "01/12 à 10:00 · 5\u202f000 k"), (page.WaitingSales.Count, page.WaitingSalesTitle, page.WaitingSales[0].Text));
+        Assert.Equal((2, "2 ventes à vérifier : pas assez de crafts disponibles à la date de la vente", "01/12 à 10:00 · 5\u202f000 k"), (page.WaitingSales.Count, page.WaitingSalesTitle, page.WaitingSales[0].Text));
 
         page.AddWaitingCommand.Execute(page.WaitingSales[0]);
         Assert.Equal((1, 2), (page.WaitingSales.Count, log.Trades.Count(trade => trade.Kind == TradeKind.Sale)));
