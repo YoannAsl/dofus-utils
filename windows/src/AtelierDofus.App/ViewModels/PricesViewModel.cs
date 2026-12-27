@@ -384,7 +384,7 @@ public sealed partial class PricesViewModel : ObservableObject
         EmptyMessage = Rows.Count > 0 ? null
             : prices.All.Count > 0 ? "Aucun prix enregistré pour cette recherche : continue dans tout le catalogue."
             : "Aucun prix enregistré : ouvre un objet dans l’hôtel de vente de Dofus, son prix apparaîtra ici.";
-        CanSearchCatalog = wanted.Length > 0;
+        CanSearchCatalog = wanted.Length > 0 && prices.All.Count > 0;
     }
 
     private async Task LoadCatalogAsync(CancellationToken cancellation)

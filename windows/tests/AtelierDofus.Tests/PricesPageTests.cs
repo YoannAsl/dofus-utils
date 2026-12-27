@@ -102,7 +102,9 @@ public sealed class PricesPageTests : IDisposable
     [Fact]
     public async Task Without_any_price_it_leads_to_the_catalogue()
     {
-        Assert.Equal("Chercher dans le catalogue", page.EmptyAction);
+        page.SearchText = "blé";
+        await WaitFor(() => page.Status == "0 prix enregistrés");
+        Assert.Equal(("Chercher dans le catalogue", false), (page.EmptyAction, page.CanSearchCatalog));
         page.EmptyCommand.Execute(null);
         Assert.Equal("Tout le catalogue", page.Category.Label);
         await WaitFor(() => page.Rows.Count == 1);
