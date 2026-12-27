@@ -172,7 +172,7 @@ public sealed partial class TrackingViewModel : ObservableObject
     public SortableRows<HistoryRow> History { get; } = new(HistoryValue, "Date", isDescending: true);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTrade), nameof(IsShatter), nameof(IsSmithmagic), nameof(IsNoting), nameof(FormTitle), nameof(EmptyAction))]
+    [NotifyPropertyChangedFor(nameof(IsTrade), nameof(IsShatter), nameof(IsSmithmagic), nameof(IsNoting), nameof(NewEntry), nameof(FormTitle), nameof(EmptyAction))]
     public partial EntryKind? Kind { get; set; }
 
     [ObservableProperty]
@@ -201,6 +201,17 @@ public sealed partial class TrackingViewModel : ObservableObject
     public partial bool HasEntries { get; private set; }
 
     public bool IsNoting => Kind is not null;
+
+    public EntryKind? NewEntry
+    {
+        get => Trade.IsEditing || Shatter.IsEditing ? null : Kind;
+        set
+        {
+            Kind = value;
+            LeaveEditedEntry();
+        }
+    }
+
     public bool IsTrade => Kind is EntryKind.Craft or EntryKind.Sale;
     public bool IsShatter => Kind == EntryKind.Shatter;
     public bool IsSmithmagic => Kind == EntryKind.Smithmagic;
@@ -255,15 +266,21 @@ public sealed partial class TrackingViewModel : ObservableObject
 
     partial void OnKindChanged(EntryKind? oldValue, EntryKind? newValue)
     {
+        LeaveEditedEntry();
         if (newValue is EntryKind.Craft or EntryKind.Sale) Trade.Use(newValue == EntryKind.Sale ? TradeKind.Sale : TradeKind.Craft);
     }
 
     [RelayCommand]
     private void Close()
     {
+        LeaveEditedEntry();
+        Kind = null;
+    }
+
+    private void LeaveEditedEntry()
+    {
         if (Trade.IsEditing) Trade.ClearCommand.Execute(null);
         if (Shatter.IsEditing) Shatter.ClearCommand.Execute(null);
-        Kind = null;
     }
 
     [RelayCommand]
@@ -386,6 +403,7 @@ public sealed partial class TrackingViewModel : ObservableObject
     private void ShowEditing()
     {
         OnPropertyChanged(nameof(FormTitle));
+        OnPropertyChanged(nameof(NewEntry));
         ShowHistory();
     }
 

@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -398,6 +400,65 @@ public sealed class TrackingTests : IDisposable
 
         page.CloseCommand.Execute(null);
         Assert.Equal((false, false, false), (page.IsNoting, page.Trade.IsEditing, page.History.Shown[0].IsEditing));
+    }
+
+    [Theory]
+    [InlineData("Noter un craft (dépense)", EntryKind.Craft)]
+    [InlineData("Noter une vente (revenu)", EntryKind.Sale)]
+    [InlineData("Noter un brisage (runes)", EntryKind.Shatter)]
+    [InlineData("Suivre une forgemagie (dépense)", EntryKind.Smithmagic)]
+    public void A_button_that_notes_leaves_the_edited_craft_as_it_is(string button, EntryKind kind) => AppThread.Run(() =>
+    {
+        log.Save(ACraft("a", 500));
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", 1200, 800) { WindowStyle = 0 }) { RootVisual = shown };
+        page.EditCommand.Execute(page.History.Shown[0]);
+        AppThread.LetBindingsUpdate();
+
+        Press(shown, button);
+        Assert.Equal((kind, false, null, false), (page.Kind, page.Trade.IsEditing, page.Trade.Picker.Item, page.History.Shown[0].IsEditing));
+
+        page.NoteSale(Ring, 1, 700);
+        page.Trade.SubmitCommand.Execute(null);
+        Assert.Equal([ACraft("a", 500)], log.Trades.Where(trade => trade.Kind == TradeKind.Craft), (one, other) => (one.Id, one.Amount, one.Date) == (other.Id, other.Amount, other.Date));
+        Assert.Single(log.Trades, trade => trade.Kind == TradeKind.Sale);
+    });
+
+    [Theory]
+    [InlineData("Noter un craft (dépense)")]
+    [InlineData("Noter un brisage (runes)")]
+    public void A_button_that_notes_leaves_the_edited_brisage_as_it_is(string button) => AppThread.Run(() =>
+    {
+        log.Save(new Shatter("b", "2026-11-30T10:00:00.000Z", 7, "Anneau Brûlé", 70, 60, 1, 100, null, [new(VitalityRune, 5, 10)]));
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", 1200, 800) { WindowStyle = 0 }) { RootVisual = shown };
+        page.EditCommand.Execute(page.History.Shown[0]);
+        AppThread.LetBindingsUpdate();
+
+        Press(shown, button);
+        Assert.Equal((false, null), (page.Shatter.IsEditing, page.Shatter.Picker.Item));
+        Assert.Single(log.Shatters);
+    });
+
+    [Fact]
+    public void A_button_that_notes_keeps_what_was_typed_in_a_new_form() => AppThread.Run(() =>
+    {
+        page.NoteCraftCommand.Execute(LedgerRow.Of(ItemLedger.Summarize([ACraft("a", 500)], [])[0], null, new()));
+        page.Trade.Quantity = "4";
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", 1200, 800) { WindowStyle = 0 }) { RootVisual = shown };
+        AppThread.LetBindingsUpdate();
+
+        Press(shown, "Noter un craft (dépense)");
+        Press(shown, "Noter une vente (revenu)");
+        Assert.Equal((EntryKind.Sale, 7, "4"), (page.Kind, page.Trade.Picker.Item?.Id, page.Trade.Quantity));
+    });
+
+    private static void Press(TrackingPage shown, string button)
+    {
+        var choice = VisualSearch.AllIn<RadioButton>(shown).Single(radio => AutomationProperties.GetName(radio) == button);
+        ((ISelectionItemProvider)UIElementAutomationPeer.CreatePeerForElement(choice).GetPattern(PatternInterface.SelectionItem)).Select();
+        AppThread.LetBindingsUpdate();
     }
 
     [Fact]

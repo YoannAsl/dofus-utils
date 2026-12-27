@@ -62,25 +62,25 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                 <StackPanel DockPanel.Dock="Right" AutomationProperties.Name="Noter" Orientation="Horizontal">
                     <TextBlock Margin="0,0,12,0" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="Noter" />
-                    <RadioButton AutomationProperties.Name="Noter un craft (dépense)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Craft}}" Style="{StaticResource Segment}" ToolTip="Noter un craft (dépense)">
+                    <RadioButton AutomationProperties.Name="Noter un craft (dépense)" IsChecked="{Binding NewEntry, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Craft}}" Style="{StaticResource Segment}" ToolTip="Noter un craft (dépense)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE90F;" />
                             <TextBlock Text="Craft" />
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton AutomationProperties.Name="Noter une vente (revenu)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Sale}}" Style="{StaticResource Segment}" ToolTip="Noter une vente (revenu)">
+                    <RadioButton AutomationProperties.Name="Noter une vente (revenu)" IsChecked="{Binding NewEntry, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Sale}}" Style="{StaticResource Segment}" ToolTip="Noter une vente (revenu)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7BF;" />
                             <TextBlock Text="Vente" />
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton AutomationProperties.Name="Noter un brisage (runes)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Shatter}}" Style="{StaticResource Segment}" ToolTip="Noter un brisage (runes)">
+                    <RadioButton AutomationProperties.Name="Noter un brisage (runes)" IsChecked="{Binding NewEntry, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Shatter}}" Style="{StaticResource Segment}" ToolTip="Noter un brisage (runes)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8FD;" />
                             <TextBlock Text="Brisage" />
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton Margin="0" AutomationProperties.Name="Suivre une forgemagie (dépense)" IsChecked="{Binding Kind, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Smithmagic}}" Style="{StaticResource Segment}" ToolTip="Suivre une forgemagie (dépense)">
+                    <RadioButton Margin="0" AutomationProperties.Name="Suivre une forgemagie (dépense)" IsChecked="{Binding NewEntry, Converter={StaticResource IsChoice}, ConverterParameter={x:Static viewModels:EntryKind.Smithmagic}}" Style="{StaticResource Segment}" ToolTip="Suivre une forgemagie (dépense)">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE735;" />
                             <TextBlock Text="Forgemagie" />
