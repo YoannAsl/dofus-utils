@@ -26,7 +26,7 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="116" Header="Prix HDV (k/u)">
+                <DataGridTemplateColumn Width="120" Header="Prix HDV (k/u)">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <views:PriceBox Margin="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding Item.Name, StringFormat='Prix HDV · {0}'}" Price="{Binding Price}" />

@@ -164,11 +164,11 @@
                 <Border Margin="0,28,0,0" Style="{StaticResource Panel}">
                     <DockPanel>
                         <Button DockPanel.Dock="Right" MinWidth="88" Margin="16,0,0,0" VerticalAlignment="Center" AutomationProperties.AcceleratorKey="{Binding ClickModeShortcut.Description}" AutomationProperties.Name="{Binding ClickModeAction, StringFormat='{}{0} le tour de clics'}" Command="{Binding ToggleClickModeCommand}" Content="{Binding ClickModeAction}" />
+                        <TextBlock DockPanel.Dock="Right" MaxWidth="160" Margin="16,0,0,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="{Binding ClickModeStatus}" TextAlignment="Right" TextWrapping="Wrap" Visibility="{Binding ClickModeStatus, Converter={StaticResource VisibleWhenPresent}}" />
                         <ContentControl DockPanel.Dock="Right" Margin="16,0,0,0" Content="{Binding ClickModeShortcut}" Style="{StaticResource ShortcutPlace}" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource SectionTitle}" Text="Tour de clics" />
                             <TextBlock Margin="0,4,0,0" Style="{StaticResource Small}" Text="Clique au même endroit dans chaque fenêtre : après chaque clic, la suivante passe devant." />
-                            <TextBlock Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" Text="{Binding ClickModeStatus}" TextWrapping="Wrap" Visibility="{Binding ClickModeStatus, Converter={StaticResource VisibleWhenPresent}}" />
                             <TextBlock Margin="0,6,0,0" Style="{StaticResource Small}" AutomationProperties.LiveSetting="Polite" Text="{Binding ClickModeShortcutRemedy}" Visibility="{Binding ClickModeShortcutRemedy, Converter={StaticResource VisibleWhenPresent}}" />
                         </StackPanel>
                     </DockPanel>
