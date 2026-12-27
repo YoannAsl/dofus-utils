@@ -19,8 +19,8 @@ public sealed partial class ObtainedRuneViewModel : ObservableObject
         Picker = ItemPickerViewModel.ForRunes(GameData.Runes, GameData.FindRune, "Rune");
         Picker.Fill(rune?.ToItem());
         Quantity = quantity is { } count ? $"{count}" : "";
-        Picker.Edited += edited;
-        Picker.Picked += _ => edited();
+        Picker.Edited += OnRuneChanged;
+        Picker.Picked += _ => OnRuneChanged();
     }
 
     public ItemPickerViewModel Picker { get; }
@@ -28,9 +28,25 @@ public sealed partial class ObtainedRuneViewModel : ObservableObject
     [ObservableProperty]
     public partial string Quantity { get; set; }
 
+    [ObservableProperty]
+    public partial string? Error { get; set; }
+
+    public bool HasUnknownRune => !IsEmpty && Picker.Item is null;
+    public bool HasWrongQuantity => Picker.Item is not null && FormNumbers.Quantity(Quantity) is null;
+
     public bool IsEmpty => Picker.Text.Trim().Length == 0 && Quantity.Trim().Length == 0;
 
-    partial void OnQuantityChanged(string value) => edited();
+    private void OnRuneChanged()
+    {
+        Error = null;
+        edited();
+    }
+
+    partial void OnQuantityChanged(string value)
+    {
+        Error = null;
+        edited();
+    }
 }
 
 public sealed partial class ShatterFormViewModel : ObservableObject
@@ -51,7 +67,7 @@ public sealed partial class ShatterFormViewModel : ObservableObject
         this.notifications = notifications;
         this.clock = clock ?? TimeProvider.System;
         Picker = new(items.EquipmentAsync, "Objet brisé", "Aucun équipement trouvé.");
-        Picker.Edited += OnEdited;
+        Picker.Edited += OnItemEdited;
         Picker.Picked += item => _ = OnItemPickedAsync(item);
         Runes.Add(NewRune());
     }
@@ -75,7 +91,18 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     public partial Shatter? Editing { get; private set; }
 
     [ObservableProperty]
-    public partial string? Errors { get; private set; }
+    public partial string? ItemError { get; private set; }
+
+    [ObservableProperty]
+    public partial string? QuantityError { get; private set; }
+
+    [ObservableProperty]
+    public partial string? UnitCostError { get; private set; }
+
+    [ObservableProperty]
+    public partial string? CoefficientError { get; private set; }
+
+    public ObtainedRuneViewModel? WrongRune => Runes.FirstOrDefault(row => row.Error is not null);
 
     public bool IsEditing => Editing is not null;
     public string SubmitLabel => IsEditing ? "Mettre à jour le brisage" : "Enregistrer le brisage";
@@ -93,7 +120,7 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     {
         get
         {
-            var runes = ReadRunes([]);
+            var runes = ReadRunes();
             if (runes.Count == 0) return "Ajoute les runes obtenues pour voir le résultat.";
             var outcome = ShatterOutcome.Of(FormNumbers.Amount(UnitCost) ?? 0, FormNumbers.Quantity(Quantity) ?? 0, runes);
             var isPartial = outcome.Missing > 0;
@@ -117,7 +144,7 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     {
         Fill(Items.Of(shatter), shatter.Quantity, French.Number((long)shatter.UnitCost), shatter.Coefficient, shatter.Runes.Select(rune => (GameData.SmithmagicRune(rune.RuneId)!, rune.Quantity)));
         Editing = shatter;
-        OnEdited();
+        RefreshNotes();
         FocusRequested?.Invoke(FormField.Quantity);
     }
 
@@ -131,21 +158,23 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     [RelayCommand]
     private void Submit()
     {
-        var problems = new List<string>();
         var quantity = FormNumbers.Quantity(Quantity);
         var unitCost = FormNumbers.Amount(UnitCost);
         var coefficient = FormNumbers.Coefficient(Coefficient);
-        if (Picker.Item is null) problems.Add("Choisis l’objet brisé.");
-        if (quantity is null) problems.Add("La quantité doit être un entier positif.");
-        if (unitCost is null) problems.Add("Renseigne le coût unitaire de l’objet.");
-        if (coefficient is null && Coefficient.Trim().Length > 0) problems.Add("Le coefficient doit être un nombre positif.");
-        var runes = ReadRunes(problems);
-        if (runes.Count == 0) problems.Add("Ajoute au moins une rune obtenue.");
-        if (problems.Count > 0 || Picker.Item is not { } item)
+        ItemError = Picker.Item is null ? "Choisis l’objet brisé dans la liste." : null;
+        QuantityError = quantity is null ? "Écris un entier positif." : null;
+        UnitCostError = unitCost is null ? "Renseigne le coût unitaire." : null;
+        CoefficientError = coefficient is null && Coefficient.Trim().Length > 0 ? "Écris un nombre positif." : null;
+        foreach (var row in Runes) row.Error = ErrorOf(row);
+        if (Runes.All(row => row.IsEmpty)) Runes[0].Error = "Ajoute au moins une rune obtenue.";
+        FormField? wrong = ItemError is not null ? FormField.Item : QuantityError is not null ? FormField.Quantity : UnitCostError is not null ? FormField.UnitCost : CoefficientError is not null ? FormField.Coefficient : WrongRune is not null ? FormField.WrongRune : null;
+        if (wrong is { } field)
         {
-            Errors = string.Join(Environment.NewLine, problems);
+            FocusRequested?.Invoke(field);
             return;
         }
+        var item = Picker.Item!;
+        var runes = ReadRunes();
         long? itemId = Editing is null ? item.Id : item.Id == (Editing.ItemId ?? 0) ? Editing.ItemId : item.Id;
         var previous = Editing;
         var saved = new Shatter(Editing?.Id ?? Guid.NewGuid().ToString(), Editing?.Date ?? SiteDate.Now(clock), itemId, item.Name, item.IconId, item.Level, quantity!.Value, unitCost!.Value, coefficient, runes);
@@ -169,7 +198,7 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     private void AddRune()
     {
         Runes.Add(NewRune());
-        OnEdited();
+        RefreshNotes();
         FocusRequested?.Invoke(FormField.Rune);
     }
 
@@ -184,17 +213,23 @@ public sealed partial class ShatterFormViewModel : ObservableObject
     {
         Runes.Remove(rune);
         if (Runes.Count == 0) Runes.Add(NewRune());
-        OnEdited();
+        RefreshNotes();
     }
 
-    partial void OnQuantityChanged(string value) => OnEdited();
+    partial void OnQuantityChanged(string value)
+    {
+        QuantityError = null;
+        RefreshNotes();
+    }
+
     partial void OnUnitCostChanged(string value)
     {
         isCostTyped = !isFillingCost && value.Trim().Length > 0;
-        OnEdited();
+        UnitCostError = null;
+        RefreshNotes();
     }
 
-    partial void OnCoefficientChanged(string value) => OnEdited();
+    partial void OnCoefficientChanged(string value) => CoefficientError = null;
 
     private void Fill(GameItem? item, long quantity, string unitCost, double? coefficient, IEnumerable<(Rune Rune, long Quantity)> runes)
     {
@@ -204,9 +239,10 @@ public sealed partial class ShatterFormViewModel : ObservableObject
         FillCost(unitCost);
         Coefficient = coefficient?.ToString(CultureInfo.InvariantCulture).Replace('.', ',') ?? "";
         Runes.Clear();
-        foreach (var (rune, count) in runes) Runes.Add(new(OnEdited, rune, count));
+        foreach (var (rune, count) in runes) Runes.Add(new(RefreshNotes, rune, count));
         if (Runes.Count == 0) Runes.Add(NewRune());
-        OnEdited();
+        ItemError = QuantityError = UnitCostError = CoefficientError = null;
+        RefreshNotes();
     }
 
     private void FillCost(string unitCost)
@@ -216,11 +252,11 @@ public sealed partial class ShatterFormViewModel : ObservableObject
         isFillingCost = isCostTyped = false;
     }
 
-    private ObtainedRuneViewModel NewRune() => new(OnEdited);
+    private ObtainedRuneViewModel NewRune() => new(RefreshNotes);
 
-    private void OnEdited()
+    private void OnItemEdited()
     {
-        Errors = null;
+        ItemError = null;
         RefreshNotes();
     }
 
@@ -229,20 +265,24 @@ public sealed partial class ShatterFormViewModel : ObservableObject
         foreach (var name in new[] { nameof(ItemNotes), nameof(CostNote), nameof(ResultText) }) OnPropertyChanged(name);
     }
 
-    private List<ShatterRune> ReadRunes(List<string> problems)
+    private static string? ErrorOf(ObtainedRuneViewModel row) =>
+        row.HasUnknownRune ? row.Picker.Text.Trim() is { Length: > 0 } typed ? $"Rune inconnue : « {typed} »." : "Choisis la rune."
+        : row.HasWrongQuantity ? "Écris une quantité positive."
+        : null;
+
+    private List<ShatterRune> ReadRunes()
     {
         var totals = new OrderedDictionary<int, long>();
-        foreach (var row in Runes.Where(row => !row.IsEmpty))
+        foreach (var row in Runes)
         {
-            if (row.Picker.Item is not { } rune) problems.Add($"Rune inconnue : « {(row.Picker.Text.Trim() is { Length: > 0 } typed ? typed : "vide")} ».");
-            else if (FormNumbers.Quantity(row.Quantity) is not { } quantity) problems.Add($"Quantité invalide pour {rune.Name}.");
-            else totals[rune.Id] = totals.GetValueOrDefault(rune.Id) + quantity;
+            if (row.Picker.Item is { } rune && FormNumbers.Quantity(row.Quantity) is { } quantity) totals[rune.Id] = totals.GetValueOrDefault(rune.Id) + quantity;
         }
         return [.. totals.Select(entry => new ShatterRune(entry.Key, entry.Value, Editing?.Runes.FirstOrDefault(rune => rune.RuneId == entry.Key)?.Price ?? book.Get(entry.Key)))];
     }
 
     private async Task OnItemPickedAsync(GameItem item)
     {
+        ItemError = null;
         var known = Stock?.UnitCost ?? book.Get(item);
         if (!isCostTyped) FillCost(known is { } cost ? French.Number((long)cost) : "");
         FocusRequested?.Invoke(FormField.Quantity);

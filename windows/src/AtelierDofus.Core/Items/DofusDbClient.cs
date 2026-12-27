@@ -102,6 +102,18 @@ public sealed class DofusDbClient(HttpClient http)
         return resultIds.Distinct().Where(recipesForThisSession.ContainsKey).ToDictionary(id => id, id => recipesForThisSession[id]);
     }
 
+    public async Task<byte[]> DownloadIconAsync(int iconId, CancellationToken cancellation = default)
+    {
+        try
+        {
+            return await http.GetByteArrayAsync(IconUrl(iconId), cancellation).ConfigureAwait(false);
+        }
+        catch (TaskCanceledException error) when (!cancellation.IsCancellationRequested)
+        {
+            throw new HttpRequestException("DofusDB ne répond pas.", error);
+        }
+    }
+
     public async Task<CatalogueStamp> GetStampAsync(CancellationToken cancellation = default)
     {
         var version = await FetchAsync<string>($"{BaseUrl}/version", cancellation).ConfigureAwait(false);

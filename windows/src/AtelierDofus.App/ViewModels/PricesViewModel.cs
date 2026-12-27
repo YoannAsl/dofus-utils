@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Net.Http;
+using System.Windows.Input;
 using System.Windows.Threading;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Storage;
@@ -10,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AtelierDofus.App.ViewModels;
 
-public sealed record CatalogCategory(string Label, IReadOnlyList<int> CategoryIds)
+public sealed record CatalogCategory(string Label, string SearchHint, IReadOnlyList<int> CategoryIds)
 {
     public bool IsSavedPrices => CategoryIds.Count == 0;
 }
@@ -33,6 +34,7 @@ public sealed partial class PricesViewModel : ObservableObject
     private IReadOnlyList<ItemType> itemTypes = [];
     private Task<IReadOnlyList<ItemType>>? typesForSavedPrices;
     private CancellationTokenSource? loading;
+    private readonly Stack<(string Place, Action Return)> wayBack = [];
 
     public PricesViewModel(DofusDbClient catalog, PriceStore prices, KnownItemStore knownItems, BackupTransfer transfer, CraftListStore crafts, Notifications notifications, TradeLog log, Action<GameItem, bool> openShatter, Action<GameItem, long?> noteSale)
     {
@@ -56,17 +58,17 @@ public sealed partial class PricesViewModel : ObservableObject
         Reload();
     }
 
-    private static CatalogCategory WholeCatalog { get; } = new("Tout le catalogue", [0, 1, 2]);
+    private static CatalogCategory WholeCatalog { get; } = new("Tout le catalogue", "Chercher dans tout le catalogue", [0, 1, 2]);
     private static Choice<int?> AllTypes { get; } = new("Tous les types", null);
 
     public IReadOnlyList<CatalogCategory> Categories { get; } =
     [
-        new("Prix enregistrés", []),
+        new("Prix enregistrés", "Chercher dans tes prix", []),
         WholeCatalog,
-        new("Ressources et consommables", [1, 2]),
-        new("Ressources et runes", [2]),
-        new("Consommables", [1]),
-        new("Équipements", [0]),
+        new("Ressources et consommables", "Chercher une ressource ou un consommable", [1, 2]),
+        new("Ressources et runes", "Chercher une ressource ou une rune", [2]),
+        new("Consommables", "Chercher un consommable", [1]),
+        new("Équipements", "Chercher un équipement", [0]),
     ];
 
     public ObservableCollection<PriceRowViewModel> Rows { get; } = [];
@@ -89,12 +91,14 @@ public sealed partial class PricesViewModel : ObservableObject
     public partial string Status { get; private set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyAction), nameof(EmptyCommand), nameof(CanRetryBelow))]
     public partial string? EmptyMessage { get; private set; }
 
     [ObservableProperty]
     public partial bool CanSearchCatalog { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyAction), nameof(EmptyCommand), nameof(CanRetryBelow))]
     public partial bool HasFailed { get; private set; }
 
     [ObservableProperty]
@@ -110,11 +114,18 @@ public sealed partial class PricesViewModel : ObservableObject
     [ObservableProperty]
     public partial ItemDetailViewModel? Detail { get; private set; }
 
+    public string? BackText => wayBack.TryPeek(out var last) ? $"Retour à « {last.Place} »" : null;
+
+    public string? EmptyAction => EmptyMessage is null ? null : HasFailed ? "Réessayer" : HasNoPrice ? "Chercher dans le catalogue" : null;
+    public ICommand EmptyCommand => HasFailed ? RetryCommand : SearchCatalogCommand;
+    public bool CanRetryBelow => HasFailed && EmptyMessage is null;
+
     public bool CanSort => Category.IsSavedPrices;
     public bool CanFilterByType => !Category.IsSavedPrices && TypeChoices.Count > 1;
     public bool HasPages => PageCount > 1;
     public string PageText => $"Page {Page + 1} / {PageCount}";
 
+    private bool HasNoPrice => Category.IsSavedPrices && prices.All.Count == 0;
     private bool HasPreviousPage => Page > 0;
     private bool HasNextPage => Page + 1 < PageCount;
 
@@ -154,10 +165,26 @@ public sealed partial class PricesViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Open(PriceRowViewModel row) => ShowDetail(row.Item, row.TypeName);
+    private void Open(PriceRowViewModel row)
+    {
+        ForgetWayBack();
+        ShowDetail(row.Item, row.TypeName);
+    }
 
     [RelayCommand]
-    private void CloseDetail() => Detail = null;
+    private void GoBack()
+    {
+        if (!wayBack.TryPop(out var last)) return;
+        last.Return();
+        OnPropertyChanged(nameof(BackText));
+    }
+
+    [RelayCommand]
+    private void CloseDetail()
+    {
+        ForgetWayBack();
+        Detail = null;
+    }
 
     [RelayCommand]
     private void NoteSale(GameItem item) => noteSale(item, book.Get(item));
@@ -175,7 +202,45 @@ public sealed partial class PricesViewModel : ObservableObject
         notifications.Show($"Ajouté à la liste de craft · {item.Name}");
     }
 
-    public void ShowDetail(GameItem item, string typeName = "")
+    public void OpenFrom(string place, GameItem item, Action goBack)
+    {
+        ForgetWayBack();
+        OpenWithWayBack(place, item, goBack);
+    }
+
+    public void OpenFromDetail(GameItem item)
+    {
+        if (Detail?.Item.Id == item.Id) return;
+        if (Detail is { } open) OpenWithWayBack(open.Item.Name, item, () => { });
+        else ShowDetail(item);
+    }
+
+    private void OpenWithWayBack(string place, GameItem item, Action goBack)
+    {
+        var before = Detail;
+        wayBack.Push((place, () =>
+        {
+            Detail = before;
+            Detail?.Refresh();
+            goBack();
+        }));
+        ShowDetail(item);
+        OnPropertyChanged(nameof(BackText));
+    }
+
+    private void ForgetWayBack()
+    {
+        wayBack.Clear();
+        OnPropertyChanged(nameof(BackText));
+    }
+
+    private void ShowDetail(GameItem item)
+    {
+        var known = knownItems.Find(item.Id) is { TypeId: not null } saved ? saved : item;
+        ShowDetail(known, known.TypeName ?? itemTypes.FirstOrDefault(type => type.Id == known.TypeId)?.Name ?? "");
+    }
+
+    private void ShowDetail(GameItem item, string typeName)
     {
         Detail = new(book, log, catalog, item, typeName);
         _ = Detail.LoadAsync();
@@ -266,7 +331,7 @@ public sealed partial class PricesViewModel : ObservableObject
         {
             Status = "Catalogue DofusDB indisponible.";
             HasFailed = true;
-            if (!Category.IsSavedPrices) ShowNothing(because: "La liste n’a pas pu être chargée : DofusDB ne répond pas.");
+            if (!Category.IsSavedPrices) ShowNothing(because: "DofusDB ne répond pas : réessaie dans un instant.");
         }
     }
 
@@ -317,9 +382,9 @@ public sealed partial class PricesViewModel : ObservableObject
         Show(items, item => item.TypeName ?? (item.TypeId is { } typeId ? typeNames.GetValueOrDefault(typeId) : null) ?? "–");
         Status = $"{French.Number(Rows.Count)} prix {French.Plural(Rows.Count, "enregistré")}";
         EmptyMessage = Rows.Count > 0 ? null
-            : prices.All.Count > 0 ? "Aucun prix enregistré pour cette recherche."
-            : "Aucun prix enregistré. Ouvre un objet dans l’hôtel de vente de Dofus, importe une sauvegarde, ou choisis une autre catégorie pour saisir un prix.";
-        CanSearchCatalog = wanted.Length > 0;
+            : prices.All.Count > 0 ? "Aucun prix enregistré pour cette recherche : continue dans tout le catalogue."
+            : "Aucun prix enregistré : ouvre un objet dans l’hôtel de vente de Dofus, son prix apparaîtra ici.";
+        CanSearchCatalog = wanted.Length > 0 && prices.All.Count > 0;
     }
 
     private async Task LoadCatalogAsync(CancellationToken cancellation)
@@ -339,7 +404,7 @@ public sealed partial class PricesViewModel : ObservableObject
         Show(page.Items, item => (item.TypeId is { } typeId ? typeNames.GetValueOrDefault(typeId) : null) ?? item.TypeName ?? "–");
         PageCount = (page.Total + DofusDbClient.PageSize - 1) / DofusDbClient.PageSize;
         Status = page.Total == 0 ? "Aucun objet trouvé." : $"{French.Number(page.Total)} {French.Plural(page.Total, "objet")}";
-        EmptyMessage = page.Total == 0 ? "Aucun objet trouvé." : null;
+        EmptyMessage = page.Total == 0 ? "Aucun objet trouvé : essaie un autre nom ou un autre type." : null;
         await LoadCraftCostsAsync(cancellation);
     }
 

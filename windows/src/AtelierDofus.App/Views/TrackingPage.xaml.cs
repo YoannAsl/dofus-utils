@@ -9,10 +9,18 @@ public partial class TrackingPage : UserControl
 {
     public TrackingPage() => InitializeComponent();
 
-    private void OnWaitingSaleHandled(object sender, RoutedEventArgs e) => FormFocus.WhenReady(this, () =>
+    private void OnWaitingSaleHandled(object sender, RoutedEventArgs e) => FocusNextIn(WaitingSales);
+
+    private void OnUnsoldHandled(object sender, RoutedEventArgs e) => FocusNextIn(Unsold);
+
+    private void FocusNextIn(ItemsControl list) => FormFocus.WhenReady(this, () =>
     {
-        if (!WaitingSales.MoveFocus(new(FocusNavigationDirection.First)) || !WaitingSales.IsKeyboardFocusWithin) (ShowsLedgers.IsChecked == true ? ShowsLedgers : ShowsHistory).Focus();
+        if (!list.MoveFocus(new(FocusNavigationDirection.First)) || !list.IsKeyboardFocusWithin) FocusTab();
     });
+
+    private void OnFormClosed(object sender, RoutedEventArgs e) => FormFocus.WhenReady(this, FocusTab);
+
+    private void FocusTab() => (ShowsLedgers.IsChecked == true ? ShowsLedgers : ShowsHistory).Focus();
 
     private void OnDelete(object sender, RoutedEventArgs e)
     {

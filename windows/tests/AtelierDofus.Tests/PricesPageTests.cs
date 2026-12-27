@@ -80,11 +80,35 @@ public sealed class PricesPageTests : IDisposable
         page.Category = page.Categories.Single(category => category.Label == "Équipements");
         await WaitFor(() => page.HasFailed);
         Assert.Empty(page.Rows);
-        Assert.Equal("La liste n’a pas pu être chargée : DofusDB ne répond pas.", page.EmptyMessage);
+        Assert.Equal(("DofusDB ne répond pas : réessaie dans un instant.", "Réessayer"), (page.EmptyMessage, page.EmptyAction));
 
         page.Category = page.Categories[0];
         await WaitFor(() => page.Rows.Count == 1);
         Assert.Null(page.EmptyMessage);
+    }
+
+    [Fact]
+    public async Task The_type_is_offered_only_where_it_can_be_used()
+    {
+        dofusDb.TypeNames[34] = "Céréale";
+        Assert.Equal((false, "Chercher dans tes prix"), (page.CanFilterByType, page.Category.SearchHint));
+
+        page.Category = page.Categories.Single(category => category.Label == "Ressources et runes");
+        await WaitFor(() => page.CanFilterByType);
+        page.Category = page.Categories[0];
+        Assert.False(page.CanFilterByType);
+    }
+
+    [Fact]
+    public async Task Without_any_price_it_leads_to_the_catalogue()
+    {
+        page.SearchText = "blé";
+        await WaitFor(() => page.Status == "0 prix enregistrés");
+        Assert.Equal(("Chercher dans le catalogue", false), (page.EmptyAction, page.CanSearchCatalog));
+        page.EmptyCommand.Execute(null);
+        Assert.Equal("Tout le catalogue", page.Category.Label);
+        await WaitFor(() => page.Rows.Count == 1);
+        Assert.Null(page.EmptyAction);
     }
 
     [Fact]

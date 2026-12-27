@@ -30,5 +30,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="AtelierDofus.Tests" />
+    <InternalsVisibleTo Include="AtelierDofus.Screenshots" />
   </ItemGroup>
 </Project>

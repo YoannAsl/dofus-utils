@@ -25,11 +25,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly GlobalHotkey hotkey;
     private readonly DataDirectory directory;
 
-    public SettingsViewModel(SettingsStore settings, GlobalHotkey hotkey, DataDirectory directory)
+    public SettingsViewModel(SettingsStore settings, GlobalHotkey hotkey, DataDirectory directory, MultiAccountOptions multiAccount)
     {
         this.settings = settings;
         this.hotkey = hotkey;
         this.directory = directory;
+        MultiAccount = multiAccount;
         Theme = settings.ReadChoice(ThemeSetting, ThemePreference.System);
         ApplyTheme(Theme);
         Shortcut = settings.ReadChoice(ShortcutSetting, CaptureShortcut.CtrlF9);
@@ -41,6 +42,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<Choice<CaptureShortcut>> Shortcuts { get; } =
         [.. new[] { CaptureShortcut.CtrlF9, CaptureShortcut.CtrlF10, CaptureShortcut.CtrlF11, CaptureShortcut.CtrlShiftF9, CaptureShortcut.None }.Select(shortcut => new Choice<CaptureShortcut>(shortcut.Label(), shortcut))];
+
+    public MultiAccountOptions MultiAccount { get; }
 
     public string DataPath => directory.Path;
 

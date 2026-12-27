@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using AtelierDofus.App.Capture;
 using AtelierDofus.App.Platform;
@@ -125,7 +126,7 @@ public sealed class StablePageTests : IDisposable
     public async Task A_batch_that_failed_still_says_so_after_the_one_queued_behind_it()
     {
         await ReadTwoBatchesAsync(Broken());
-        Assert.Equal(("Lecture impossible : fichier illisible", "2 montures ajoutées."), (page.Stable.Problem, page.Stable.CaptureStatus));
+        Assert.Equal(("Lecture impossible : fichier illisible", "2 montures ajoutées."), (page.Stable.ReadingProblem, page.Stable.CaptureStatus));
 
         static IEnumerable<PixelImage> Broken()
         {
@@ -155,7 +156,7 @@ public sealed class StablePageTests : IDisposable
 
         await page.ReadImagesAsync([Picture]);
 
-        Assert.Equal(("MPOPOSAUVSAUV", "Lecture impossible : moteur absent", null), (page.Stable.Draft, page.Stable.Problem, page.Stable.CaptureStatus));
+        Assert.Equal(("MPOPOSAUVSAUV", "Lecture impossible : moteur absent", null), (page.Stable.Draft, page.Stable.ReadingProblem, page.Stable.CaptureStatus));
     }
 
     [Fact]
@@ -409,6 +410,64 @@ public sealed class StablePageTests : IDisposable
     [InlineData(0x77, false, false, true, null)]
     [InlineData(0x77, true, false, false, null)]
     public void Only_the_queue_keys_are_followed(int key, bool control, bool shift, bool alt, GameKey? expected) => Assert.Equal(expected, GameKeyboard.ActionOf(key, control, shift, alt));
+
+    [Fact]
+    public async Task Names_to_paste_are_offered_with_a_plan_and_stay_reachable_while_listening()
+    {
+        Assert.False(page.OffersNames);
+        await ListenToOneCouple();
+        Assert.True(page.OffersNames);
+
+        page.Stable.ClearCommand.Execute(null);
+        Assert.True(page.OffersNames);
+        page.Family = MountFamily.Muldo;
+        Assert.True(page.OffersNames);
+
+        var told = new List<string?>();
+        page.PropertyChanged += (_, change) => told.Add(change.PropertyName);
+        page.Names.ToggleCommand.Execute(null);
+        Assert.False(page.OffersNames);
+        Assert.Contains(nameof(page.OffersNames), told);
+    }
+
+    [Fact]
+    public async Task Mounts_that_cannot_be_used_are_pointed_out_until_corrected()
+    {
+        Assert.False(page.Stable.HasUnusedNames);
+        page.Stable.Draft = "MPOPOSAUVSAUV COUCOU";
+        Assert.True(page.Stable.HasUnusedNames);
+        page.Stable.Draft = "MPOPOSAUVSAUV";
+        Assert.False(page.Stable.HasUnusedNames);
+
+        screen.Next.Enqueue(["FAMAMSAUVSAUV GEN. 1", "MXXXXSAUVSAUV GEN. 1"]);
+        screen.Next.Enqueue(["FAMAMSAUVSAUV GEN. 1", "MXXXXSAUVSAUV GEN. 1"]);
+        await page.ReadImagesAsync([Picture]);
+        Assert.True(page.Stable.HasUnusedNames);
+    }
+
+    [Fact]
+    public void The_family_is_chosen_in_a_list_that_outlives_a_theme_change() => AppThread.Run(() =>
+    {
+        var replaced = new BreedingPage { DataContext = page };
+        AppThread.LetBindingsUpdate();
+        var shown = new BreedingPage { DataContext = page };
+        AppThread.LetBindingsUpdate();
+        FamilyList(shown).SelectedItem = MountFamily.Volkorne;
+        AppThread.LetBindingsUpdate();
+        Assert.Same(MountFamily.Volkorne, page.Family);
+
+        replaced.DataContext = null;
+        AppThread.LetBindingsUpdate();
+        Assert.Same(MountFamily.Volkorne, page.Family);
+        page.Family = MountFamily.Muldo;
+        AppThread.LetBindingsUpdate();
+        Assert.Same(MountFamily.Muldo, FamilyList(shown).SelectedItem);
+    });
+
+    private static ComboBox FamilyList(BreedingPage page) => Lists(page).Single(list => AutomationProperties.GetName(list) == "Famille de montures");
+
+    private static IEnumerable<ComboBox> Lists(DependencyObject parent) =>
+        LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().SelectMany(child => child is ComboBox list ? [list] : Lists(child));
 
     private async Task ReadTwoBatchesAsync(IEnumerable<PixelImage>? firstBatch = null, IEnumerable<PixelImage>? secondBatch = null)
     {

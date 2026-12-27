@@ -22,6 +22,12 @@ If the user's saved data could be at risk, finish those safety checks before the
 
 ## Windows app screens
 
+Apple's Human Interface Guidelines are the reference for designing, changing and critiquing a screen.
+
+- Apply the principles, but keep the app native to Windows: its theme, its controls and its shared styles. Do not imitate macOS.
+- In a critique, name the guideline behind each finding.
+- The site needs JavaScript. Read a page as JSON instead: `https://developer.apple.com/tutorials/data/design/human-interface-guidelines/<page>.json`, for example `layout`, `writing` or `lists-and-tables`.
+
 To look at a screen, use the screenshot tool described in `windows/README.md`. Do not write your own.
 
 After the user's feedback on a screen you added or changed:

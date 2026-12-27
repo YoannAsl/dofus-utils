@@ -30,7 +30,7 @@ GitHub Actions runs the whole suite on Windows after each push to `main`, not on
 
 A push that changes only Markdown files does not start a run, because the tests read none of them.
 
-The matching tests use invented names. Another one simulates misreadings of every real item in about 50 seconds. It is skipped unless you point it at the list the app downloaded, which must not be committed:
+The matching tests use invented names. Two others use every real item: one simulates misreadings in about 50 seconds, one checks that each name typed in full comes first. They are skipped unless you point them at the list the app downloaded, which must not be committed:
 
 ```powershell
 $env:ATELIER_CATALOGUE = "$env:LOCALAPPDATA\AtelierDofus\catalogue-objets.json"
@@ -48,7 +48,7 @@ windows/tools/AtelierDofus.Screenshots/bin/Debug/net10.0-windows10.0.19041.0/Ate
 
 Run it without arguments to list the steps. It waits until the page has finished loading and moving before each step, so do not add pauses. A step that fails is named on the console, and the exit code is not 0. Put the pages, sizes and themes you need in one run, because starting the app takes most of a short run.
 
-A picture shows the window without its title bar. Grey text has clearly more contrast than on screen, so do not judge from a picture whether a faint colour is readable. System dialogs, such as the one that confirms a deletion, are not drawn: a step that opens one fails.
+A picture shows the window without its title bar. Grey text has clearly more contrast than on screen, so do not judge from a picture whether a faint colour is readable. System dialogs, such as the one that confirms a deletion, are not drawn: a step that opens one fails. Windows refuses every global shortcut on the hidden desktop, so the tool answers for Windows: each shortcut looks accepted, but none works. Add `--taken Ctrl+Alt+D` to see the page when another program holds that one.
 
 ## Publish
 
@@ -68,9 +68,12 @@ Everything is in `%LOCALAPPDATA%\AtelierDofus`:
 - `equipements`: the equipment listed by Items FM, one file per type, downloaded on the first search. It can be deleted.
 - `indices-chasse.json`: the DofusDB answers for treasure hunts, asked again after 30 days. It can be deleted.
 - `chasses-a-verifier`: images of hunt panels the app did not understand, 5 at most. They show only the panel.
+- `objets-personnages`: the inventory and bank cells seen for each character, one file per character. It can be deleted.
+- `tour-de-clics.txt`: what the last « Tour de clics » saw and did, to find out why it did not work. It has times and places in the list, with no names, titles or positions of the pointer. It starts again with each « Tour de clics » and stops at 64 KB. It can be deleted.
+- `icones`: the icons of the items searched on the Multicompte page. It can be deleted.
 
 French OCR reads item names best. If Windows does not have it, add French in Settings > Time & language > Language & region.
 
 To restore a backup, quit the app from the tray and copy the backup over `atelier.db`.
 
-To bring data from another machine, or from the former site, export it there, then use « Gérer les prix » on the Prix page. An import only adds the prices you do not have yet, dated from the export. The export holds prices, shatters, coefficients and trades. It leaves out the craft list, open smithmagic sessions and everything from Élevage.
+To bring data from another machine, or from the former site, export it there, then use « Gérer les prix » on the Prix page. An import only adds the prices you do not have yet, dated from the export. The export holds prices, shatters, coefficients and trades. It leaves out the craft list, open smithmagic sessions, the sales history read in the game and everything from Élevage.

@@ -1,6 +1,7 @@
 <UserControl x:Class="AtelierDofus.App.Views.SmithmagicSearchPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewModels="clr-namespace:AtelierDofus.App.ViewModels"
              xmlns:views="clr-namespace:AtelierDofus.App.Views">
     <views:PageScroller>
         <views:PagePanel>
@@ -38,7 +39,10 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Item" />
-                    <TextBox AutomationProperties.Name="Item" MaxLength="120" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                    <Grid>
+                        <TextBox AutomationProperties.HelpText="Filtrer par nom" AutomationProperties.Name="Item" MaxLength="120" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource FieldHint}" Text="Filtrer par nom" Visibility="{Binding SearchText, Converter={StaticResource VisibleWhenAbsent}}" />
+                    </Grid>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="12,0,0,0">
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Niv. min" />
@@ -50,7 +54,7 @@
                 </StackPanel>
                 <StackPanel Grid.Column="3" Margin="12,0,0,0">
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Tri" />
-                    <ComboBox AutomationProperties.Name="Tri" DisplayMemberPath="Label" ItemsSource="{Binding Orders}" SelectedItem="{Binding Order}" />
+                    <ComboBox AutomationProperties.Name="Tri" ItemsSource="{Binding Orders}" SelectedItem="{Binding Order}" />
                 </StackPanel>
             </Grid>
 
@@ -67,6 +71,9 @@
                         <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="Coût rune" />
                         <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding RuneCostText}" />
                         <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding RuneCostNote}" />
+                        <Button HorizontalAlignment="Left" Command="{Binding DataContext.OpenItemCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding UnpricedRune}" Style="{StaticResource LinkButton}" ToolTip="Ouvrir la rune dans Prix" Visibility="{Binding UnpricedRune, Converter={StaticResource VisibleWhenPresent}}">
+                            <TextBlock FontSize="12" Text="Saisir son prix" TextDecorations="Underline" />
+                        </Button>
                     </StackPanel>
                 </Border>
                 <Border Margin="10,0,0,0" Padding="14,8" Style="{StaticResource Panel}">
@@ -78,25 +85,31 @@
                 </Border>
             </UniformGrid>
 
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="{Binding MissingText, Converter={StaticResource VisibleWhenPresent}}">
+                <TextBlock Margin="0,0,8,0" Text="{Binding MissingText}" TextWrapping="Wrap" />
+                <Button Click="OnMissingPrice" Style="{StaticResource LinkButton}">
+                    <TextBlock Text="Saisir le premier prix manquant" TextDecorations="Underline" />
+                </Button>
+            </WrapPanel>
+
             <Grid>
-                <DataGrid AutoGenerateColumns="False" AutomationProperties.Name="Tableau des items FM" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" ItemsSource="{Binding Offers}" MinRowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" views:Table.AlignsNumbers="True">
+                <DataGrid x:Name="OfferTable" AutoGenerateColumns="False" AutomationProperties.Name="Tableau des items FM" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" MinRowHeight="44" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" views:Table.AlignsNumbers="True" views:Table.Rows="{Binding}">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Width="*" MinWidth="170" Header="Item">
+                        <DataGridTemplateColumn Width="*" MinWidth="170" Header="{x:Static viewModels:SmithmagicColumns.Item}" SortMemberPath="{x:Static viewModels:SmithmagicColumns.Item}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <DockPanel Margin="8,4">
-                                        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                        <StackPanel VerticalAlignment="Center">
-                                            <Button HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                                <TextBlock Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" />
-                                            </Button>
-                                            <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding TypeText}" />
-                                        </StackPanel>
-                                    </DockPanel>
+                                    <views:ItemNameLink Margin="8,4" Item="{Binding Item}" Note="{Binding TypeText}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="120" Header="Jet" views:Table.HoldsNumbers="True">
+                        <DataGridTemplateColumn Width="85" Header="{x:Static viewModels:SmithmagicColumns.Level}" SortMemberPath="{x:Static viewModels:SmithmagicColumns.Level}" views:Table.HoldsNumbers="True">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Margin="4,4,12,4" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding LevelText}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="105" Header="{x:Static viewModels:SmithmagicColumns.Jet}" SortMemberPath="{x:Static viewModels:SmithmagicColumns.Jet}" views:Table.HoldsNumbers="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="4,4,12,4" VerticalAlignment="Center">
@@ -106,7 +119,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="110" Header="Runes" views:Table.HoldsNumbers="True">
+                        <DataGridTemplateColumn Width="95" Header="{x:Static viewModels:SmithmagicColumns.Runes}" SortMemberPath="{x:Static viewModels:SmithmagicColumns.Runes}" views:Table.HoldsNumbers="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="4,4,12,4" VerticalAlignment="Center">
@@ -116,14 +129,14 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="130" Header="Prix item">
+                        <DataGridTemplateColumn Width="120" Header="{x:Static viewModels:SmithmagicColumns.Price}" SortMemberPath="{x:Static viewModels:SmithmagicColumns.Price}">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <views:PriceBox MinWidth="100" Margin="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding Item.Name, StringFormat='Prix HDV · {0}'}" Price="{Binding Price}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="150" Header="Coût / 1 000 dens." views:Table.HoldsNumbers="True">
+                        <DataGridTemplateColumn Width="150" Header="{x:Static viewModels:SmithmagicColumns.Cost}" SortMemberPath="{x:Static viewModels:SmithmagicColumns.Cost}" views:Table.HoldsNumbers="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Margin="4,4,12,4" VerticalAlignment="Center" ToolTip="{Binding Explanation}">
@@ -135,7 +148,7 @@
                         </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
-                <TextBlock MaxWidth="460" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="{Binding EmptyMessage}" TextAlignment="Center" Visibility="{Binding EmptyMessage, Converter={StaticResource VisibleWhenPresent}}" />
+                <views:EmptyState Action="{Binding EmptyAction}" Command="{Binding SearchCommand}" Message="{Binding EmptyMessage}" />
             </Grid>
         </views:PagePanel>
     </views:PageScroller>

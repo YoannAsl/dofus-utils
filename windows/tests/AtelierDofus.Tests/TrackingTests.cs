@@ -1,9 +1,16 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
 using AtelierDofus.App.Capture;
 using AtelierDofus.App.ViewModels;
 using AtelierDofus.App.Views;
 using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Smithmagic;
+using AtelierDofus.Core.Ocr;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
 using AtelierDofus.Core.Trading;
@@ -25,6 +32,7 @@ public sealed class TrackingTests : IDisposable
     private readonly TradeLog log;
     private readonly SmithmagicSessionStore sessions;
     private readonly GameSaleStore sales;
+    private readonly GameHistoryStore history;
     private readonly FakeDofusDb catalogue = new((7, "anneau brule", "Anneau Brûlé"));
     private readonly DofusDbClient dofusDb;
     private readonly Notifications notifications = new();
@@ -42,7 +50,7 @@ public sealed class TrackingTests : IDisposable
         var items = new ItemSuggestions(dofusDb, new ItemCatalogue(dofusDb, data.Directory.CatalogueFile));
         var costs = new CraftCosts(dofusDb, book);
         recorder = new(sessions, new SmithmagicRecorder(sessions, log, dofusDb, clock), book, items, notifications, _ => new NoForgeWatch());
-        page = new(log, prices, book, sales = new(database, log), notifications, new(log, book, costs, items, _ => { }, notifications, clock), new(log, book, costs, items, notifications, clock), recorder);
+        page = new(log, prices, book, sales = new(database, log), history = new(database), notifications, new(log, book, costs, items, _ => { }, notifications, clock), new(log, book, costs, items, notifications, clock), recorder);
     }
 
     public void Dispose()
@@ -100,6 +108,36 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public void Every_figure_that_depends_on_a_missing_price_is_a_lower_bound_without_a_colour() => AppThread.Run(() =>
+    {
+        log.Save(ACraft("a", 100) with { Quantity = 3 });
+        log.Save(new Shatter("b", "2026-12-01T10:00:00.000Z", 7, "Anneau Brûlé", 70, 60, 2, 100, null, [new(VitalityRune, 50, 10), new(StrengthRune, 2, null)]));
+        log.Save(ACraft("c", 40) with { ItemId = 8, ItemName = "Anneau Perdu" });
+        prices.Set(8, 60);
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", 1400, 900) { WindowStyle = 0 }) { RootVisual = shown };
+        AppThread.LetBindingsUpdate();
+
+        Assert.Equal(("≥ 500 k", "≥ 60 k", "Runes ≥ 500 k · 1 prix manquant"), (Plain(page.IncomeText), Plain(page.StockValueText), Plain(page.IncomeNote)));
+        Assert.Contains("Encaissé : runes ≥ 500 k · 1 prix manquant", Plain(page.Ledgers.Shown.Single(row => row.RuneMissing > 0).DetailsText));
+        Assert.Equal(["-40 k", "–", "≥ +360 k", "≥ +400 k", "≥ +433 k"], Gains().Select(gain => Plain(gain.Text)).Order(StringComparer.Ordinal).OrderBy(text => text.Contains('≥')));
+        Assert.All(Gains().Where(gain => gain.Text.Contains('≥')), gain => Assert.Equal(DependencyProperty.UnsetValue, gain.ReadLocalValue(TextBlock.ForegroundProperty)));
+
+        page.Tab = TrackingTab.History;
+        AppThread.LetBindingsUpdate();
+        var shatter = page.History.Shown.Single(row => row.Kind == EntryKind.Shatter);
+        Assert.Equal("≥ 250 k", Plain(shatter.UnitText));
+        Assert.Contains("≥ +500 k", Gains().Select(gain => Plain(gain.Text)));
+
+        prices.Set(StrengthRune, 10);
+        Assert.Equal(("520 k", "≥ 60 k"), (Plain(page.IncomeText), Plain(page.StockValueText)));
+
+        List<GainText> Gains() => [.. VisualSearch.AllIn<GainText>(shown).Where(gain => gain.IsVisible)];
+
+        static string Plain(string text) => text.Replace('\u202f', ' ');
+    });
+
+    [Fact]
     public void A_sale_noted_from_elsewhere_is_ready_to_save()
     {
         page.NoteSale(Ring, 1, 12_000);
@@ -154,7 +192,7 @@ public sealed class TrackingTests : IDisposable
         log.Save(ACraft("a", 500));
         var match = sales.Handle([Seen("2026-12-01T08:00", 3000), Seen("2026-12-01T09:00", 4000), Seen("2026-12-01T10:00", 5000)], showsWholeList: true);
         Assert.Equal(("1 vente ajoutée", "Anneau Brûlé, 3\u202f000 k · 2 à vérifier dans le suivi"), (match.Heading(), match.Details(unread: 0)));
-        Assert.Equal((2, "2 ventes à vérifier : plus de craft en stock", "01/12 à 10:00 · 5\u202f000 k"), (page.WaitingSales.Count, page.WaitingSalesTitle, page.WaitingSales[0].Text));
+        Assert.Equal((2, "2 ventes à vérifier : pas assez de crafts disponibles à la date de la vente", "01/12 à 10:00 · 5\u202f000 k"), (page.WaitingSales.Count, page.WaitingSalesTitle, page.WaitingSales[0].Text));
 
         page.AddWaitingCommand.Execute(page.WaitingSales[0]);
         Assert.Equal((1, 2), (page.WaitingSales.Count, log.Trades.Count(trade => trade.Kind == TradeKind.Sale)));
@@ -168,13 +206,177 @@ public sealed class TrackingTests : IDisposable
     }
 
     [Fact]
+    public void The_sales_to_check_stay_open_until_none_is_left_and_the_next_ones_come_folded()
+    {
+        sales.Handle([Seen("2026-12-01T09:00", 4000), Seen("2026-12-01T10:00", 5000)], showsWholeList: true);
+        Assert.Equal((true, false), (page.HasWaitingSales, page.ShowsWaitingSales));
+        page.ShowsWaitingSales = true;
+        page.AddWaitingCommand.Execute(page.WaitingSales[0]);
+        Assert.True(page.ShowsWaitingSales);
+        page.IgnoreWaitingCommand.Execute(page.WaitingSales[0]);
+
+        sales.Handle([Seen("2026-12-01T11:00", 6000)], showsWholeList: true);
+        Assert.Equal((true, false), (page.HasWaitingSales, page.ShowsWaitingSales));
+    }
+
+    [Fact]
+    public void Unsold_items_are_grouped_and_compared_with_the_saved_price()
+    {
+        prices.Set(Ring.Id, 320);
+        history.Record([UnsoldLot("2026-12-01T09:00", 3954), UnsoldLot("2026-12-01T09:00", 3954), UnsoldLot("2026-12-01T10:00", 2500)], "0", "9", "Alba");
+
+        Assert.Equal("3 invendus à remettre en vente", page.UnsoldTitle);
+        Assert.Equal(
+            [
+                ("Lot de 10 · 2\u202f500 k le lot, soit 250 k/u · 01/12 à 10:00 · vu sur Alba", "Prix HDV enregistré : 320 k/u", false),
+                ("2 lots de 10 · 3\u202f954 k le lot, soit 395 k/u · 01/12 à 09:00 · vu sur Alba", "Plus cher que le prix HDV enregistré : 395 contre 320 k/u", true),
+            ],
+            page.Unsold.Select(row => (row.Text, row.MarketText, row.IsAboveMarket)));
+
+        prices.Set(Ring.Id, 500);
+        Assert.All(page.Unsold, row => Assert.Equal((false, "Prix HDV enregistré : 500 k/u"), (row.IsAboveMarket, row.MarketText)));
+        Assert.Empty(log.Trades);
+        Assert.Null(page.Balance);
+        Assert.False(page.HasWaitingSales);
+    }
+
+    [Fact]
+    public void Unsold_items_seen_on_two_characters_share_one_row()
+    {
+        history.Record([UnsoldLot("2026-12-01T09:00", 3954)], "0", "9", "Alba");
+        history.Record([UnsoldLot("2026-12-01T09:00", 3954), UnsoldLot("2026-12-01T09:00", 3954)], "0", "9", "Brune");
+
+        Assert.Equal("2 lots de 10 · 3\u202f954 k le lot, soit 395 k/u · 01/12 à 09:00 · vu sur Alba, Brune", Assert.Single(page.Unsold).Text);
+    }
+
+    [Fact]
+    public void Unsold_items_can_be_put_back_or_ignored_and_brought_back()
+    {
+        history.Record([UnsoldLot("2026-12-01T09:00", 3954), UnsoldLot("2026-12-01T09:00", 3954), UnsoldLot("2026-12-01T10:00", 2500)], "0", "9", null);
+        page.ShowsUnsold = true;
+
+        page.PutBackOnSaleCommand.Execute(page.Unsold[1]);
+        Assert.Equal(("1 invendu à remettre en vente", "2 invendus remis en vente · Anneau Brûlé"), (page.UnsoldTitle, notifications.Message));
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal((2, "3 invendus à remettre en vente"), (page.Unsold.Count, page.UnsoldTitle));
+
+        page.IgnoreUnsoldCommand.Execute(page.Unsold[0]);
+        Assert.Equal(2, Assert.Single(page.Unsold).Lots.Count);
+        page.IgnoreAllUnsoldCommand.Execute(null);
+        Assert.Equal((false, false), (page.HasUnsold, page.ShowsUnsold));
+        notifications.UndoCommand.Execute(null);
+        Assert.Equal("2 invendus à remettre en vente", page.UnsoldTitle);
+    }
+
+    [Fact]
+    public void The_unsold_stock_shows_its_value_or_that_it_has_none()
+    {
+        Assert.Equal(("Aucun", null), (page.StockValueText, page.StockNote));
+
+        log.Save(ACraft("a", 500) with { Quantity = 2 });
+        Assert.Equal(("–", "2 objets au prix HDV · 1 prix manquant"), (page.StockValueText, page.StockNote));
+
+        prices.Set(Ring.Id, 700);
+        Assert.Equal((-500.0, "≈ 1\u202f400 k", "2 objets au prix HDV"), (page.Balance, page.StockValueText, page.StockNote));
+    }
+
+    [Fact]
+    public void The_form_says_whether_it_notes_or_edits()
+    {
+        log.Save(ACraft("a", 500));
+        page.NoteCraftCommand.Execute(page.Ledgers.Shown[0]);
+        Assert.Equal("Noter un craft", page.FormTitle);
+        page.EditCommand.Execute(page.History.Shown[0]);
+        Assert.Equal("Modifier le craft", page.FormTitle);
+        page.Trade.ClearCommand.Execute(null);
+        Assert.Equal("Noter un craft", page.FormTitle);
+    }
+
+    [Fact]
+    public void Closing_the_form_keeps_what_was_typed()
+    {
+        page.NoteSale(Ring, 3);
+        page.Trade.Amount = "1234";
+        page.CloseCommand.Execute(null);
+        page.Kind = EntryKind.Shatter;
+        page.CloseCommand.Execute(null);
+
+        Assert.Equal((Ring, "3", "1234"), (page.Trade.Picker.Item, page.Trade.Quantity, page.Trade.Amount));
+    }
+
+    [Fact]
+    public void At_the_smallest_window_the_open_form_leaves_the_results_beside_it_and_scrolls_by_itself() => AppThread.Run(() =>
+    {
+        for (var id = 0; id < 9; id++) log.Save(ACraft($"{id}", 500) with { ItemId = 100 + id, ItemName = $"Anneau {id}" });
+        for (var id = 0; id < 4; id++) sessions.Save(new($"{id}", "2026-12-01T10:00:00.000Z", "", null, [new(VitalityRune, 3), new(StrengthRune, 2)]));
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", 836, 560) { WindowStyle = 0 }) { RootVisual = shown };
+        AppThread.LetBindingsUpdate();
+        var wholeWidth = Results().Width;
+        Assert.True(Results().Height >= 5 * 44);
+
+        page.Kind = EntryKind.Smithmagic;
+        AppThread.LetBindingsUpdate();
+        shown.UpdateLayout();
+        var form = (FrameworkElement)shown.FindName("FormPanel");
+        Assert.True(Results().Width < wholeWidth && Results().Width >= 400 && Results().Height >= 3 * 44);
+        Assert.InRange(form.TranslatePoint(new(0, form.ActualHeight), shown).Y, 0, shown.ActualHeight);
+
+        Size Results()
+        {
+            var table = VisualSearch.AllIn<DataGrid>(shown).Single(grid => grid.IsVisible);
+            return new(table.ActualWidth, table.ActualHeight);
+        }
+    });
+
+    [Fact]
     public void Explains_what_is_missing_and_saves_nothing()
     {
         page.Trade.Quantity = "0";
         page.Trade.SubmitCommand.Execute(null);
 
-        Assert.Equal(["Choisis l’objet.", "La quantité doit être un entier positif.", "Renseigne le coût total du craft."], page.Trade.Errors!.Split(Environment.NewLine));
+        Assert.Equal(("Choisis l’objet dans la liste.", "Écris un entier positif.", "Renseigne le coût total du craft."), (page.Trade.ItemError, page.Trade.QuantityError, page.Trade.AmountError));
         Assert.Empty(log.Trades);
+    }
+
+    [Fact]
+    public void Each_message_leaves_once_its_field_is_corrected()
+    {
+        page.Shatter.Quantity = "0";
+        page.Shatter.SubmitCommand.Execute(null);
+        Assert.Equal((true, true, true, "Ajoute au moins une rune obtenue."), (page.Shatter.ItemError is not null, page.Shatter.QuantityError is not null, page.Shatter.UnitCostError is not null, page.Shatter.WrongRune?.Error));
+
+        page.Shatter.Quantity = "2";
+        page.Shatter.Picker.PickCommand.Execute(Ring);
+        Assert.Equal((null, null, true), (page.Shatter.ItemError, page.Shatter.QuantityError, page.Shatter.UnitCostError is not null));
+        Assert.Empty(log.Shatters);
+    }
+
+    [Fact]
+    public void A_refused_form_moves_to_its_first_wrong_field() => AppThread.Run(() =>
+    {
+        var form = new TradeForm { DataContext = page.Trade };
+        using var window = new HwndSource(new HwndSourceParameters("test", 400, 800) { WindowStyle = 0 }) { RootVisual = form };
+        AppThread.LetBindingsUpdate();
+        page.Trade.SubmitCommand.Execute(null);
+        AppThread.LetBindingsUpdate();
+        Assert.Equal("Objet", AutomationProperties.GetName((DependencyObject)Keyboard.FocusedElement));
+
+        page.Trade.Picker.Fill(Ring);
+        page.Trade.SubmitCommand.Execute(null);
+        AppThread.LetBindingsUpdate();
+        Assert.Same(form.FindName("AmountField"), Keyboard.FocusedElement);
+    });
+
+    [Fact]
+    public void The_empty_page_opens_the_craft_form()
+    {
+        Assert.Equal("Noter un craft", page.EmptyAction);
+        page.NoteFirstCraftCommand.Execute(null);
+        Assert.Equal((true, TradeKind.Craft, null), (page.IsTrade, page.Trade.Kind, page.EmptyAction));
+
+        log.Save(ACraft("a", 500));
+        Assert.Null(page.EmptyMessage);
     }
 
     [Fact]
@@ -228,6 +430,65 @@ public sealed class TrackingTests : IDisposable
 
         page.CloseCommand.Execute(null);
         Assert.Equal((false, false, false), (page.IsNoting, page.Trade.IsEditing, page.History.Shown[0].IsEditing));
+    }
+
+    [Theory]
+    [InlineData("Noter un craft (dépense)", EntryKind.Craft)]
+    [InlineData("Noter une vente (revenu)", EntryKind.Sale)]
+    [InlineData("Noter un brisage (runes)", EntryKind.Shatter)]
+    [InlineData("Suivre une forgemagie (dépense)", EntryKind.Smithmagic)]
+    public void A_button_that_notes_leaves_the_edited_craft_as_it_is(string button, EntryKind kind) => AppThread.Run(() =>
+    {
+        log.Save(ACraft("a", 500));
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", 1200, 800) { WindowStyle = 0 }) { RootVisual = shown };
+        page.EditCommand.Execute(page.History.Shown[0]);
+        AppThread.LetBindingsUpdate();
+
+        Press(shown, button);
+        Assert.Equal((kind, false, null, false), (page.Kind, page.Trade.IsEditing, page.Trade.Picker.Item, page.History.Shown[0].IsEditing));
+
+        page.NoteSale(Ring, 1, 700);
+        page.Trade.SubmitCommand.Execute(null);
+        Assert.Equal([ACraft("a", 500)], log.Trades.Where(trade => trade.Kind == TradeKind.Craft), (one, other) => (one.Id, one.Amount, one.Date) == (other.Id, other.Amount, other.Date));
+        Assert.Single(log.Trades, trade => trade.Kind == TradeKind.Sale);
+    });
+
+    [Theory]
+    [InlineData("Noter un craft (dépense)")]
+    [InlineData("Noter un brisage (runes)")]
+    public void A_button_that_notes_leaves_the_edited_brisage_as_it_is(string button) => AppThread.Run(() =>
+    {
+        log.Save(new Shatter("b", "2026-11-30T10:00:00.000Z", 7, "Anneau Brûlé", 70, 60, 1, 100, null, [new(VitalityRune, 5, 10)]));
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", 1200, 800) { WindowStyle = 0 }) { RootVisual = shown };
+        page.EditCommand.Execute(page.History.Shown[0]);
+        AppThread.LetBindingsUpdate();
+
+        Press(shown, button);
+        Assert.Equal((false, null), (page.Shatter.IsEditing, page.Shatter.Picker.Item));
+        Assert.Single(log.Shatters);
+    });
+
+    [Fact]
+    public void A_button_that_notes_keeps_what_was_typed_in_a_new_form() => AppThread.Run(() =>
+    {
+        page.NoteCraftCommand.Execute(LedgerRow.Of(ItemLedger.Summarize([ACraft("a", 500)], [])[0], null, new()));
+        page.Trade.Quantity = "4";
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", 1200, 800) { WindowStyle = 0 }) { RootVisual = shown };
+        AppThread.LetBindingsUpdate();
+
+        Press(shown, "Noter un craft (dépense)");
+        Press(shown, "Noter une vente (revenu)");
+        Assert.Equal((EntryKind.Sale, 7, "4"), (page.Kind, page.Trade.Picker.Item?.Id, page.Trade.Quantity));
+    });
+
+    private static void Press(TrackingPage shown, string button)
+    {
+        var choice = VisualSearch.AllIn<RadioButton>(shown).Single(radio => AutomationProperties.GetName(radio) == button);
+        ((ISelectionItemProvider)UIElementAutomationPeer.CreatePeerForElement(choice).GetPattern(PatternInterface.SelectionItem)).Select();
+        AppThread.LetBindingsUpdate();
     }
 
     [Fact]
@@ -295,7 +556,7 @@ public sealed class TrackingTests : IDisposable
         page.Shatter.AddRuneAfterCommand.Execute(page.Shatter.Runes[0]);
         page.Shatter.Runes[1].Picker.Text = "zzz";
         page.Shatter.SubmitCommand.Execute(null);
-        Assert.Equal("Rune inconnue : « zzz ».", page.Shatter.Errors);
+        Assert.Equal("Rune inconnue : « zzz ».", page.Shatter.WrongRune?.Error);
 
         page.Shatter.RemoveRuneCommand.Execute(page.Shatter.Runes[1]);
         page.Shatter.SubmitCommand.Execute(null);
@@ -481,6 +742,8 @@ public sealed class TrackingTests : IDisposable
     }
 
     private static Rune RuneOf(int id) => GameData.SmithmagicRune(id)!;
+
+    private static ListedSale UnsoldLot(string at, long price) => new(at, at + ":00.000Z", Ring.Id, Ring.Name, null, 10, price, SaleState.Unsold);
 
     private static SeenSale Seen(string soldAt, long amount) => new(new(soldAt, Ring.Id, 1, amount), $"{soldAt}:00.000Z", SessionItem.Of(Ring));
 

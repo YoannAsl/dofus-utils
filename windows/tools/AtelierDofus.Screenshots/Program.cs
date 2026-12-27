@@ -3,12 +3,14 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
+using AtelierDofus.App.Platform;
 using AtelierDofus.Core.Storage;
 
 namespace AtelierDofus.Screenshots;
 
 internal static class Program
 {
+    internal const string TakenOption = "--taken";
     private const int Done = 0;
     private const int StepFailed = 1;
     private const int WrongUse = 2;
@@ -40,15 +42,17 @@ internal static class Program
         Trace.Listeners.Add(new ConsoleTraceListener(useErrorStream: true));
         using var work = new PendingWork();
         Assembly.SetEntryAssembly(typeof(App.App).Assembly);
+        var shortcuts = new MadeUpShortcuts(request.TakenShortcuts);
+        GlobalHotkey.Register = shortcuts.Register;
         var app = new App.App();
-        app.Startup += (_, _) => app.Dispatcher.InvokeAsync(async () => Environment.Exit(await RunAsync(app, work, request)));
+        app.Startup += (_, _) => app.Dispatcher.InvokeAsync(async () => Environment.Exit(await RunAsync(app, work, shortcuts, request)));
         app.InitializeComponent();
         app.Run();
         Console.Error.WriteLine("The app closed before the end of the steps. Another Atelier Dofus may be using this data folder.");
         return StepFailed;
     }
 
-    private static async Task<int> RunAsync(App.App app, PendingWork work, Request request)
+    private static async Task<int> RunAsync(App.App app, PendingWork work, MadeUpShortcuts shortcuts, Request request)
     {
         var current = "start";
         try
@@ -61,6 +65,8 @@ internal static class Program
                 current = step.ToString();
                 await steps.RunAsync(step);
             }
+            current = TakenOption;
+            shortcuts.CheckAllWereAskedFor();
             return Done;
         }
         catch (Exception error)
@@ -71,10 +77,29 @@ internal static class Program
     }
 }
 
-internal sealed record Request(string Pictures, IReadOnlyList<Step> Steps)
+internal sealed class MadeUpShortcuts(IReadOnlyList<string> taken)
+{
+    private readonly HashSet<string> asked = [];
+
+    public bool Register(nint window, Shortcut shortcut)
+    {
+        asked.Add(shortcut.Label);
+        return !taken.Contains(shortcut.Label);
+    }
+
+    public void CheckAllWereAskedFor()
+    {
+        if (taken.Except(asked).ToList() is { Count: > 0 } unknown) throw new StepException($"The app did not ask for {string.Join(", ", unknown)}. It asked for {string.Join(", ", asked)}.");
+    }
+}
+
+internal sealed record Request(string Pictures, IReadOnlyList<string> TakenShortcuts, IReadOnlyList<Step> Steps)
 {
     private const string Usage = """
-        Usage: AtelierDofus.Screenshots --data-dir <folder> --out <folder> <step>...
+        Usage: AtelierDofus.Screenshots --data-dir <folder> --out <folder> [--taken <shortcut>] <step>...
+
+        Every global shortcut looks accepted, although none works here.
+        --taken Ctrl+Alt+D makes that one look taken by another program. Repeat it for several.
 
         Quote each step. A name is the label on the control or its accessible name. Add #2 for the second match.
           "page Prix"            open a page from the menu
@@ -87,6 +112,7 @@ internal sealed record Request(string Pictures, IReadOnlyList<Step> Steps)
           "size 900x560"         resize the window
           "theme dark"           light or dark
           "game picture.png"     let the app read a picture of the game, as if it were on screen
+          "accounts Alba, Brune" list these made-up characters in Multicompte, as if their windows were open
           "focus"                write which control has the focus
           "shot name"            save name.png, the window without its title bar
           "overlay name"         save name.png, the message shown over the game
@@ -95,11 +121,13 @@ internal sealed record Request(string Pictures, IReadOnlyList<Step> Steps)
     public static Request From(string[] arguments)
     {
         var folders = new Dictionary<string, string>();
+        var taken = new List<string>();
         var steps = new List<Step>();
         for (var index = 0; index < arguments.Length; index++)
         {
             if (!arguments[index].StartsWith("--", StringComparison.Ordinal)) steps.Add(Step.From(arguments[index]));
             else if (arguments[index] is "--data-dir" or "--out" && index + 1 < arguments.Length) folders[arguments[index]] = Path.GetFullPath(arguments[++index]);
+            else if (arguments[index] == Program.TakenOption && index + 1 < arguments.Length) taken.Add(arguments[++index]);
             else throw new WrongUseException($"Unknown option \"{arguments[index]}\".\n\n{Usage}");
         }
         if (!folders.TryGetValue("--data-dir", out var data) || !folders.TryGetValue("--out", out var pictures) || steps.Count == 0) throw new WrongUseException(Usage);
@@ -107,7 +135,7 @@ internal sealed record Request(string Pictures, IReadOnlyList<Step> Steps)
         {
             if (FolderIdentity.IsWithin(folder, DataDirectory.Default.Path)) throw new WrongUseException($"{folder} is in your real data folder. Use a new temporary folder.");
         }
-        return new(pictures, steps);
+        return new(pictures, taken, steps);
     }
 }
 

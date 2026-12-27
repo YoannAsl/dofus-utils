@@ -38,6 +38,21 @@ public sealed partial class ItemNameIndex
         return key.ToString();
     }
 
+    public static bool IsCut(string name) => CutMark().IsMatch(name);
+
+    public static bool MayBeSameName(string one, string other)
+    {
+        var (shorter, longer) = KeyOf(one).Length <= KeyOf(other).Length ? (one, other) : (other, one);
+        var (key, wanted) = (KeyOf(shorter), KeyOf(longer));
+        if (key.Length == 0) return false;
+        var isCut = IsCut(shorter);
+        var digits = DigitsOf(key);
+        if (!(isCut ? DigitsOf(wanted).StartsWith(digits, StringComparison.Ordinal) : DigitsOf(wanted) == digits)) return false;
+        var tolerance = ToleranceFor(key.Length);
+        var (whole, prefix) = new NameDistance(key).To(wanted, tolerance);
+        return (isCut ? prefix : whole) <= tolerance;
+    }
+
     public bool KnowsTypes => entries.Any(entry => entry.Items.Any(item => item.TypeId is not null));
 
     public IReadOnlyList<GameItem> Search(string name, int count, Func<IndexedItem, bool> isWanted)
@@ -45,14 +60,20 @@ public sealed partial class ItemNameIndex
         var pattern = NamePatterns.Market(name);
         if (pattern.Length == 0) return [];
         var search = new Regex(pattern);
+        var typed = KeyOf(name);
         return [.. entries
-            .SelectMany(entry => entry.Items)
-            .Where(item => isWanted(item) && search.IsMatch(GameText.Normalize(item.Name)))
-            .OrderByDescending(item => item.Level)
-            .ThenBy(item => item.Id)
+            .SelectMany(entry => entry.Items, (entry, item) => (entry.Key, Item: item))
+            .Where(found => isWanted(found.Item) && search.IsMatch(GameText.Normalize(found.Item.Name)))
+            .OrderByDescending(found => found.Key == typed)
+            .ThenByDescending(found => found.Key.StartsWith(typed, StringComparison.Ordinal))
+            .ThenByDescending(found => found.Item.Level)
+            .ThenBy(found => found.Item.Id)
             .Take(count)
-            .Select(item => item.ToItem())];
+            .Select(found => found.Item.ToItem())];
     }
+
+    public IReadOnlyList<string> NamesWithIcon(int iconId, int otherThanId) =>
+        [.. entries.SelectMany(entry => entry.Items).Where(item => item.IconId == iconId && item.Id != otherThanId).Select(item => item.Name).Distinct()];
 
     public GameItem? Recognize(string read, int? level = null)
     {

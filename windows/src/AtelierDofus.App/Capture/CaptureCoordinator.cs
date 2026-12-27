@@ -32,7 +32,7 @@ public sealed class CaptureCoordinator : IDisposable
         this.sales = sales;
         this.overlay = overlay;
         this.dispatcher = dispatcher;
-        Watch = new(reader, () => overlay.BoundsOnScreen, (seen, gameArea) => dispatcher.InvokeAsync(() => HandleWatchEventAsync(seen, gameArea)).Task.Unwrap());
+        Watch = new(reader, () => overlay.BoundsOnScreen, (seen, window) => dispatcher.InvokeAsync(() => HandleWatchEventAsync(seen, window)).Task.Unwrap());
     }
 
     public event Action<SavedPrice>? Saved;
@@ -114,14 +114,15 @@ public sealed class CaptureCoordinator : IDisposable
 
     public void Dispose() => Watch.Dispose();
 
-    private Task HandleWatchEventAsync(WatchEvent seen, PixelRect gameArea)
+    private Task HandleWatchEventAsync(WatchEvent seen, DofusWindow game)
     {
+        var gameArea = game.ClientArea;
         switch (seen)
         {
             case WatchEvent.PopupRead read:
                 return HandleReadingAsync(read.Reading, read.Preview, CaptureTrigger.Automatic, gameArea, read.Region);
             case WatchEvent.SalesRead read:
-                HandleSales(read.Reading, gameArea, read.Region);
+                HandleSales(read.Reading, game, read.Region);
                 break;
             case WatchEvent.HuntRead read:
                 hunt = (gameArea, read.Reading.Region.Offset(gameArea.X, gameArea.Y));
@@ -146,10 +147,11 @@ public sealed class CaptureCoordinator : IDisposable
 
     public void PutBack(GameSaleMatch match) => sales.PutBack(match);
 
-    private void HandleSales(SalesHistoryReading reading, PixelRect gameArea, PixelRect windowInGame)
+    private void HandleSales(SalesHistoryReading reading, DofusWindow game, PixelRect windowInGame)
     {
+        var gameArea = game.ClientArea;
         var window = windowInGame.Offset(gameArea.X, gameArea.Y);
-        switch (salesCapture.Handle(reading))
+        switch (salesCapture.Handle(reading, new(game.Handle, game.Character)))
         {
             case SalesOutcome.Handled { Match: var match, Unread: var unread }:
                 overlay.ShowSales(match.Heading(), match.Details(unread), gameArea, window, match.Added.Count > 0 ? () => Undo(match) : null);
@@ -202,7 +204,6 @@ public static class CaptureWording
     public static string Explanation(this SalesProblem problem) => problem switch
     {
         SalesProblem.CatalogueMissing => "La liste des objets n’est pas encore téléchargée. Rouvre l’historique dans une minute.",
-        SalesProblem.UnsoldItemsMixedIn => "Des invendus sont mélangés aux ventes. N’affiche que les objets vendus avec le filtre du jeu.",
         SalesProblem.DatesAmbiguous => "Impossible de distinguer le jour du mois dans les dates.",
         _ => "Les prix lus ne correspondent pas au total affiché. Rouvre l’historique pour réessayer.",
     };
@@ -223,7 +224,7 @@ public static class CaptureWording
             main.Count == 0 ? "" : main is [var only] ? $"{only.Item.Name}, {French.Money(only.Row.Amount)}" : French.Money(main.Sum(sale => sale.Row.Amount)),
             match.Added.Count > 0 && match.AlreadyNoted.Count > 0 ? $"{French.Number(match.AlreadyNoted.Count)} déjà {French.Plural(match.AlreadyNoted.Count, "notée")}" : "",
             match.Waiting.Count > 0 && main != match.Waiting ? $"{French.Number(match.Waiting.Count)} à vérifier dans le suivi" : "",
-            match.Waiting.Count > 0 && main == match.Waiting ? "plus de craft en stock, à voir dans le suivi" : "",
+            match.Waiting.Count > 0 && main == match.Waiting ? "pas assez de crafts disponibles à la date de la vente, à voir dans le suivi" : "",
             unread > 0 ? $"{French.Number(unread)} {French.Plural(unread, "ligne")} mal {French.Plural(unread, "lue")}, non {French.Plural(unread, "ajoutée")}" : "",
         }.Where(part => part.Length > 0));
     }

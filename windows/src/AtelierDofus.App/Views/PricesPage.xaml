@@ -24,9 +24,9 @@
             </DockPanel>
 
             <DockPanel DockPanel.Dock="Top" Margin="0,16,0,12">
-                <StackPanel DockPanel.Dock="Right" Width="200" Margin="12,0,0,0">
+                <StackPanel DockPanel.Dock="Right" Width="200" Margin="12,0,0,0" Visibility="{Binding CanFilterByType, Converter={StaticResource VisibleWhenTrue}}">
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Type d’objet" />
-                    <ComboBox AutomationProperties.Name="Type d’objet" DisplayMemberPath="Label" IsEnabled="{Binding CanFilterByType}" ItemsSource="{Binding TypeChoices}" SelectedItem="{Binding SelectedType}" />
+                    <ComboBox AutomationProperties.Name="Type d’objet" DisplayMemberPath="Label" ItemsSource="{Binding TypeChoices}" SelectedItem="{Binding SelectedType}" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Width="200" Margin="12,0,0,0">
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Catégorie" />
@@ -34,7 +34,10 @@
                 </StackPanel>
                 <StackPanel>
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Objet" />
-                    <TextBox AutomationProperties.Name="Objet" MaxLength="120" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                    <Grid>
+                        <TextBox AutomationProperties.HelpText="{Binding Category.SearchHint}" AutomationProperties.Name="Objet" MaxLength="120" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource FieldHint}" Text="{Binding Category.SearchHint}" Visibility="{Binding SearchText, Converter={StaticResource VisibleWhenAbsent}}" />
+                    </Grid>
                 </StackPanel>
             </DockPanel>
 
@@ -49,12 +52,18 @@
                     <TextBlock Margin="12,0" VerticalAlignment="Center" Text="{Binding PageText}" />
                     <Button Command="{Binding NextPageCommand}" Content="Suivant" />
                 </StackPanel>
-                <Button DockPanel.Dock="Right" Margin="0,0,12,0" Command="{Binding RetryCommand}" Content="Réessayer" Visibility="{Binding HasFailed, Converter={StaticResource VisibleWhenTrue}}" />
+                <Button DockPanel.Dock="Right" Margin="0,0,12,0" Command="{Binding RetryCommand}" Content="Réessayer" Visibility="{Binding CanRetryBelow, Converter={StaticResource VisibleWhenTrue}}" />
                 <TextBlock MinHeight="32" Padding="0,8,0,0" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Status}" />
             </DockPanel>
 
-            <Border DockPanel.Dock="Top" Margin="0,0,0,12" DataContext="{Binding Detail}" DataContextChanged="OnDetailChanged" Style="{StaticResource Panel}" Visibility="{Binding Converter={StaticResource VisibleWhenPresent}}">
+            <Border DockPanel.Dock="Top" Margin="0,0,0,12" DataContext="{Binding Detail}" DataContextChanged="OnDetailChanged" Padding="16,12" Style="{StaticResource Panel}" Visibility="{Binding Converter={StaticResource VisibleWhenPresent}}">
                 <DockPanel>
+                    <Button x:Name="BackButton" DockPanel.Dock="Top" Margin="0,0,0,8" HorizontalAlignment="Left" AutomationProperties.Name="{Binding DataContext.BackText, ElementName=Page}" Command="{Binding DataContext.GoBackCommand, ElementName=Page}" Style="{StaticResource QuietButton}" Visibility="{Binding DataContext.BackText, ElementName=Page, Converter={StaticResource VisibleWhenPresent}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Text="&#xE72B;" />
+                            <TextBlock MaxWidth="420" Text="{Binding DataContext.BackText, ElementName=Page}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Button>
                     <DockPanel DockPanel.Dock="Top">
                         <Button DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding DataContext.CloseDetailCommand, ElementName=Page}" Content="Fermer" />
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.AddToCraftListCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Ajouter à la liste de craft" Visibility="{Binding Item.HasRecipe, Converter={StaticResource VisibleWhenTrue}}" />
@@ -62,13 +71,34 @@
                         <Button DockPanel.Dock="Right" Margin="0,0,8,0" VerticalAlignment="Top" Command="{Binding DataContext.NoteSaleCommand, ElementName=Page}" CommandParameter="{Binding Item}" Content="Noter la vente" />
                         <Image Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Top" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
                         <StackPanel Margin="0,0,12,0">
-                            <Button Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Item.Name}" TextWrapping="Wrap" />
-                            </Button>
+                            <DockPanel HorizontalAlignment="Left">
+                                <Button DockPanel.Dock="Right" Margin="4,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Item.Name, StringFormat='Copier le nom · {0}'}" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource CopyButton}" />
+                                <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding Item.Name}" TextWrapping="Wrap" />
+                            </DockPanel>
                             <TextBlock Style="{StaticResource Secondary}" Text="{Binding Description}" />
                         </StackPanel>
                     </DockPanel>
-                    <UniformGrid DockPanel.Dock="Top" Margin="0,12,-8,0" Columns="3">
+                    <Grid DockPanel.Dock="Top">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Margin="0,8,16,0" Style="{StaticResource Secondary}" Text="Si tu l’as déjà" Visibility="{Binding OwnedAnswer, Converter={StaticResource VisibleWhenPresent}}" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Visibility="{Binding OwnedAnswer, Converter={StaticResource VisibleWhenPresent}}">
+                            <Run FontWeight="SemiBold" Text="{Binding OwnedAnswer, Mode=OneWay}" />
+                            <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding OwnedWarning, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Grid.Row="1" Margin="0,4,16,0" Style="{StaticResource Secondary}" Text="Si tu le craftes" Visibility="{Binding CraftAnswer, Converter={StaticResource VisibleWhenPresent}}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Visibility="{Binding CraftAnswer, Converter={StaticResource VisibleWhenPresent}}">
+                            <Run FontWeight="SemiBold" Text="{Binding CraftAnswer, Mode=OneWay}" />
+                            <Run Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding CraftWarning, Mode=OneWay}" />
+                        </TextBlock>
+                    </Grid>
+                    <UniformGrid DockPanel.Dock="Top" Margin="0,10,-8,0" Columns="3">
                         <UniformGrid.Resources>
                             <Style x:Key="Choice" TargetType="Border">
                                 <Setter Property="BorderBrush" Value="{DynamicResource SurfaceStrokeColorDefaultBrush}" />
@@ -96,8 +126,7 @@
                                     <views:PriceBox DockPanel.Dock="Right" Width="104" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Prix HDV (k/u)" Price="{Binding Price}" ToolTip="Prix HDV (k/u)" />
                                     <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding SaleText}" />
                                 </DockPanel>
-                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SaleNote}" Visibility="{Binding SaleNote, Converter={StaticResource VisibleWhenPresent}}" />
-                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SaleAge}" Visibility="{Binding SaleAge, Converter={StaticResource VisibleWhenPresent}}" />
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding SaleDetails}" />
                             </StackPanel>
                         </Border>
                         <Border Margin="0,0,8,0" AutomationProperties.Name="Briser" Visibility="{Binding CanShatter, Converter={StaticResource VisibleWhenTrue}}">
@@ -120,11 +149,10 @@
                                     <TextBox DockPanel.Dock="Right" Width="64" MinWidth="0" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Coefficient de brisage (%)" Text="{Binding CoefficientText, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right" ToolTip="Coefficient de brisage (%)" views:OnLeave.Command="{Binding RememberCoefficientCommand}" />
                                     <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding ShatterText}" />
                                 </DockPanel>
-                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ShatterNote}" Visibility="{Binding ShatterNote, Converter={StaticResource VisibleWhenPresent}}" />
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ShatterDetails}" />
                                 <Button HorizontalAlignment="Left" AutomationProperties.Name="{Binding MissingRunes}" Command="{Binding DataContext.OpenMissingRuneCommand, ElementName=Page}" CommandParameter="{Binding Item}" Style="{StaticResource LinkButton}" ToolTip="Saisir le premier prix manquant" Visibility="{Binding MissingRunes, Converter={StaticResource VisibleWhenPresent}}">
                                     <TextBlock FontSize="12" Text="{Binding MissingRunes}" TextDecorations="Underline" TextWrapping="Wrap" />
                                 </Button>
-                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding ShatterAge}" Visibility="{Binding ShatterAge, Converter={StaticResource VisibleWhenPresent}}" />
                             </StackPanel>
                         </Border>
                         <Border Margin="0,0,8,0" AutomationProperties.Name="Crafter" Style="{StaticResource Choice}" Visibility="{Binding Item.HasRecipe, Converter={StaticResource VisibleWhenTrue}}">
@@ -135,8 +163,7 @@
                                 <DockPanel MinHeight="34">
                                     <TextBlock VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{Binding CraftText}" />
                                 </DockPanel>
-                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CraftNote}" Visibility="{Binding CraftNote, Converter={StaticResource VisibleWhenPresent}}" />
-                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CraftAge}" Visibility="{Binding CraftAge, Converter={StaticResource VisibleWhenPresent}}" />
+                                <TextBlock FontSize="12" Style="{StaticResource Secondary}" Text="{Binding CraftDetails}" />
                             </StackPanel>
                         </Border>
                     </UniformGrid>
@@ -144,39 +171,18 @@
                         <TextBlock VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding FailureText}" />
                         <Button Margin="12,0,0,0" Command="{Binding RetryCommand}" Content="Réessayer" />
                     </StackPanel>
-                    <Grid DockPanel.Dock="Top">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Margin="0,8,16,0" Style="{StaticResource Secondary}" Text="Si tu l’as déjà" Visibility="{Binding OwnedAnswer, Converter={StaticResource VisibleWhenPresent}}" />
-                        <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" FontWeight="SemiBold" Text="{Binding OwnedAnswer}" TextWrapping="Wrap" Visibility="{Binding OwnedAnswer, Converter={StaticResource VisibleWhenPresent}}" />
-                        <TextBlock Grid.Row="1" Margin="0,8,16,0" Style="{StaticResource Secondary}" Text="Si tu le craftes" Visibility="{Binding CraftAnswer, Converter={StaticResource VisibleWhenPresent}}" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" FontWeight="SemiBold" Text="{Binding CraftAnswer}" TextWrapping="Wrap" Visibility="{Binding CraftAnswer, Converter={StaticResource VisibleWhenPresent}}" />
-                    </Grid>
-                    <ItemsControl Margin="0,12,0,0" AutomationProperties.Name="Ingrédients de la recette" ItemsSource="{Binding Ingredients}">
+                    <ItemsControl Margin="0,6,-24,0" AutomationProperties.Name="Ingrédients de la recette" ItemsSource="{Binding Ingredients}" Visibility="{Binding HasItems, RelativeSource={RelativeSource Self}, Converter={StaticResource VisibleWhenTrue}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Margin="0,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
-                                        <ColumnDefinition />
-                                        <ColumnDefinition Width="70" />
-                                        <ColumnDefinition Width="140" />
-                                        <ColumnDefinition Width="150" />
-                                    </Grid.ColumnDefinitions>
-                                    <Image Width="26" Height="26" HorizontalAlignment="Left" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                    <Button Grid.Column="1" HorizontalAlignment="Left" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                        <TextBlock Text="{Binding Item.Name}" TextTrimming="CharacterEllipsis" />
-                                    </Button>
-                                    <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding QuantityText, StringFormat=×{0}}" />
-                                    <views:PriceBox Grid.Column="3" Margin="16,0,8,0" AutomationProperties.Name="{Binding Item.Name, StringFormat=Prix unitaire · {0}}" Price="{Binding Price}" />
-                                    <TextBlock Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding SubtotalText}" />
-                                </Grid>
+                                <DockPanel Margin="0,2,24,2">
+                                    <views:PriceBox DockPanel.Dock="Right" Width="104" MinWidth="0" Margin="4,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Item.Name, StringFormat=Prix unitaire · {0}}" Price="{Binding Price}" />
+                                    <views:ItemNameLink IconSize="26" Item="{Binding Item}" Note="{Binding CostText}" />
+                                </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -190,15 +196,7 @@
                         <DataGridTemplateColumn Width="*" MinWidth="170" Header="Objet" SortMemberPath="Name">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <DockPanel Margin="8,0,0,0">
-                                        <Button DockPanel.Dock="Right" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Copier le nom · {0}'}" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Name}" Content="&#xE8C8;" Opacity="0.7" Style="{StaticResource IconButton}" ToolTip="Copier le nom" />
-                                        <Button HorizontalAlignment="Left" AutomationProperties.Name="{Binding Name}" Command="{Binding DataContext.OpenCommand, ElementName=Page}" CommandParameter="{Binding}" Style="{StaticResource LinkButton}">
-                                            <DockPanel>
-                                                <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                                <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                            </DockPanel>
-                                        </Button>
-                                    </DockPanel>
+                                    <views:ItemNameLink Margin="8,0,0,0" Item="{Binding Item}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
@@ -249,9 +247,7 @@
                         </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
-                <StackPanel MaxWidth="460" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding EmptyMessage, Converter={StaticResource VisibleWhenPresent}}">
-                    <TextBlock Style="{StaticResource Secondary}" Text="{Binding EmptyMessage}" TextAlignment="Center" />
-                </StackPanel>
+                <views:EmptyState Action="{Binding EmptyAction}" Command="{Binding EmptyCommand}" Message="{Binding EmptyMessage}" />
             </Grid>
         </views:PagePanel>
     </views:PageScroller>

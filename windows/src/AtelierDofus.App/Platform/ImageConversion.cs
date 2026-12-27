@@ -36,6 +36,22 @@ internal static class ImageConversion
         return image;
     }
 
+    public static PixelImage? WithTransparency(byte[] content)
+    {
+        try
+        {
+            using var stream = new MemoryStream(content);
+            var converted = new FormatConvertedBitmap(BitmapDecoder.Create(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad).Frames[0], PixelFormats.Bgra32, null, 0);
+            var image = new PixelImage(converted.PixelWidth, converted.PixelHeight);
+            converted.CopyPixels(image.Bgra, image.Stride, 0);
+            return image;
+        }
+        catch (Exception error) when (error is FileFormatException or NotSupportedException or IOException or ArgumentException or InvalidOperationException or OverflowException)
+        {
+            return null;
+        }
+    }
+
     public static BitmapSource ToBitmap(PixelImage image)
     {
         var bitmap = BitmapSource.Create(image.Width, image.Height, 96, 96, PixelFormats.Bgr32, null, image.Bgra, image.Stride);

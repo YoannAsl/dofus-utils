@@ -17,12 +17,15 @@ public partial class MainWindow : Window
     public static readonly DependencyProperty HasShortMenuProperty = DependencyProperty.Register(nameof(HasShortMenu), typeof(bool), typeof(MainWindow));
 
     private readonly CaptureCoordinator coordinator;
+    private PagePlace? left;
 
     public MainWindow(ShellViewModel shell, CaptureCoordinator coordinator)
     {
         this.coordinator = coordinator;
         InitializeComponent();
         DataContext = shell;
+        shell.LeavingForItem += item => left = PagePlace.Of(PageHost, item);
+        shell.CameBack += () => FormFocus.WhenReady(this, () => left?.ReturnTo(PageHost));
         AllowDrop = true;
         Arrange(Width);
         SizeChanged += (_, change) => Arrange(change.NewSize.Width);

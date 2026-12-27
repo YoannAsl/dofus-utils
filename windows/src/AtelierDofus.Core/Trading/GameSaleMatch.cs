@@ -89,8 +89,12 @@ public sealed record GameSaleMatch(IReadOnlyList<GameSale> Sales, IReadOnlyList<
 
     private static bool MayBeMisread(GameSaleRow read, GameSaleRow known)
     {
-        var (one, other) = ($"{read.SoldAt} {read.Amount}", $"{known.SoldAt} {known.Amount}");
-        if (read.ItemId != known.ItemId || read.Quantity != known.Quantity || one.Length != other.Length) return false;
+        return read.ItemId == known.ItemId && read.Quantity == known.Quantity && DifferByLookAlikes($"{read.SoldAt} {read.Amount}", $"{known.SoldAt} {known.Amount}");
+    }
+
+    internal static bool DifferByLookAlikes(string one, string other)
+    {
+        if (one.Length != other.Length) return false;
         var differences = one.Zip(other).Where(pair => pair.First != pair.Second).ToList();
         return differences.Count is > 0 and <= MostMisreadDigits && differences.TrueForAll(pair => LookAlikeDigits.Any(digits => digits.Contains(pair.First) && digits.Contains(pair.Second)));
     }

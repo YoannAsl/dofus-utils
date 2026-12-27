@@ -14,7 +14,8 @@ The Brisage calculator predicts the runes an item gives when shattered, with and
 - Expected rune counts are rounded to whole runes, as the game drops them.
 - A characteristic shatters into its smallest rune. The other tiers only matter for prices.
 - Rune value uses the current HDV prices. A rune without a price is reported as missing, never counted as zero kamas.
-- The break-even coefficient is the one at which the best outcome exactly pays back the item cost, assuming runes scale linearly with the coefficient.
+- The break-even coefficient is the one at which the best outcome exactly pays back the item cost, once the 2 % sale tax is taken off the runes, assuming runes scale linearly with the coefficient.
+- Since December 2026, the app takes the 2 % sale tax off the value of the runes wherever it advises: in Calcul de brisage as in Prix. The site did not, and Calcul de brisage first followed it. `ItemVerdict` holds the calculation for both pages. The log of shatters keeps the value before tax.
 - DofusDB stores a malus as its own effect with a positive range (for example 157 "-# Force"). An effect that is not a rune effect is treated as negative.
 - Items FM offers an item for a rune when the item rolls the rune's characteristic with a positive value.
 

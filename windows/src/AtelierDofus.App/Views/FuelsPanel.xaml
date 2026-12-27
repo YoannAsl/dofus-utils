@@ -12,12 +12,7 @@
                 <DataGridTemplateColumn Width="*" MinWidth="120" Header="Carburant">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <DockPanel Margin="8,4">
-                                <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding Item.IconUrl, Converter={StaticResource ItemIcon}}" />
-                                <Button HorizontalAlignment="Left" VerticalAlignment="Center" Command="{x:Static views:Names.Copy}" CommandParameter="{Binding Item.Name}" Style="{StaticResource LinkButton}" ToolTip="Copier le nom">
-                                    <TextBlock Text="{Binding Item.Name}" TextWrapping="Wrap" />
-                                </Button>
-                            </DockPanel>
+                            <views:ItemNameLink Margin="8,4" Item="{Binding Item}" />
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
@@ -31,7 +26,7 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Width="116" Header="Prix HDV (k/u)">
+                <DataGridTemplateColumn Width="120" Header="Prix HDV (k/u)">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <views:PriceBox Margin="4,2" VerticalAlignment="Center" AutomationProperties.Name="{Binding Item.Name, StringFormat='Prix HDV · {0}'}" Price="{Binding Price}" />

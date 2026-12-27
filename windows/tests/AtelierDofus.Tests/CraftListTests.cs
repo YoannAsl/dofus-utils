@@ -68,12 +68,32 @@ public sealed class CraftListTests : IDisposable
         Add(Ring, Ring, Hat);
         Assert.Equal(["2", "1"], page.Lines.Select(line => line.QuantityText));
         Assert.Equal([(300, "4"), (301, "6")], page.Shopping.Select(line => (line.Item.Id, line.QuantityText)));
-        Assert.Equal(("–", "Incomplet · 2 prix manquants"), (page.TotalText, page.TotalNote));
+        Assert.Equal("–", page.TotalText);
+        Assert.StartsWith("2 prix manquants : ", page.MissingText);
 
         page.Shopping[0].Price = 10;
         Assert.Equal(("≥ 40 k", "≥ 20 k", "1 prix manquant"), (page.TotalText, page.Lines[0].UnitCostText, page.Lines[0].MissingText));
         page.Shopping[1].Price = 5;
         Assert.Equal(("70 k", "50 k", "Prix manquant"), (page.TotalText, page.Lines[0].SubtotalText, new ShoppingLineViewModel(new(Ring, 1, null), null!).SubtotalText));
+    }
+
+    [Fact]
+    public void Missing_prices_come_first_and_stay_in_place_while_they_are_filled_in()
+    {
+        prices.Set(300, 10);
+        Add(Ring);
+        Assert.Equal([300, 301], page.Shopping.Select(line => line.Item.Id));
+
+        page.ShowMissingPrices();
+        Assert.Equal((CraftListTab.Shopping, 301), (page.Tab, page.FirstUnpriced?.Item.Id));
+        Assert.Equal([301, 300], page.Shopping.Select(line => line.Item.Id));
+
+        page.Shopping[0].Price = 5;
+        Assert.Equal([301, 300], page.Shopping.Select(line => line.Item.Id));
+        Assert.Equal((null, null), (page.MissingText, page.FirstUnpriced));
+
+        page.Tab = CraftListTab.Crafts;
+        Assert.Equal([300, 301], page.Shopping.Select(line => line.Item.Id));
     }
 
     [Fact]
@@ -123,6 +143,19 @@ public sealed class CraftListTests : IDisposable
         dofusDb.IsOffline = true;
         Add(Hat);
         Assert.Equal("≥ 2", page.ShoppingText);
+    }
+
+    [Fact]
+    public void The_shopping_tab_offers_to_retry_when_no_recipe_could_be_read()
+    {
+        page.Tab = CraftListTab.Shopping;
+        dofusDb.IsOffline = true;
+        Add(Ring);
+        Assert.Equal((true, "Réessayer"), (page.EmptyMessage is not null, page.EmptyAction));
+
+        dofusDb.IsOffline = false;
+        page.RetryCommand.Execute(null);
+        Assert.Equal((null, null), (page.EmptyMessage, page.EmptyAction));
     }
 
     private void Add(params GameItem[] items)

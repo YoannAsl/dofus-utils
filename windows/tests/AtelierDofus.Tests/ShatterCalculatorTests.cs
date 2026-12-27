@@ -1,4 +1,7 @@
+using System.Windows;
+using System.Windows.Controls;
 using AtelierDofus.App.ViewModels;
+using AtelierDofus.App.Views;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
 using AtelierDofus.Core.Items;
@@ -50,7 +53,8 @@ public sealed class ShatterCalculatorTests : IDisposable
         page.Picker.PickCommand.Execute(Ring);
 
         Assert.Equal(["40", "5"], page.Lines.Select(line => line.JetText));
-        Assert.Equal((1, "Focus Force"), (page.Lines[1].Rank, page.BestNote));
+        Assert.Equal(1, page.Lines[1].Rank);
+        Assert.EndsWith(" de runes, moins 2 % de taxe. Focus Force", page.BestNote);
         page.NoteCommand.Execute(null);
         var focused = Assert.Single(noted!.Runes);
         Assert.Equal((StrengthRune, 100.0), (focused.Rune.Id, noted.Coefficient));
@@ -91,7 +95,7 @@ public sealed class ShatterCalculatorTests : IDisposable
     {
         prices.Set(300, 40);
         page.Picker.PickCommand.Execute(Ring);
-        var best = page.Forecast!.Best!.Value.Value;
+        var best = NetOfTax(page.Forecast!.Best!.Value.Value);
         Assert.Equal((null, null), (prices.Get(7), page.Price));
         Assert.Equal((best - 80, "Face au coût de craft : 80 k. Aucun prix HDV enregistré."), (page.Profit, page.ProfitNote));
         page.NoteCommand.Execute(null);
@@ -119,6 +123,35 @@ public sealed class ShatterCalculatorTests : IDisposable
         Assert.Equal("50", page.Lines[0].JetText);
         page.UseJetsCommand.Execute(ShatterJet.Min);
         Assert.Equal(["30", "5"], page.Lines.Select(line => line.JetText));
+    }
+
+    [Theory]
+    [InlineData("0", "Le coefficient doit être un nombre supérieur à 0.", true)]
+    [InlineData("abc", "Le coefficient doit être un nombre supérieur à 0.", true)]
+    [InlineData("", "Renseigne le coefficient pour connaître le gain.", false)]
+    public void A_coefficient_that_cannot_be_used_says_why(string typed, string expected, bool isMarked)
+    {
+        page.Picker.PickCommand.Execute(Ring);
+        page.CoefficientText = typed;
+        Assert.Equal((expected, isMarked), (Assert.Single(page.Conclusions).Text, page.CoefficientProblem is not null));
+        page.CoefficientText = "80";
+        Assert.Null(page.CoefficientProblem);
+    }
+
+    [Fact]
+    public void An_item_opened_from_another_page_leads_back_until_another_one_is_chosen()
+    {
+        var returns = 0;
+        page.Open(Ring);
+        page.OfferWayBack("Prix", () => returns++);
+        Assert.Equal(("Anneau Brûlé", "Retour à « Prix »"), (page.Item?.Name, page.BackText));
+        page.GoBackCommand.Execute(null);
+        Assert.Equal((1, null), (returns, page.BackText));
+
+        page.Open(Ring);
+        page.OfferWayBack("Prix", () => returns++);
+        page.Picker.PickCommand.Execute(Ring with { Id = 8, Name = "Anneau Brisé" });
+        Assert.Null(page.BackText);
     }
 
     [Fact]
@@ -165,13 +198,15 @@ public sealed class ShatterCalculatorTests : IDisposable
     public void A_missing_rune_price_leaves_a_lower_bound_and_is_named()
     {
         prices.Set(7, 1_000_000);
+        log.SaveCoefficient(7, 100);
         page.Picker.PickCommand.Execute(Ring);
         var complete = (page.Forecast!.Rows[1].WithFocus.Kamas, page.BestText);
         Assert.Equal((false, null), (page.IsIncomplete, page.MissingText));
 
         prices.Set(VitalityRune, null);
         Assert.Equal((true, "1 prix manquant : Vi", page.Lines[0]), (page.IsIncomplete, page.MissingText, page.FirstUnpriced));
-        Assert.Equal(($"≥ {complete.BestText}", "Focus Force", complete.Kamas - 1_000_000), (page.BestText, page.BestNote, page.Profit));
+        Assert.Equal(($"≥ {complete.BestText}", NetOfTax(complete.Kamas!.Value) - 1_000_000), (page.BestText, page.Profit));
+        Assert.EndsWith("Focus Force", page.BestNote);
         Assert.StartsWith("≤ ", page.BreakEvenText);
         Assert.Equal("À confirmer avec les prix manquants.", page.BreakEvenNote);
         Assert.StartsWith("≥ ", page.TotalText);
@@ -180,6 +215,72 @@ public sealed class ShatterCalculatorTests : IDisposable
         prices.Set(StrengthRune, null);
         Assert.Equal(("–", "Prix requis · 2 prix manquants", "2 prix manquants : Vi, Fo"), (page.BestText, page.TotalText, page.MissingText));
     }
+
+    [Fact]
+    public void Says_first_whether_shattering_pays()
+    {
+        log.SaveCoefficient(7, 100);
+        prices.Set(7, 10);
+        prices.Set(300, 1_000_000);
+        page.Picker.PickCommand.Execute(Ring);
+        var (purchase, craft) = (page.Conclusions[0], page.Conclusions[1]);
+        Assert.Equal((2, true, false, true), (page.Conclusions.Count, purchase.IsGain, craft.IsGain, craft.IsLoss));
+        Assert.Matches(@"^Achète-le pour le briser : \+.+ k en le brisant\.$", purchase.Text);
+        Assert.Matches(@"^Ne le crafte pas pour le briser : -.+ k en le brisant\.$", craft.Text);
+
+        prices.Set(7, (long)NetOfTax(page.Forecast!.Best!.Value.Value));
+        Assert.Matches(@"^Ni gain ni perte : 0.k en le brisant\.$", page.Conclusions[0].Text);
+    }
+
+    [Fact]
+    public void Gives_no_verdict_that_a_missing_price_could_reverse()
+    {
+        log.SaveCoefficient(7, 100);
+        prices.Set(7, 1_000_000);
+        prices.Set(VitalityRune, null);
+        page.Picker.PickCommand.Execute(Ring);
+        var unsure = Assert.Single(page.Conclusions);
+        Assert.Equal((false, false), (unsure.IsGain, unsure.IsLoss));
+        Assert.StartsWith("À confirmer avec les prix manquants : au moins -", unsure.Text);
+
+        prices.Set(7, 10);
+        Assert.True(page.Conclusions[0].IsGain);
+        Assert.StartsWith("Achète-le pour le briser : au moins +", page.Conclusions[0].Text);
+
+        prices.Set(7, null);
+        Assert.Equal("Renseigne le prix de l’objet pour connaître le gain.", Assert.Single(page.Conclusions).Text);
+        prices.Set(StrengthRune, null);
+        Assert.Equal("Renseigne le prix des runes pour connaître le gain.", Assert.Single(page.Conclusions).Text);
+    }
+
+    [Fact]
+    public void The_usual_coefficient_gives_no_verdict_until_it_is_typed()
+    {
+        prices.Set(7, 10);
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.False(page.Conclusions[0].IsGain);
+        Assert.StartsWith("À confirmer avec le coefficient affiché en jeu : +", page.Conclusions[0].Text);
+
+        Assert.Equal((false, "À comparer au coefficient affiché en jeu."), (page.IsCoefficientKnown, page.BreakEvenNote));
+
+        page.CoefficientText = "";
+        Assert.Equal("Renseigne le coefficient pour connaître le gain.", Assert.Single(page.Conclusions).Text);
+        page.CoefficientText = "100";
+        Assert.True(page.Conclusions[0].IsGain);
+        Assert.Equal((true, "Le coefficient actuel est rentable."), (page.IsCoefficientKnown, page.BreakEvenNote));
+        page.RememberCoefficientCommand.Execute(null);
+        Assert.True(page.Conclusions[0].IsGain);
+    }
+
+    [Fact]
+    public void A_gain_has_no_colour_until_it_is_settled() => AppThread.Run(() =>
+    {
+        var gain = new GainText { Value = 5, IsSettled = false };
+        Assert.StartsWith("+5", gain.Text);
+        Assert.Equal(DependencyProperty.UnsetValue, gain.ReadLocalValue(TextBlock.ForegroundProperty));
+        gain.IsSettled = true;
+        Assert.NotEqual(DependencyProperty.UnsetValue, gain.ReadLocalValue(TextBlock.ForegroundProperty));
+    });
 
     [Fact]
     public async Task A_capture_fills_the_jets_and_names_the_ones_it_missed()
@@ -224,7 +325,7 @@ public sealed class ShatterCalculatorTests : IDisposable
     {
         await CaptureWhileTheItemIsUnavailableAsync();
         page.Picker.PickCommand.Execute(Ring);
-        Assert.Equal("Objet indisponible sur DofusDB. Réessaie.", page.Status);
+        Assert.Equal("Réessayer", page.EmptyAction);
 
         dofusDb.FailsAfter = null;
         page.Picker.PickCommand.Execute(Ring);
@@ -258,11 +359,26 @@ public sealed class ShatterCalculatorTests : IDisposable
         Assert.Equal("5", page.Lines[1].JetText);
     }
 
+    [Fact]
+    public void An_item_that_could_not_be_read_can_be_tried_again()
+    {
+        Assert.Equal((true, null), (page.EmptyMessage is not null, page.EmptyAction));
+        dofusDb.IsOffline = true;
+        page.Picker.PickCommand.Execute(Ring);
+        Assert.Equal(("DofusDB ne répond pas : réessaie dans un instant pour voir Anneau Brûlé.", "Réessayer"), (page.EmptyMessage, page.EmptyAction));
+
+        dofusDb.IsOffline = false;
+        page.RetryCommand.Execute(null);
+        Assert.Equal(("Anneau Brûlé", null, null), (page.Item?.Name, page.EmptyMessage, page.EmptyAction));
+    }
+
+    private static double NetOfTax(double amount) => amount - Math.Ceiling(amount * 0.02);
+
     private async Task CaptureWhileTheItemIsUnavailableAsync()
     {
         screen.Lines = ["Anneau Brûlé", "Niveau 60", "12 Force"];
         dofusDb.FailsAfter = dofusDb.Requests + 1;
         await page.ReadImageAsync(new PixelImage(10, 10));
-        Assert.Equal("Objet indisponible sur DofusDB. Réessaie.", page.Status);
+        Assert.Equal("Réessayer", page.EmptyAction);
     }
 }

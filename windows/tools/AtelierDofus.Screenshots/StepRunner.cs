@@ -11,9 +11,11 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using AtelierDofus.App.Capture;
+using AtelierDofus.App.Platform;
 using AtelierDofus.App.ViewModels;
 using AtelierDofus.Core.Capture;
 using AtelierDofus.Core.Imaging;
+using AtelierDofus.Core.MultiAccount;
 
 namespace AtelierDofus.Screenshots;
 
@@ -28,7 +30,7 @@ internal sealed partial class StepRunner(Screen screen, string pictures)
 
     public static string? Problem(Step step) => step.Action switch
     {
-        "page" or "press" or "hover" when step.Argument.Length > 0 => null,
+        "page" or "press" or "hover" or "accounts" when step.Argument.Length > 0 => null,
         "type" => step.Argument.IndexOf('=') > 0 ? null : "write it like \"type Objet = gelano\".",
         "key" => Enum.TryParse<Key>(step.Argument, ignoreCase: true, out _) ? null : "this key is unknown. Examples: Enter, Escape, Tab, Down.",
         "row" => int.TryParse(step.Argument, out var row) && row > 0 ? null : "write it like \"row 2\".",
@@ -38,7 +40,7 @@ internal sealed partial class StepRunner(Screen screen, string pictures)
         "game" => File.Exists(step.Argument) ? null : "this picture does not exist.",
         "focus" when step.Argument.Length == 0 => null,
         "shot" or "overlay" => step.Argument.Length > 0 && step.Argument.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? null : "write a name for the picture.",
-        "page" or "press" or "hover" => "a name is missing.",
+        "page" or "press" or "hover" or "accounts" => "a name is missing.",
         _ => "this step is unknown. Run the tool without arguments to list them.",
     };
 
@@ -58,6 +60,7 @@ internal sealed partial class StepRunner(Screen screen, string pictures)
             case "size": Resize(Size().Match(step.Argument)); break;
             case "theme": screen.Shell.Sections.Select(section => section.Page).OfType<SettingsViewModel>().Single().Theme = Enum.Parse<ThemePreference>(step.Argument, ignoreCase: true); break;
             case "game": await ShowGameAsync(step.Argument); break;
+            case "accounts": ShowAccounts(step.Argument.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)); break;
             case "focus": Console.WriteLine($"focus: {(Keyboard.FocusedElement is FrameworkElement focused ? Describe(focused) : "nothing")}"); break;
             case "shot": screen.Save(Path.Combine(pictures, $"{step.Argument}.png")); break;
             case "overlay": screen.SaveOverlay(Path.Combine(pictures, $"{step.Argument}.png")); break;
@@ -158,7 +161,7 @@ internal sealed partial class StepRunner(Screen screen, string pictures)
     private async Task ShowGameAsync(string file)
     {
         var coordinator = Internals.Get<CaptureCoordinator>(screen.Window, "coordinator");
-        var handle = Internals.Method(typeof(CaptureCoordinator), "HandleWatchEventAsync").CreateDelegate<Func<WatchEvent, PixelRect, Task>>(coordinator);
+        var handle = Internals.Method(typeof(CaptureCoordinator), "HandleWatchEventAsync").CreateDelegate<Func<WatchEvent, DofusWindow, Task>>(coordinator);
         Internals.Set(screen.Shell.Sections.Select(section => section.Page).OfType<TreasureHuntViewModel>().Single(), "isGameInFront", () => true);
         watcher ??= new(Internals.Get<IScreenTextReader>(coordinator, "reader"), clock);
 
@@ -173,9 +176,16 @@ internal sealed partial class StepRunner(Screen screen, string pictures)
             clock.Advance();
             if (await watcher.ObserveAsync(look < LooksAtAnEmptyGame ? empty : game) is not { } seen) continue;
             wasRead |= look >= LooksAtAnEmptyGame;
-            await handle(seen, game.Bounds);
+            await handle(seen, new(0, game.Bounds));
         }
         if (!wasRead) throw new StepException("The app read nothing in this picture.");
+    }
+
+    private void ShowAccounts(string[] characters)
+    {
+        var page = screen.Shell.Sections.Select(section => section.Page).OfType<MultiAccountViewModel>().Single();
+        Internals.Set(Internals.Get<AccountSwitcher>(page, "switcher"), "windows", new MadeUpWindows(characters));
+        page.Refresh();
     }
 
     private static T Find<T>(string wanted, IEnumerable<T> among) where T : FrameworkElement
@@ -224,6 +234,21 @@ internal sealed partial class StepRunner(Screen screen, string pictures)
 
     [GeneratedRegex(@"^(.+) #(\d{1,4})$")]
     private static partial Regex Numbered();
+
+    private sealed class MadeUpWindows(string[] characters) : IGameWindows
+    {
+        public nint Front => 0;
+
+        public IReadOnlyList<GameWindow> Open() => [.. characters.Select((name, place) => new GameWindow(place + 1, $"{name} - Cra - 3.0 - Release"))];
+
+        public nint GameAreaAt(int x, int y) => 0;
+
+        public bool BringForward(nint window) => false;
+
+        public bool WaitForFront(nint window) => false;
+
+        public bool Show(nint window, IReadOnlyList<nint> games, int x, int y) => false;
+    }
 
     private sealed class StepClock : TimeProvider
     {
