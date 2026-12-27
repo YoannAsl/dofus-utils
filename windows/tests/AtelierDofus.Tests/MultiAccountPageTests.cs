@@ -12,6 +12,7 @@ using AtelierDofus.Core.Storage;
 
 namespace AtelierDofus.Tests;
 
+[Collection(nameof(GlobalHotkey))]
 public sealed class MultiAccountPageTests : IDisposable
 {
     private static readonly GameItem Stapes = new(1, "Étrier d’essai", 60, null, IconUrl: DofusDbClient.IconUrl(40));

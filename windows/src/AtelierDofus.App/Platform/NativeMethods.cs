@@ -31,6 +31,7 @@ internal static partial class NativeMethods
     public const uint WmQuit = 0x0012;
     public const uint EventSystemForeground = 0x0003;
     public const uint GetOwner = 4;
+    public const uint ExcludeFromCapture = 0x00000011;
     public const uint GetRoot = 2;
     public const int ShowNoActivate = 4;
     public const int ShowRestore = 9;
@@ -181,6 +182,18 @@ internal static partial class NativeMethods
 
     [LibraryImport("user32.dll")]
     public static partial nint WindowFromPoint(Point point);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetCursorPos(out Point point);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindow(nint window);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetWindowDisplayAffinity(nint window, uint affinity);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
