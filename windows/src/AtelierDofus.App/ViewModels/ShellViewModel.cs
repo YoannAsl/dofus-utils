@@ -26,7 +26,10 @@ public sealed partial class ShellViewModel : ObservableObject
         Notifications = notifications;
         this.settings = settings;
         this.watch = watch;
-        watch.StatusChanged += _ => System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => OnPropertyChanged(nameof(WatchStatusText)));
+        watch.StatusChanged += _ => System.Windows.Application.Current?.Dispatcher.InvokeAsync(() => {
+            OnPropertyChanged(nameof(WatchStatusText));
+            OnPropertyChanged(nameof(HuntText));
+        });
         var watchesByDefault = settings.ReadFlag(WatchSetting, fallback: true);
         IsFollowingHunts = settings.ReadFlag(HuntSetting, fallback: watchesByDefault);
         IsWatching = watchesByDefault;
@@ -46,7 +49,10 @@ public sealed partial class ShellViewModel : ObservableObject
     public partial bool IsWatching { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HuntText))]
     public partial bool IsFollowingHunts { get; set; }
+
+    public string HuntText => $"Suivre les chasses au trésor : {(IsFollowingHunts ? $"activé{Environment.NewLine}{WatchStatusText}" : "désactivé")}";
 
     public string WatchStatusText => watch.Status switch
     {

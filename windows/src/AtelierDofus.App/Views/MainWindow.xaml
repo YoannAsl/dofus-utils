@@ -37,11 +37,7 @@
                         <TextBlock><Run Text="Surveiller l’hôtel de vente" /><LineBreak /><Run Text="{Binding WatchStatusText, Mode=OneWay}" /></TextBlock>
                     </ToggleButton.ToolTip>
                 </ToggleButton>
-                <ToggleButton HorizontalAlignment="Center" AutomationProperties.Name="Suivre les chasses au trésor" IsChecked="{Binding IsFollowingHunts}" Style="{StaticResource HuntToggle}" Visibility="{Binding HasShortMenu, ElementName=Shell, Converter={StaticResource VisibleWhenTrue}}">
-                    <ToggleButton.ToolTip>
-                        <TextBlock><Run Text="Suivre les chasses au trésor" /><LineBreak /><Run Text="{Binding WatchStatusText, Mode=OneWay}" /></TextBlock>
-                    </ToggleButton.ToolTip>
-                </ToggleButton>
+                <ToggleButton HorizontalAlignment="Center" AutomationProperties.Name="Suivre les chasses au trésor" IsChecked="{Binding IsFollowingHunts}" Style="{StaticResource HuntToggle}" ToolTip="{Binding HuntText}" Visibility="{Binding HasShortMenu, ElementName=Shell, Converter={StaticResource VisibleWhenTrue}}" />
             </StackPanel>
             <ToggleButton DockPanel.Dock="Top" Margin="0,0,0,4" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Reviews.WaitingText}" IsChecked="{Binding Reviews.IsShown}" ToolTip="{Binding Reviews.WaitingText}" Visibility="{Binding Reviews.IsWaiting, Converter={StaticResource VisibleWhenTrue}}">
                 <ToggleButton.Template>

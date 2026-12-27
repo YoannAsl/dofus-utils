@@ -78,6 +78,15 @@ public sealed class ItemLinkTests : IDisposable
     }
 
     [Fact]
+    public void The_hunt_flag_says_whether_hunts_are_followed()
+    {
+        Assert.Equal("Suivre les chasses au trésor : désactivé", shell.HuntText);
+        shell.IsFollowingHunts = true;
+        Assert.StartsWith("Suivre les chasses au trésor : activé", shell.HuntText);
+        shell.IsFollowingHunts = false;
+    }
+
+    [Fact]
     public void Closing_the_detail_stays_on_the_prices()
     {
         shell.Current = shell.Sections[1];
