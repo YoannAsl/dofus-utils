@@ -158,7 +158,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - The two tables share one place, switched by « Objets à crafter » and « Ressources à acheter ». The choice lasts until the app closes.
 - The missing prices are a link to « Ressources à acheter », with the unpriced resources first and the cursor in the first price. That order holds until the link is used again or « Objets à crafter » is opened, so a row does not move once its price is typed.
 - Removing a line and clearing the list can be undone.
-- « Coût de craft » is the site's « Coût unitaire ». « Différence » is the HDV price minus this cost. It leaves out the 2 % tax, which only matters when an item is sold. Without an HDV price or any ingredient price, it shows « – ».
+- « Coût de craft (k/u) » is the site's « Coût unitaire ». « Différence (k/u) » is the HDV price minus this cost. It leaves out the 2 % tax, which only matters when an item is sold. Without an HDV price or any ingredient price, it shows « – ».
 - With some ingredient prices missing, the craft cost starts with « ≥ » and the difference with « ≤ ». The difference then has no gain colour, but a loss keeps its colour, because the missing prices can only make it worse.
 - In a narrow window, « Objets à crafter » leaves out « Sous-total ».
 

@@ -94,7 +94,7 @@ public sealed partial class CraftLineViewModel(CraftLineCost cost, bool hasFaile
     {
         var latestPrice = book.Get(latest.Entry.ItemId);
         if (latest == cost && failed == hasFailed && latestPrice == price) return;
-        if (FormNumbers.Quantity(quantityText) != latest.Entry.Quantity) quantityText = $"{latest.Entry.Quantity}";
+        if (latest.Entry.Quantity != cost.Entry.Quantity && FormNumbers.Quantity(quantityText) != latest.Entry.Quantity) quantityText = $"{latest.Entry.Quantity}";
         (cost, hasFailed, price) = (latest, failed, latestPrice);
         OnPropertyChanged(string.Empty);
     }

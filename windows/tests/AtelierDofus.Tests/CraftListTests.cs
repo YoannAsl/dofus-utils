@@ -193,6 +193,18 @@ public sealed class CraftListTests : IDisposable
     }
 
     [Fact]
+    public void A_cleared_quantity_stays_empty_when_a_price_changes()
+    {
+        Add(Ring);
+        page.Lines[0].QuantityText = "";
+        prices.Set(Ring.Id, 1_000);
+        Assert.Equal((1_000, ""), (page.Lines[0].Price, page.Lines[0].QuantityText));
+
+        store.SetQuantity(page.Lines[0].Key, 3);
+        Assert.Equal("3", page.Lines[0].QuantityText);
+    }
+
+    [Fact]
     public void Offers_to_retry_a_recipe_that_could_not_be_read()
     {
         dofusDb.IsOffline = true;
