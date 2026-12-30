@@ -10,6 +10,8 @@ public sealed class GainText : TextBlock
 
     public static readonly DependencyProperty IsAtLeastProperty = DependencyProperty.Register(nameof(IsAtLeast), typeof(bool), typeof(GainText), new(false, (text, _) => ((GainText)text).Show()));
 
+    public static readonly DependencyProperty IsAtMostProperty = DependencyProperty.Register(nameof(IsAtMost), typeof(bool), typeof(GainText), new(false, (text, _) => ((GainText)text).Show()));
+
     public static readonly DependencyProperty IsSettledProperty = DependencyProperty.Register(nameof(IsSettled), typeof(bool), typeof(GainText), new(true, (text, _) => ((GainText)text).Show()));
 
     public GainText() => Show();
@@ -26,6 +28,12 @@ public sealed class GainText : TextBlock
         set => SetValue(IsAtLeastProperty, value);
     }
 
+    public bool IsAtMost
+    {
+        get => (bool)GetValue(IsAtMostProperty);
+        set => SetValue(IsAtMostProperty, value);
+    }
+
     public bool IsSettled
     {
         get => (bool)GetValue(IsSettledProperty);
@@ -34,9 +42,9 @@ public sealed class GainText : TextBlock
 
     private void Show()
     {
-        Text = Value is { } gain ? French.AtLeast(French.Gain(gain), IsAtLeast) : "–";
+        Text = Value is not { } gain ? "–" : IsAtMost ? $"≤ {French.Gain(gain)}" : French.AtLeast(French.Gain(gain), IsAtLeast);
         if (!IsSettled) ClearValue(ForegroundProperty);
-        else if (Value is > 0) SetResourceReference(ForegroundProperty, "SystemFillColorSuccessBrush");
+        else if (Value is > 0 && !IsAtMost) SetResourceReference(ForegroundProperty, "SystemFillColorSuccessBrush");
         else if (Value is < 0 && !IsAtLeast) SetResourceReference(ForegroundProperty, "SystemFillColorCriticalBrush");
         else ClearValue(ForegroundProperty);
     }

@@ -4,6 +4,7 @@ using AtelierDofus.Core.Items;
 using AtelierDofus.Core.Prices;
 using AtelierDofus.Core.Storage;
 using AtelierDofus.Core.Text;
+using AtelierDofus.Core.Trading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -33,9 +34,10 @@ public sealed class GroupFilterViewModel(string? group, Action<GroupFilterViewMo
     }
 }
 
-public sealed partial class CraftLineViewModel(CraftLineCost cost, bool hasFailed, CraftListStore store) : ObservableObject
+public sealed partial class CraftLineViewModel(CraftLineCost cost, bool hasFailed, CraftListStore store, PriceBook book) : ObservableObject
 {
     private CraftLineCost cost = cost;
+    private long? price = book.Get(cost.Entry.ItemId);
     private bool hasFailed = hasFailed;
     private string quantityText = $"{cost.Entry.Quantity}";
 
@@ -65,6 +67,12 @@ public sealed partial class CraftLineViewModel(CraftLineCost cost, bool hasFaile
         }
     }
 
+    public long? Price
+    {
+        get => price;
+        set => book.Set(Item, value);
+    }
+
     public string UnitCostText => hasFailed ? "Recette indisponible" : cost.UnitCost switch
     {
         null => "…",
@@ -74,13 +82,20 @@ public sealed partial class CraftLineViewModel(CraftLineCost cost, bool hasFaile
     public string SubtotalText => cost.Subtotal is not { } subtotal || (subtotal == 0 && cost.Missing > 0) ? "–" : $"{AtLeast}{French.Money(subtotal)}";
     public string? MissingText => cost.Missing > 0 ? French.MissingPrices(cost.Missing) : null;
 
+    public double? Difference => PriceOverCost?.Value;
+    public bool IsDifferenceAtMost => PriceOverCost is { Bound: Bound.AtMost };
+
+    private Estimate? PriceOverCost =>
+        price is { } income && cost.UnitCost is > 0 and var unit ? new Estimate(income).Minus(new(unit, cost.Missing > 0 ? Bound.AtLeast : Bound.Exact)) : null;
+
     private string AtLeast => cost.Missing > 0 ? "≥ " : "";
 
     public void Show(CraftLineCost latest, bool failed)
     {
-        if (latest == cost && failed == hasFailed) return;
-        if (FormNumbers.Quantity(quantityText) != latest.Entry.Quantity) quantityText = $"{latest.Entry.Quantity}";
-        (cost, hasFailed) = (latest, failed);
+        var latestPrice = book.Get(latest.Entry.ItemId);
+        if (latest == cost && failed == hasFailed && latestPrice == price) return;
+        if (latest.Entry.Quantity != cost.Entry.Quantity && FormNumbers.Quantity(quantityText) != latest.Entry.Quantity) quantityText = $"{latest.Entry.Quantity}";
+        (cost, hasFailed, price) = (latest, failed, latestPrice);
         OnPropertyChanged(string.Empty);
     }
 
@@ -252,7 +267,7 @@ public sealed partial class CraftListViewModel : ObservableObject
         Cost = CraftListCost.Of(entries, recipes.GetValueOrDefault, id => book.Get(id));
         HasFailed = entries.Any(entry => failed.Contains(entry.ItemId));
         OnPropertyChanged(nameof(TotalNote));
-        KeyedRows.Match(Lines, Cost.Lines, row => row.Key, line => line.Entry.Key, line => new(line, failed.Contains(line.Entry.ItemId), store), (row, line) => row.Show(line, failed.Contains(line.Entry.ItemId)));
+        KeyedRows.Match(Lines, Cost.Lines, row => row.Key, line => line.Entry.Key, line => new(line, failed.Contains(line.Entry.ItemId), store, book), (row, line) => row.Show(line, failed.Contains(line.Entry.ItemId)));
         ShowShopping();
         _ = LoadRecipesAsync([.. entries.Select(entry => entry.ItemId).Where(id => !recipes.ContainsKey(id) && !failed.Contains(id) && !loading.Contains(id)).Distinct()]);
     }
