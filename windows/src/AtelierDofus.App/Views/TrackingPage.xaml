@@ -96,7 +96,17 @@
                     <ColumnDefinition />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Border x:Name="FormPanel" Grid.Column="1" Width="340" Margin="12,0,0,0" Padding="16,8,4,16" VerticalAlignment="Top" Style="{StaticResource Panel}" Visibility="{Binding IsNoting, Converter={StaticResource VisibleWhenTrue}}">
+                <Border x:Name="FormPanel" Grid.Column="1" Margin="12,0,0,0" Padding="16,8,4,16" VerticalAlignment="Top" Visibility="{Binding IsNoting, Converter={StaticResource VisibleWhenTrue}}">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Panel}">
+                            <Setter Property="Width" Value="340" />
+                            <Style.Triggers>
+                                <Trigger Property="views:PagePanel.IsWide" Value="True">
+                                    <Setter Property="Width" Value="400" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
                     <DockPanel>
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,4,8">
                             <Button DockPanel.Dock="Right" Click="OnFormClosed" Command="{Binding CloseCommand}" Content="Fermer" Style="{StaticResource QuietButton}" />
@@ -112,120 +122,141 @@
 
                 <DockPanel>
                     <Border DockPanel.Dock="Top" Padding="14,4,0,4" Style="{StaticResource Panel}">
-                        <WrapPanel AutomationProperties.Name="Bilan des objets">
-                            <StackPanel Orientation="Horizontal">
-                                <StackPanel Width="205" Margin="0,4">
+                        <views:SpreadPanel LeastItemWidth="380" AutomationProperties.Name="Bilan des objets">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="205*" />
+                                    <ColumnDefinition Width="175*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,4">
                                     <TextBlock Style="{StaticResource Small}" Text="Solde" />
                                     <views:GainText IsAtLeast="{Binding IsIncomplete}" IsSettled="{Binding IsComplete}" FontSize="16" FontWeight="SemiBold" Value="{Binding Balance}" />
                                     <TextBlock Margin="0,0,12,0" Style="{StaticResource Small}" Text="Encaissé − dépensé" />
                                 </StackPanel>
-                                <StackPanel Width="175" Margin="0,4">
+                                <StackPanel Grid.Column="1" Margin="0,4">
                                     <TextBlock Style="{StaticResource Small}" Text="Stock" />
                                     <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding StockValueText}" />
                                     <TextBlock Margin="0,0,12,0" Style="{StaticResource Small}" Text="{Binding StockNote}" />
                                 </StackPanel>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <StackPanel Width="205" Margin="0,4">
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="205*" />
+                                    <ColumnDefinition Width="175*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,4">
                                     <TextBlock Style="{StaticResource Small}" Text="Encaissé" />
                                     <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding IncomeText}" />
                                     <TextBlock Margin="0,0,12,0" Style="{StaticResource Small}" Text="{Binding IncomeNote}" />
                                 </StackPanel>
-                                <StackPanel Width="175" Margin="0,4">
+                                <StackPanel Grid.Column="1" Margin="0,4">
                                     <TextBlock Style="{StaticResource Small}" Text="Dépensé" />
                                     <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding SpentText}" />
                                     <TextBlock Margin="0,0,12,0" Style="{StaticResource Small}" Text="{Binding SpentNote}" />
                                 </StackPanel>
-                            </StackPanel>
-                        </WrapPanel>
+                            </Grid>
+                        </views:SpreadPanel>
                     </Border>
 
-                    <Border DockPanel.Dock="Top" Margin="0,8,0,0" Padding="0" Style="{StaticResource Panel}" Visibility="{Binding HasWaitingSales, Converter={StaticResource VisibleWhenTrue}}">
-                        <StackPanel>
-                            <ToggleButton x:Name="WaitingSalesLine" AutomationProperties.Name="{Binding WaitingSalesTitle}" IsChecked="{Binding ShowsWaitingSales}" Style="{StaticResource FoldedLine}">
-                                <DockPanel>
-                                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="&#xE7BA;" />
-                                    <TextBlock Margin="0,4" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding WaitingSalesTitle}" TextWrapping="Wrap" />
-                                </DockPanel>
-                            </ToggleButton>
-                            <StackPanel Margin="12,4,8,8" Visibility="{Binding ShowsWaitingSales, Converter={StaticResource VisibleWhenTrue}}">
-                                <ScrollViewer MaxHeight="150" Focusable="False" VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl x:Name="WaitingSales" Margin="0,0,14,0" AutomationProperties.Name="Ventes à vérifier" ButtonBase.Click="OnWaitingSaleHandled" Focusable="False" ItemsSource="{Binding WaitingSales}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <DockPanel Margin="0,3">
-                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                        <Button Margin="12,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Ajouter · {0}'}" Command="{Binding DataContext.AddWaitingCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ajouter" />
-                                                        <Button VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Ignorer · {0}'}" Command="{Binding DataContext.IgnoreWaitingCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ignorer" />
-                                                    </StackPanel>
-                                                    <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding IconUrl, Converter={StaticResource ItemIcon}}" />
-                                                    <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                                        <TextBlock Style="{StaticResource Small}" Text="{Binding Text}" />
-                                                    </StackPanel>
-                                                </DockPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                                <Button Margin="0,6,14,0" HorizontalAlignment="Right" Click="OnWaitingSaleHandled" Command="{Binding IgnoreAllWaitingCommand}" Content="Tout ignorer" Visibility="{Binding HasSeveralWaitingSales, Converter={StaticResource VisibleWhenTrue}}" />
+                    <views:CardColumns DockPanel.Dock="Top">
+                        <Border Margin="0,8,0,0" Padding="0" VerticalAlignment="Top" Style="{StaticResource Panel}" Visibility="{Binding HasWaitingSales, Converter={StaticResource VisibleWhenTrue}}">
+                            <StackPanel>
+                                <ToggleButton x:Name="WaitingSalesLine" AutomationProperties.Name="{Binding WaitingSalesTitle}" IsChecked="{Binding ShowsWaitingSales}" Style="{StaticResource FoldedLine}">
+                                    <DockPanel>
+                                        <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource SystemFillColorCautionBrush}" Text="&#xE7BA;" />
+                                        <TextBlock Margin="0,4" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding WaitingSalesTitle}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </ToggleButton>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition MaxWidth="1100" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="12,4,8,8" Visibility="{Binding ShowsWaitingSales, Converter={StaticResource VisibleWhenTrue}}">
+                                        <ScrollViewer MaxHeight="150" Focusable="False" VerticalScrollBarVisibility="Auto">
+                                            <ItemsControl x:Name="WaitingSales" Margin="0,0,14,0" AutomationProperties.Name="Ventes à vérifier" ButtonBase.Click="OnWaitingSaleHandled" Focusable="False" ItemsSource="{Binding WaitingSales}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,3">
+                                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                                <Button Margin="12,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Ajouter · {0}'}" Command="{Binding DataContext.AddWaitingCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ajouter" />
+                                                                <Button VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Ignorer · {0}'}" Command="{Binding DataContext.IgnoreWaitingCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ignorer" />
+                                                            </StackPanel>
+                                                            <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding IconUrl, Converter={StaticResource ItemIcon}}" />
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                                <TextBlock Style="{StaticResource Small}" Text="{Binding Text}" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                        <Button Margin="0,6,14,0" HorizontalAlignment="Right" Click="OnWaitingSaleHandled" Command="{Binding IgnoreAllWaitingCommand}" Content="Tout ignorer" Visibility="{Binding HasSeveralWaitingSales, Converter={StaticResource VisibleWhenTrue}}" />
+                                    </StackPanel>
+                                </Grid>
                             </StackPanel>
-                        </StackPanel>
-                    </Border>
+                        </Border>
 
-                    <Border DockPanel.Dock="Top" Margin="0,8,0,0" Padding="0" Style="{StaticResource Panel}" Visibility="{Binding HasUnsold, Converter={StaticResource VisibleWhenTrue}}">
-                        <StackPanel>
-                            <ToggleButton AutomationProperties.Name="{Binding UnsoldTitle}" IsChecked="{Binding ShowsUnsold}" Style="{StaticResource FoldedLine}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72C;" />
-                                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding UnsoldTitle}" />
-                                </StackPanel>
-                            </ToggleButton>
-                            <StackPanel Margin="12,4,8,8" Visibility="{Binding ShowsUnsold, Converter={StaticResource VisibleWhenTrue}}">
-                                <ItemsControl x:Name="Unsold" MaxHeight="210" AutomationProperties.Name="Invendus à remettre en vente" ButtonBase.Click="OnUnsoldHandled" Focusable="False" ItemsSource="{Binding Unsold}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
-                                    <ItemsControl.Template>
-                                        <ControlTemplate TargetType="ItemsControl">
-                                            <ScrollViewer CanContentScroll="True" Focusable="False" VerticalScrollBarVisibility="Auto">
-                                                <ItemsPresenter Margin="0,0,14,0" />
-                                            </ScrollViewer>
-                                        </ControlTemplate>
-                                    </ItemsControl.Template>
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <VirtualizingStackPanel />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <DockPanel Margin="0,5">
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                    <Button Margin="12,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Remis en vente · {0}'}" Command="{Binding DataContext.PutBackOnSaleCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Remis en vente" />
-                                                    <Button VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Ignorer · {0}'}" Command="{Binding DataContext.IgnoreUnsoldCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ignorer" />
-                                                </StackPanel>
-                                                <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding IconUrl, Converter={StaticResource ItemIcon}}" />
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                                    <TextBlock Style="{StaticResource Small}" Text="{Binding Text}" />
-                                                    <TextBlock Text="{Binding MarketText}">
-                                                        <TextBlock.Style>
-                                                            <Style BasedOn="{StaticResource Small}" TargetType="TextBlock">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsAboveMarket}" Value="True">
-                                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </StackPanel>
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <Button Margin="0,6,14,0" HorizontalAlignment="Right" AutomationProperties.Name="Ignorer tous les invendus" Click="OnUnsoldHandled" Command="{Binding IgnoreAllUnsoldCommand}" Content="Tout ignorer" Visibility="{Binding HasSeveralUnsold, Converter={StaticResource VisibleWhenTrue}}" />
+                        <Border Margin="0,8,0,0" Padding="0" VerticalAlignment="Top" Style="{StaticResource Panel}" Visibility="{Binding HasUnsold, Converter={StaticResource VisibleWhenTrue}}">
+                            <StackPanel>
+                                <ToggleButton AutomationProperties.Name="{Binding UnsoldTitle}" IsChecked="{Binding ShowsUnsold}" Style="{StaticResource FoldedLine}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72C;" />
+                                        <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding UnsoldTitle}" />
+                                    </StackPanel>
+                                </ToggleButton>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition MaxWidth="1100" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="12,4,8,8" Visibility="{Binding ShowsUnsold, Converter={StaticResource VisibleWhenTrue}}">
+                                        <ItemsControl x:Name="Unsold" MaxHeight="210" AutomationProperties.Name="Invendus à remettre en vente" ButtonBase.Click="OnUnsoldHandled" Focusable="False" ItemsSource="{Binding Unsold}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+                                            <ItemsControl.Template>
+                                                <ControlTemplate TargetType="ItemsControl">
+                                                    <ScrollViewer CanContentScroll="True" Focusable="False" VerticalScrollBarVisibility="Auto">
+                                                        <ItemsPresenter Margin="0,0,14,0" />
+                                                    </ScrollViewer>
+                                                </ControlTemplate>
+                                            </ItemsControl.Template>
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <VirtualizingStackPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,5">
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                            <Button Margin="12,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Remis en vente · {0}'}" Command="{Binding DataContext.PutBackOnSaleCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Remis en vente" />
+                                                            <Button VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Ignorer · {0}'}" Command="{Binding DataContext.IgnoreUnsoldCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ignorer" />
+                                                        </StackPanel>
+                                                        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding IconUrl, Converter={StaticResource ItemIcon}}" />
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                                            <TextBlock Style="{StaticResource Small}" Text="{Binding Text}" />
+                                                            <TextBlock Text="{Binding MarketText}">
+                                                                <TextBlock.Style>
+                                                                    <Style BasedOn="{StaticResource Small}" TargetType="TextBlock">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsAboveMarket}" Value="True">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button Margin="0,6,14,0" HorizontalAlignment="Right" AutomationProperties.Name="Ignorer tous les invendus" Click="OnUnsoldHandled" Command="{Binding IgnoreAllUnsoldCommand}" Content="Tout ignorer" Visibility="{Binding HasSeveralUnsold, Converter={StaticResource VisibleWhenTrue}}" />
+                                    </StackPanel>
+                                </Grid>
                             </StackPanel>
-                        </StackPanel>
-                    </Border>
+                        </Border>
+
+                    </views:CardColumns>
 
                     <DockPanel DockPanel.Dock="Top" Margin="0,8,0,8">
                         <StackPanel VerticalAlignment="Center" Orientation="Horizontal">

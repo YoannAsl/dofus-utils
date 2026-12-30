@@ -60,7 +60,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 - The two tables share one place, switched by « Bilan par objet » and « Historique ». The choice lasts until the app closes.
 - The totals and the table come first. « Noter » is a row of buttons beside the title.
-- The form is closed until a kind is chosen under « Noter », and « Fermer » closes it. It opens in a panel beside the results and scrolls by itself. The tables leave out some columns while it is open, and in a narrow window also the shortcuts of « Bilan par objet » and the dates of « Historique ».
+- The form is closed until a kind is chosen under « Noter », and « Fermer » closes it. It opens in a panel beside the results and scrolls by itself. The tables leave out some columns while it is open (except in a wide window), and in a narrow window also the shortcuts of « Bilan par objet » and the dates of « Historique ».
 - Beside the tabs, a note says that « Marge » covers only the items sold or shattered, and that « Solde » also deducts the stock.
 - Each item has one amount per column. The parts of an amount, the level and the sales without a noted craft open under the row. With unpriced runes, the income, the margin and the balance start with « ≥ », in the table, the totals and « Historique », and have no gain or loss colour. So does the stock value when an item in stock has no price. All of them are lower bounds, because a missing price can only add to them.
 - A brisage being noted with an unpriced rune shows its runes and its profit with « ≥ ».
@@ -258,7 +258,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 
 ### Differences
 
-- In a window under 1500 px, the capture to check opens over the page, from its button in the menu. Under 1100 px the menu only shows icons (the eye and the flag are crossed out when their reading is off), and tables leave out some columns: type in Prix, runes and kamas without focus in Calcul de brisage (still in a tooltip), and crafted, sold and shattered counts in Suivi.
+- In a window under 1500 px, the capture to check opens over the page, from its button in the menu. Under 1100 px the menu only shows icons (the eye and the flag are crossed out when their reading is off), and tables leave out some columns: type in Prix, runes and kamas without focus in Calcul de brisage (still in a tooltip), and crafted, sold and shattered counts in Suivi. In a wide window, pages use up to 2000 px and tables share the extra width between their columns. From about 1650 px (or 2000 px with the capture panel beside the page), Prix shows the item beside its table, Élevage puts its cards side by side, Items FM has its filters on one line. From about 1750 px, Suivi keeps all its columns with the form open.
 - An ignored capture can be put back.
 - The site shows one capture at a time. The app keeps every capture to check, the latest first, even after a restart.
 - An import that is not valid changes nothing in the app and says why.

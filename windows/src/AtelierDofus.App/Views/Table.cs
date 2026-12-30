@@ -10,6 +10,7 @@ namespace AtelierDofus.App.Views;
 
 public static class Table
 {
+    private const double ComfortableShare = 2;
     private const string SelectedBackgroundInTheme = "DataGridRowSelectedBackgroundThemeBrush";
     private static readonly SolidColorBrush SelectedBackground = Frozen(Color.FromArgb(0x48, 0x3D, 0x9B, 0xE0));
 
@@ -84,18 +85,43 @@ public static class Table
         var grid = (DataGrid)sender;
         grid.Loaded -= OnLoaded;
         ExtendThemeStyles(grid);
-        if (!grid.Columns.Any(column => GetHiddenBelow(column) > 0)) return;
-        HideColumns(grid);
-        grid.SizeChanged += (_, _) => HideColumns(grid);
+        var usualWidths = grid.Columns.Where(column => column.Width.IsAbsolute && column.Header is string { Length: > 0 }).ToDictionary(column => column, column => column.Width.Value);
+        var givenWidths = new Dictionary<DataGridColumn, double>(usualWidths);
+        FitColumns(grid, usualWidths, givenWidths);
+        grid.SizeChanged += (_, _) => FitColumns(grid, usualWidths, givenWidths);
     }
 
-    private static void HideColumns(DataGrid grid)
+    private static void FitColumns(DataGrid grid, Dictionary<DataGridColumn, double> usualWidths, Dictionary<DataGridColumn, double> givenWidths)
     {
         if (grid.ActualWidth <= 0) return;
+        var hasHidden = HideColumns(grid);
+        var hasSpread = SpreadExtraWidth(grid, usualWidths, givenWidths);
+        if (hasHidden || hasSpread) grid.Dispatcher.InvokeAsync(() => ShareWidthAgain(grid), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private static bool SpreadExtraWidth(DataGrid grid, Dictionary<DataGridColumn, double> usualWidths, Dictionary<DataGridColumn, double> givenWidths)
+    {
+        var shown = grid.Columns.Where(column => column.Visibility == Visibility.Visible).ToList();
+        bool CanShare(DataGridColumn column) => column.Width.IsStar || usualWidths.ContainsKey(column);
+        double WantedWidth(DataGridColumn column) => column.Width.IsStar ? column.MinWidth * ComfortableShare : usualWidths.GetValueOrDefault(column, column.ActualWidth);
+        var wanted = shown.Sum(WantedWidth);
+        var share = Math.Floor(Math.Clamp(grid.ActualWidth - wanted, 0, Math.Max(0, grid.ActualWidth - PagePanel.UsualWidth)) / Math.Max(1, shown.Count(CanShare)));
+        var changed = false;
+        foreach (var (column, usual) in usualWidths)
+        {
+            var wasResizedByUser = !column.Width.IsAbsolute || Math.Abs(column.Width.Value - givenWidths[column]) > 0.5;
+            if (wasResizedByUser || givenWidths[column] == usual + share) continue;
+            column.Width = givenWidths[column] = usual + share;
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static bool HideColumns(DataGrid grid)
+    {
         var changed = grid.Columns.Where(column => GetHiddenBelow(column) > 0 && column.Visibility == Visibility.Visible == grid.ActualWidth < GetHiddenBelow(column)).ToList();
-        if (changed.Count == 0) return;
         foreach (var column in changed) column.Visibility = column.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-        grid.Dispatcher.InvokeAsync(() => ShareWidthAgain(grid), System.Windows.Threading.DispatcherPriority.Loaded);
+        return changed.Count > 0;
     }
 
     private static SolidColorBrush Frozen(Color color)
