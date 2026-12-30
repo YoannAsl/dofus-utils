@@ -251,6 +251,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Capture to check: « Captures à vérifier » in the menu counts them and opens or reduces the panel. The new and saved prices are side by side. The item list opens with « Changer d’objet », or by itself when the item is not recognised; enlarge the capture, message while an image is being read.
 - [x] Export, import and clear prices.
 - [x] Light, dark or system theme.
+- [x] A click outside a text box, on any page, leaves the box and saves its value as Tab does.
 - [x] Prices, log, coefficients, craft list, smithmagic sessions and stables stored in one database ([ADR 13](adr/0013-shared-data.md), [ADR 14](adr/0014-shared-work-in-progress.md)).
 - Changes made to the database by another program are not picked up while the app runs. Only one app at a time uses a data folder.
 - ShareX import is not needed: the app reads the screen itself.

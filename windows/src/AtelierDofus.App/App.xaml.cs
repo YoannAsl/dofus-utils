@@ -30,6 +30,7 @@ public partial class App : Application
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = French.Culture;
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(French.Culture.IetfLanguageTag)));
         ClearButton.LeaveFocusInTheBox();
+        ClickAway.LeavesTheBoxIn(typeof(Window));
 
         DataDirectory directory;
         try
