@@ -30,6 +30,7 @@ public partial class App : Application
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = French.Culture;
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement), new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(French.Culture.IetfLanguageTag)));
         ClearButton.LeaveFocusInTheBox();
+        ClickAway.LeavesTheBoxIn(typeof(Window));
 
         DataDirectory directory;
         try
@@ -149,6 +150,8 @@ public partial class App : Application
         var itemFinder = Own(new ItemFinderViewModel(multiAccount, seenItems, items, new ItemIconStore(catalog, database.Directory.IconsFolder, ImageConversion.WithTransparency), accounts, new InventoryWatchService(reader, seenItems), Dispatcher));
         var accountsPage = Own(new MultiAccountViewModel(multiAccount, accounts, itemFinder, overlay, Dispatcher, () => shell!.Current = settingsSection!));
 
+        var harebourgPage = Own(new HarebourgViewModel(settings));
+
         pricesSection = new("Prix", "\uE8EC", pricesPage);
         trackingSection = new("Suivi des objets", "\uE9D9", trackingPage);
         shatterSection = new("Calcul de brisage", "\uE8EF", shatterPage);
@@ -161,7 +164,7 @@ public partial class App : Application
             reviews.ExpandCommand.Execute(null);
         };
         shell = new ShellViewModel(
-            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), shatterSection, new("Élevage", "\uEB51", breedingPage), trackingSection, new("Chasse au trésor", "\uE707", huntPage), new("Multicompte", "\uE716", accountsPage), settingsSection],
+            [pricesSection, new("Liste de craft", "\uE9D5", craftPage), new("Items FM", "\uE735", smithmagicPage), shatterSection, new("Élevage", "\uEB51", breedingPage), trackingSection, new("Chasse au trésor", "\uE707", huntPage), new("Multicompte", "\uE716", accountsPage), new("Comte Harebourg", "\uE81D", harebourgPage), settingsSection],
             reviews,
             notifications,
             settings,

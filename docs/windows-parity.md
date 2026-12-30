@@ -251,6 +251,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] Capture to check: « Captures à vérifier » in the menu counts them and opens or reduces the panel. The new and saved prices are side by side. The item list opens with « Changer d’objet », or by itself when the item is not recognised; enlarge the capture, message while an image is being read.
 - [x] Export, import and clear prices.
 - [x] Light, dark or system theme.
+- [x] A click outside a text box, on any page, leaves the box and saves its value as Tab does.
 - [x] Prices, log, coefficients, craft list, smithmagic sessions and stables stored in one database ([ADR 13](adr/0013-shared-data.md), [ADR 14](adr/0014-shared-work-in-progress.md)).
 - Changes made to the database by another program are not picked up while the app runs. Only one app at a time uses a data folder.
 - ShareX import is not needed: the app reads the screen itself.
@@ -286,3 +287,15 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - `InventoryTests` covers quantities, cut and covered cells, joined and filtered views, damaged files and uncertain matches, on crops of real grids.
 - `MultiAccountTests` covers names, order, switching, rounds and their log with invented windows. `WindowChangeTests` covers how a window is raised when Windows refuses to activate it. `MultiAccountPageTests` covers what the page says about characters, results, shortcuts and options.
 - Not checked: the title of a real window, and everything that needs the real game, mouse or keyboard.
+
+## Comte Harebourg (app only)
+
+- [x] The « Comte Harebourg » page turns on help drawn over Dofus, off by default ([ADR 21](adr/0021-harebourg-overlay.md)). It explains the steps of the fight.
+- [x] The cell of the character who is playing is found by itself, from the green tile with white brackets the game draws under them, and followed when they move or the turn changes. When the tile disappears, the last cell stays.
+- [x] Ctrl+Alt+P marks the cell under the mouse when the one found is wrong. That mark holds until another cell is found. The shortcut is held only while the help is on, and the page says when another program has taken it.
+- [x] A panel over the game has the five life ranges and the count of melee hits. It can be moved, and the game keeps the keyboard. Choosing a range sets the count back to 0.
+- [x] With the mouse over a cell, « VISE » marks the cell to aim at to hit it, and « TOMBE » marks where the spell goes if it is aimed at. The panel says when that is outside the room, in a wall or in a hole.
+- [x] Each Dofus window keeps its own cell, life and hits until it closes. Only the switch is saved.
+- `HarebourgTests` covers the rotation, the cells of the capture, several window sizes and the texts of the panel.
+- `TurnMarkerTests` finds the tile on a crop of a real fight, at several sizes and compressed, and finds nothing on a crop without it.
+- Not checked: the tile followed live in the fight, its look on an enemy's turn or under the mouse, clicks passing to the real game, and window proportions other than the one of the only capture. Range, line of sight and life are not read.
