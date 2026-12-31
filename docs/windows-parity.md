@@ -269,6 +269,7 @@ The app replaced a web app, whose last version is the release `site-v1.0` ([ADR 
 - [x] The « CHASSE LÉGENDAIRE » panel is read wherever it is, and `/travel x y` for the next clue is copied once ([ADR 17](adr/0017-treasure-hunt-helper.md)).
 - [x] The overlay and the « Chasse au trésor » page show the clue, distance, direction and target, and can copy again.
 - [x] Any found clue can have its position corrected.
+- [x] A Phorreur found off the line, for example after a bridge, starts the next clue from the player's position. When a position is asked for, the player's last one is offered.
 - [x] A switch at the top of the page turns the reading on and off, like « Suivre les chasses au trésor » in the menu and the tray. When it is off, the page says what to do.
 - [x] DofusDB answers are kept on disk and reused without network.
 - `TreasureHuntTests` reads crops of real panels with Windows OCR, and covers the chain, the clipboard, doubtful readings and the kept answers.

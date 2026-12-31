@@ -20,6 +20,9 @@ A legendary hunt gives a start, an arrow and a clue. The player looks the clue u
 - Each clue starts from the position of the previous one, the first from « Départ ». The chain is rebuilt from the visible lines, so the app can start in the middle of a step.
 - The target is the nearest map that has the clue in the direction of the arrow.
 - A « Phorreur » has no fixed place. The next clue starts from the player's map when its marker is clicked, if that map is on the line. If the app started later, the player's current map is used only if it is on the line, and the app says it is an assumption. Otherwise the user types the position.
+- The path can leave the line, for example over a bridge in Pandala: from [23,-28] to the left, a Phorreur was at [16,-26]. When DofusDB does not know the found clue, the player's map at the click is also used off the line, if it is ahead in the direction of the arrow and not farther aside than ahead. The app then says that the start is off the line, so that a wrong one can be corrected. DofusDB lookups stay on the straight line.
+- When the app has to ask for a position, it offers the last one it saw for the player. After a late start, a map off the line is only offered, never used without a click.
+- A typed position needs a second confirmation only if it breaks the same limit.
 - After a failed attempt or with an unknown marker, nothing is copied until a position is corrected.
 
 ### Clipboard
