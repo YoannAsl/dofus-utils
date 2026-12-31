@@ -5,9 +5,15 @@ namespace AtelierDofus.Core.TreasureHunts;
 
 public sealed record HuntClue(int Id, string Name);
 
-public sealed record HuntMap(MapPosition Position, IReadOnlyList<int> Clues);
+public sealed record HuntMap(MapPosition Position, int Distance, IReadOnlyList<int> Clues)
+{
+    public static HuntMap? On(MapPosition from, HuntDirection direction, MapPosition position, int? distance, IReadOnlyList<int> clues) =>
+        (distance > 0 ? distance : from.MapsTo(position, direction)) is { } maps ? new(position, maps, clues) : null;
 
-public sealed record ClueAnswer(string? Name, MapPosition? Position, DateTimeOffset? OutdatedSince);
+    public static bool AreTowards(IReadOnlyList<HuntMap> maps, MapPosition from, HuntDirection direction) => maps.Any(map => from.IsMostlyTowards(map.Position, direction));
+}
+
+public sealed record ClueAnswer(string? Name, MapPosition? Position, int? Distance, DateTimeOffset? OutdatedSince);
 
 public sealed class ClueBook(DofusDbClient catalog, ClueArchive archive, TimeProvider? clock = null)
 {
@@ -27,7 +33,7 @@ public sealed class ClueBook(DofusDbClient catalog, ClueArchive archive, TimePro
         {
             await archive.LoadAsync().ConfigureAwait(false);
             var clues = await AskAsync("clues", archive.Clues, known => Recognize(known, line) is not null, catalog.GetHuntCluesAsync, archive.KeepAsync, cancellation).ConfigureAwait(false);
-            if (Recognize(clues.Value, line) is not { } clue) return new(null, null, null);
+            if (Recognize(clues.Value, line) is not { } clue) return new(null, null, null, null);
 
             var maps = await AskAsync(
                 (from, direction),
@@ -37,7 +43,8 @@ public sealed class ClueBook(DofusDbClient catalog, ClueArchive archive, TimePro
                 answer => archive.KeepAsync(from, direction, answer),
                 cancellation).ConfigureAwait(false);
             var oldest = clues.AnsweredAt < maps.AnsweredAt ? clues.AnsweredAt : maps.AnsweredAt;
-            return new(clue.Name, NearestWith(clue, maps.Value, from, direction), IsOutdated(oldest) ? oldest : null);
+            var nearest = NearestWith(clue, maps.Value, from, direction);
+            return new(clue.Name, nearest?.Position, nearest?.Distance, IsOutdated(oldest) ? oldest : null);
         }
         finally
         {
@@ -86,9 +93,6 @@ public sealed class ClueBook(DofusDbClient catalog, ClueArchive archive, TimePro
         return found is [var only] ? new(only.Id, only.Name) : null;
     }
 
-    private static MapPosition? NearestWith(HuntClue clue, IReadOnlyList<HuntMap> maps, MapPosition from, HuntDirection direction) => maps
-        .Where(map => map.Clues.Contains(clue.Id))
-        .OrderBy(map => from.MapsTo(map.Position, direction))
-        .Select(map => (MapPosition?)map.Position)
-        .FirstOrDefault();
+    private static HuntMap? NearestWith(HuntClue clue, IReadOnlyList<HuntMap> maps, MapPosition from, HuntDirection direction) =>
+        maps.Where(map => map.Clues.Contains(clue.Id)).MinBy(map => map.Distance) is { } nearest && from.IsMostlyTowards(nearest.Position, direction) ? nearest : null;
 }

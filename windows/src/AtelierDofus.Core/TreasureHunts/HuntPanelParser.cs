@@ -154,7 +154,7 @@ public static partial class HuntPanelParser
             }
             if (kept > 0 && HasUnreadText(line[kept - 1].Box, badge < 0 ? left + LongestName * scale : line[badge].Box.X - 6 * scale, frame, scale)) return null;
         }
-        return name.Count == 0 ? null : new([string.Join(' ', name)], icon.Direction, marker, status.Length == 0 ? null : IsUsualStatus(status));
+        return name.Count == 0 ? null : new([string.Join(' ', name)], icon.Direction, marker, status.Length == 0 ? null : StatusFrom(status));
     }
 
     private static bool HasUnreadText(OcrBox lastWord, double end, PixelImage frame, double scale)
@@ -164,13 +164,16 @@ public static partial class HuntPanelParser
         return !pixels.Area.IsEmpty && Enumerable.Range(0, pixels.Area.Width).Count(x => Enumerable.Range(0, pixels.Area.Height).Any(y => pixels.LightAt(x, y) - pixels.Background > visibleInk)) > 3 * scale;
     }
 
-    private static bool IsUsualStatus(string status) => EditDistance.Between(status, "encours") <= 3 || EditDistance.Between(status, "cours") <= 2;
+    private static HuntStatus StatusFrom(string status) =>
+        EditDistance.Between(status, "valide") <= 1 ? HuntStatus.Validated
+        : EditDistance.Between(status, "encours") <= 3 || EditDistance.Between(status, "cours") <= 2 ? HuntStatus.UnderWay
+        : HuntStatus.Unknown;
 
     private static HuntMarker? ReadMarker(HuntIcon icon, double left, PixelImage frame, double scale)
     {
         const int leastLight = 85, whitest = 40, leastColour = 70, leastInk = 16;
         var area = PixelRect.FromEdges((int)(left + Marker * scale), (int)(icon.CenterY - 9 * scale), (int)(left + 190 * scale), (int)(icon.CenterY + 9 * scale)).Intersect(frame.Bounds);
-        int white = 0, coloured = 0, yellow = 0;
+        int white = 0, coloured = 0, yellow = 0, blueInk = 0;
         for (var y = area.Y; y < area.Bottom; y++)
         {
             foreach (var pixel in frame.Row(y).Slice(area.X, area.Width))
@@ -181,6 +184,7 @@ public static partial class HuntPanelParser
                 {
                     coloured++;
                     if (Math.Abs(red - 246) < 45 && Math.Abs(green - 196) < 30 && blue < 130) yellow++;
+                    if (Math.Abs(red - 121) < 45 && Math.Abs(green - 196) < 30 && Math.Abs(blue - 228) < 30) blueInk++;
                 }
                 else if (strongest - weakest <= whitest && weakest >= 2 * leastLight)
                 {
@@ -191,7 +195,7 @@ public static partial class HuntPanelParser
         if (white + coloured < leastInk * scale * scale) return null;
         if (white > 4 * coloured) return HuntMarker.White;
         if (coloured <= 4 * white) return null;
-        return yellow * 5 > coloured * 3 ? HuntMarker.Yellow : HuntMarker.OtherColour;
+        return yellow * 5 > coloured * 3 ? HuntMarker.Yellow : blueInk * 5 > coloured * 3 ? HuntMarker.Blue : HuntMarker.OtherColour;
     }
 
     private static List<List<OcrWord>> LinesOf(List<OcrWord> words, double scale)

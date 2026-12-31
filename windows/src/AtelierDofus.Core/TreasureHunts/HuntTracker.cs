@@ -13,7 +13,7 @@ public enum PositionSource
     Typed,
 }
 
-public sealed record TrackedLine(string Name, HuntDirection? Direction, bool IsFound, MapPosition? Position = null, PositionSource? Source = null, DateTimeOffset? OutdatedSince = null);
+public sealed record TrackedLine(string Name, HuntDirection? Direction, bool IsFound, MapPosition? Position = null, int? Distance = null, PositionSource? Source = null, DateTimeOffset? OutdatedSince = null);
 
 public abstract record HuntAdvice
 {
@@ -69,7 +69,7 @@ public sealed class HuntTracker(ClueBook book)
         var found = before.CurrentLine is { } current && current < seen.Lines.Count && seen.Lines[current].IsFound ? current : (int?)null;
         if (found is { } justFound && player is { } position) seenWhenFound[justFound] = position;
         lastSeen = found is null ? player ?? lastSeen : player;
-        hasFailed |= seen.AttemptsLeft < before.AttemptsLeft;
+        hasFailed = !JustConfirmsAll(before, seen) && (hasFailed || seen.AttemptsLeft < before.AttemptsLeft);
         panel = seen;
     }
 
@@ -129,13 +129,16 @@ public sealed class HuntTracker(ClueBook book)
         var name = lines[current].Name;
         if (lines[current].Position is not { } position) return new HuntAdvice.LookAround(name, direction, from, IsCreature: false, asideStart);
         var outdated = lines.Take(current + 1).Min(line => line.OutdatedSince);
-        return new HuntAdvice.GoTo(name, direction, from, position, from.MapsTo(position, direction)!.Value, isAssumed, asideStart, outdated);
+        return new HuntAdvice.GoTo(name, direction, from, position, lines[current].Distance!.Value, isAssumed, asideStart, outdated);
     }
 
     private static HuntAdvice WithoutDofusDb(HuntPanel seen, List<TrackedLine> lines) =>
         seen.CurrentLine is { } current && seen.Lines[current].Direction is { } direction && IsCreature(seen.Lines[current])
             ? new HuntAdvice.LookAround(lines[current].Name, direction, null, IsCreature: true)
             : new HuntAdvice.NoAnswer();
+
+    private static bool JustConfirmsAll(HuntPanel before, HuntPanel now) =>
+        now.Lines.Where(line => line.IsFound).All(line => line.IsValidated) && now.Lines.Count(line => line.IsValidated) > before.Lines.Count(line => line.Marker == HuntMarker.Blue);
 
     private bool IsDoubtful((int Index, HuntLine Item) line) => line.Item.IsUnusual && !typed.Keys.Any(corrected => corrected >= line.Index);
 
@@ -179,6 +182,7 @@ public sealed class HuntTracker(ClueBook book)
         {
             Name = answer.Name is { } name ? French.WithCurlyApostrophes(name) : tracked.Name,
             Position = answer.Position,
+            Distance = answer.Distance,
             Source = answer.Position is null ? null : PositionSource.DofusDb,
             OutdatedSince = answer.OutdatedSince,
         };

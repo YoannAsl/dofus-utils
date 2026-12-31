@@ -25,8 +25,10 @@ public sealed class ClueArchive(string file)
             if (saved.Clues is { Count: > 0 } clues && clues.TrueForAll(clue => clue?.Name is not null)) Clues = new(clues, saved.CluesAnsweredAt);
             foreach (var line in saved.Lines ?? [])
             {
-                if (line?.Maps?.TrueForAll(map => map?.Clues is not null && line.From.MapsTo(map.Position, line.Direction) is not null) != true) continue;
-                maps[(line.From, line.Direction)] = new([.. line.Maps.Select(map => new HuntMap(map.Position, map.Clues!))], line.AnsweredAt);
+                if (line?.Maps?.TrueForAll(map => map?.Clues is not null) != true) continue;
+                var known = line.Maps.Select(map => HuntMap.On(line.From, line.Direction, map.Position, map.Distance, map.Clues!)).OfType<HuntMap>().ToList();
+                if (known.Count < line.Maps.Count || known.Count > 0 && !HuntMap.AreTowards(known, line.From, line.Direction)) continue;
+                maps[(line.From, line.Direction)] = new(known, line.AnsweredAt);
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
@@ -50,7 +52,7 @@ public sealed class ClueArchive(string file)
     {
         try
         {
-            var lines = maps.Select(line => new SavedLine(line.Key.From.X, line.Key.From.Y, line.Key.Direction, line.Value.AnsweredAt, [.. line.Value.Value.Select(map => new SavedMap(map.Position.X, map.Position.Y, map.Clues))])).ToList();
+            var lines = maps.Select(line => new SavedLine(line.Key.From.X, line.Key.From.Y, line.Key.Direction, line.Value.AnsweredAt, [.. line.Value.Value.Select(map => new SavedMap(map.Position.X, map.Position.Y, map.Distance, map.Clues))])).ToList();
             var content = JsonSerializer.SerializeToUtf8Bytes(new SavedAnswers(CurrentFormat, Clues?.AnsweredAt ?? default, Clues?.Value.ToList(), lines));
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             var partial = file + ".partiel";
@@ -71,7 +73,7 @@ public sealed class ClueArchive(string file)
         public MapPosition From => new(X, Y);
     }
 
-    private sealed record SavedMap(int X, int Y, IReadOnlyList<int>? Clues)
+    private sealed record SavedMap(int X, int Y, int? Distance, IReadOnlyList<int>? Clues)
     {
         [System.Text.Json.Serialization.JsonIgnore]
         public MapPosition Position => new(X, Y);

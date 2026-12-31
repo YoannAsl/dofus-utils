@@ -166,8 +166,8 @@ public sealed class DofusDbClient(HttpClient http)
         try
         {
             var page = await FetchAsync<Page<HuntMapDto>>(Url("treasure-hunt", [("x", $"{from.X}"), ("y", $"{from.Y}"), ("direction", $"{(int)direction}"), ("$limit", $"{PageSize}"), ("lang", "fr")]), cancellation).ConfigureAwait(false);
-            var maps = page.Data.ConvertAll(map => new HuntMap(new(map.PosX, map.PosY), [.. map.Pois.Select(clue => clue.Id)]));
-            return maps.TrueForAll(map => from.MapsTo(map.Position, direction) is not null) ? maps : throw new HttpRequestException("DofusDB a répondu pour une autre direction.");
+            var maps = page.Data.Select(map => HuntMap.On(from, direction, new(map.PosX, map.PosY), map.Distance, [.. map.Pois.Select(clue => clue.Id)])).OfType<HuntMap>().ToList();
+            return page.Data.Count == 0 || HuntMap.AreTowards(maps, from, direction) ? maps : throw new HttpRequestException("DofusDB a répondu pour une autre direction.");
         }
         catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.NotFound)
         {
@@ -233,7 +233,7 @@ public sealed class DofusDbClient(HttpClient http)
 
     private sealed record ClueDto(int Id, NameDto? Name);
 
-    private sealed record HuntMapDto(int PosX, int PosY, [property: JsonRequired] List<ClueDto> Pois);
+    private sealed record HuntMapDto(int PosX, int PosY, int? Distance, [property: JsonRequired] List<ClueDto> Pois);
 
     private sealed record ItemTypeNameDto(NameDto? Name);
 

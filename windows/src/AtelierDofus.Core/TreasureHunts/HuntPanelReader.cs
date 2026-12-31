@@ -49,6 +49,6 @@ public static class HuntPanelReader
     {
         var panels = readings.Select(reading => reading.Panel!).ToList();
         if (!panels.TrueForAll(panels[0].HasSameLayoutAs)) return null;
-        return panels[0] with { Lines = [.. panels[0].Lines.Select((line, at) => line with { Readings = [.. panels.Select(panel => panel.Lines[at].Text).Distinct()], IsUnderWay = panels.Select(panel => panel.Lines[at].IsUnderWay).OrderDescending().First() })] };
+        return panels[0] with { Lines = [.. panels[0].Lines.Select((line, at) => line with { Readings = [.. panels.Select(panel => panel.Lines[at].Text).Distinct()], Status = panels.Select(panel => panel.Lines[at].Status).OrderDescending().First() })] };
     }
 }

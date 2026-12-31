@@ -143,6 +143,45 @@ public sealed class TreasureHuntTests : IDisposable
     }
 
     [Fact]
+    public async Task Follows_validated_clues_to_a_target_on_a_path_that_leaves_the_line()
+    {
+        dofusDb.Maps[(15, -63)] = ["Anneau d'or"];
+        dofusDb.Maps[(12, -63)] = ["Clef dorée"];
+        dofusDb.Maps[(12, -65)] = ["Menottes"];
+        dofusDb.Maps[(13, -65)] = ["Gravure de logo Ankama"];
+        await ShowAsync(HuntScreen.Fixture("five_validated"));
+
+        Assert.Equal(["/travel 13 -58"], clipboard);
+        Assert.Equal(("Cairn", false), (page.Heading, page.IsCorrecting));
+        Assert.StartsWith("7 cartes vers le bas · [13,-58]", page.Details);
+        Assert.Equal(["[15,-61]", "[15,-63]", "[12,-63]", "[12,-65]", "[13,-65]", "[13,-58]"], page.Lines.Select(line => line.PositionText));
+        Assert.Empty(Directory.Exists(data.Directory.UnknownHuntsFolder) ? Directory.GetFiles(data.Directory.UnknownHuntsFolder) : []);
+    }
+
+    [Fact]
+    public async Task Follows_validated_clues_before_hidden_ones()
+    {
+        dofusDb.Maps[(-33, -58)] = ["Anneau d'or"];
+        dofusDb.Maps[(-30, -58)] = ["Crâne de likrone"];
+        dofusDb.Maps[(-30, -61)] = ["Gravure de clef"];
+        await ShowAsync(HuntScreen.Fixture("two_validated"));
+        Assert.Equal(["/travel -30 -61"], clipboard);
+        Assert.False(page.IsCorrecting);
+    }
+
+    [Fact]
+    public async Task A_tooltip_over_the_panel_copies_nothing()
+    {
+        dofusDb.Maps[(-31, -56)] = ["Cadran solaire"];
+        dofusDb.Maps[(-31, -58)] = ["Anneau d'or"];
+        dofusDb.Maps[(-34, -58)] = ["Bouton de couture"];
+        await ShowAsync(HuntScreen.Fixture("tooltip_over_validated"));
+        Assert.Contains(events, seen => seen is WatchEvent.HuntRead);
+        Assert.Empty(clipboard);
+        Assert.Null(page.TravelCommand);
+    }
+
+    [Fact]
     public async Task A_marker_too_dark_to_tell_is_refused()
     {
         await ShowAsync(HuntScreen.Recoloured(HuntScreen.Fixture("first_clue_left"), 0, 0xFF6A6C78));
@@ -479,6 +518,83 @@ public sealed class TreasureHuntTests : IDisposable
     }
 
     [Fact]
+    public async Task Validating_keeps_the_positions_and_is_not_a_failed_attempt()
+    {
+        var panel = BridgePanel(found: 2);
+        await HandleAsync(BridgePanel(found: 1), new(23, -28));
+        await HandleAsync(panel, new(16, -26));
+        await HandleAsync(panel with { AttemptsLeft = 3, Lines = [.. panel.Lines.Select(line => line.IsFound ? Validated(line) : line)] }, new(16, -27));
+
+        Assert.Equal("Fer à cheval", page.Heading);
+        Assert.Equal(["[23,-28]", "[16,-26] · ta position, décalée", "[16,-30]"], page.Lines.Select(line => line.PositionText));
+        Assert.Equal((false, "/travel 16 -30"), (page.IsCorrecting, page.TravelCommand));
+        Assert.Single(clipboard, "/travel 16 -30");
+    }
+
+    [Fact]
+    public async Task An_attempt_that_leaves_a_clue_unconfirmed_has_failed()
+    {
+        var panel = BridgePanel(found: 2);
+        var tracker = new HuntTracker(NextStart());
+        tracker.Observe(BridgePanel(found: 1), new(23, -28));
+        tracker.Observe(panel, new(16, -26));
+        tracker.Observe(panel with { AttemptsLeft = 3, Lines = [Validated(panel.Lines[0]), .. panel.Lines.Skip(1)] }, null);
+        Assert.Equal(new HuntAdvice.AttemptFailed(3), (await tracker.AdviseAsync())!.Advice);
+
+        var validated = panel with { AttemptsLeft = 2, Lines = [Validated(panel.Lines[0]), Validated(panel.Lines[1]), panel.Lines[2]] };
+        tracker.Observe(validated, null);
+        Assert.IsType<HuntAdvice.GoTo>((await tracker.AdviseAsync())!.Advice);
+        tracker.Observe(validated with { Lines = [validated.Lines[0], validated.Lines[1] with { Status = null }, validated.Lines[2]] }, null);
+        tracker.Observe(validated with { AttemptsLeft = 1 }, null);
+        Assert.Equal(new HuntAdvice.AttemptFailed(1), (await tracker.AdviseAsync())!.Advice);
+    }
+
+    [Theory]
+    [InlineData(HuntMarker.Blue, HuntStatus.Validated, false)]
+    [InlineData(HuntMarker.Blue, null, true)]
+    [InlineData(HuntMarker.Blue, HuntStatus.UnderWay, true)]
+    [InlineData(HuntMarker.Yellow, HuntStatus.Validated, true)]
+    [InlineData(HuntMarker.OtherColour, HuntStatus.Validated, true)]
+    [InlineData(HuntMarker.Yellow, HuntStatus.UnderWay, false)]
+    public void Only_a_blue_marker_with_its_tag_is_validated(HuntMarker marker, HuntStatus? status, bool isUnusual) =>
+        Assert.Equal(isUnusual, new HuntLine(["Cairn"], HuntDirection.Down, marker, status).IsUnusual);
+
+    [Fact]
+    public async Task The_nearest_map_follows_the_path_of_DofusDB_and_stays_on_disk()
+    {
+        Assert.Equal(new("Clef dorée", new(13, -59), 6, null), await FromLogoAsync("Clef dorée"));
+        dofusDb.IsOffline = true;
+        Assert.Equal(new("Coquillage à pois", new(12, -57), 8, null), await FromLogoAsync("Coquillage à pois"));
+    }
+
+    [Fact]
+    public async Task A_map_that_is_not_ahead_is_never_the_target_and_does_not_lose_the_others()
+    {
+        dofusDb.Paths[(new(13, -65), HuntDirection.Down)] = [(13, -66, 1, ["Cairn"]), (13, -60, 5, ["Cairn", "Menottes"])];
+        Assert.Equal(new MapPosition(13, -60), (await FromLogoAsync("Menottes")).Position);
+        Assert.Null((await FromLogoAsync("Cairn")).Position);
+    }
+
+    [Fact]
+    public async Task An_answer_for_another_direction_is_refused()
+    {
+        dofusDb.Paths[(new(13, -65), HuntDirection.Down)] = [(13, -66, 1, ["Cairn"]), (18, -64, 5, ["Cairn"])];
+        await Assert.ThrowsAsync<System.Net.Http.HttpRequestException>(() => FromLogoAsync("Cairn"));
+    }
+
+    [Fact]
+    public async Task Answers_kept_without_distances_are_still_read()
+    {
+        await NextStart().FindNearestAsync(Cactus, new(19, -61), HuntDirection.Left);
+        var kept = File.ReadAllText(data.Directory.HuntCluesFile);
+        var older = System.Text.RegularExpressions.Regex.Replace(kept, "\"Distance\":\\d+,", "");
+        Assert.NotEqual(kept, older);
+        File.WriteAllText(data.Directory.HuntCluesFile, older);
+        dofusDb.IsOffline = true;
+        Assert.Equal(new("Cactus sans épines", new(15, -61), 4, null), await NextStart().FindNearestAsync(Cactus, new(19, -61), HuntDirection.Left));
+    }
+
+    [Fact]
     public async Task A_marker_taken_back_forgets_what_followed()
     {
         var creature = Line("Phorreur méfiant", HuntDirection.Left, HuntMarker.White);
@@ -503,7 +619,7 @@ public sealed class TreasureHuntTests : IDisposable
 
         dofusDb.IsOffline = true;
         var again = await dofusDb.Book(data.Directory.HuntCluesFile, clock).FindNearestAsync(Line("Pioche plantée", HuntDirection.Left, HuntMarker.White), new(19, -61), HuntDirection.Left);
-        Assert.Equal(new("Pioche plantée", new(16, -61), null), again);
+        Assert.Equal(new("Pioche plantée", new(16, -61), 3, null), again);
         Assert.Equal(2, dofusDb.Requests.Count);
     }
 
@@ -534,7 +650,7 @@ public sealed class TreasureHuntTests : IDisposable
 
         dofusDb.IsOffline = false;
         dofusDb.Maps[(17, -61)] = ["Cactus sans épines"];
-        Assert.Equal(new("Cactus sans épines", new(17, -61), null), await NextStart().FindNearestAsync(Cactus, new(19, -61), HuntDirection.Left));
+        Assert.Equal(new("Cactus sans épines", new(17, -61), 2, null), await NextStart().FindNearestAsync(Cactus, new(19, -61), HuntDirection.Left));
     }
 
     [Fact]
@@ -643,6 +759,10 @@ public sealed class TreasureHuntTests : IDisposable
         page.Handle(new WatchEvent.HuntRead(new(default, panel, null), player, null));
         return SettleAsync();
     }
+
+    private Task<ClueAnswer> FromLogoAsync(string clue) => NextStart().FindNearestAsync(Line(clue, HuntDirection.Down, HuntMarker.White), new(13, -65), HuntDirection.Down);
+
+    private static HuntLine Validated(HuntLine line) => line with { Marker = HuntMarker.Blue, Status = HuntStatus.Validated };
 
     private static HuntLine Cactus => Line("Cactus sans épines", HuntDirection.Left, HuntMarker.White);
 
