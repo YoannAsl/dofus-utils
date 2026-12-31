@@ -138,7 +138,9 @@ public sealed class HuntTracker(ClueBook book)
             : new HuntAdvice.NoAnswer();
 
     private static bool JustConfirmsAll(HuntPanel before, HuntPanel now) =>
-        now.Lines.Where(line => line.IsFound).All(line => line.IsValidated) && now.Lines.Count(line => line.IsValidated) > before.Lines.Count(line => line.Marker == HuntMarker.Blue);
+        now.Lines.Count(line => line.IsFound) >= before.Lines.Count(line => line.IsFound)
+        && now.Lines.Where(line => line.IsFound).All(line => line.Marker == HuntMarker.Blue)
+        && now.Lines.Count(line => line.Marker == HuntMarker.Blue) > before.Lines.Count(line => line.Marker == HuntMarker.Blue);
 
     private bool IsDoubtful((int Index, HuntLine Item) line) => line.Item.IsUnusual && !typed.Keys.Any(corrected => corrected >= line.Index);
 

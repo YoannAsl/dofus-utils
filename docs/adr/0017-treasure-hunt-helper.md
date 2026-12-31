@@ -24,7 +24,7 @@ A legendary hunt gives a start, an arrow and a clue. The player looks the clue u
 - The path can leave the line, for example over a bridge in Pandala: from [23,-28] to the left, a Phorreur was at [16,-26]. When DofusDB does not know the found clue, the player's map at the click is also used off the line, if it is ahead in the direction of the arrow and not farther aside than ahead. For the rest of the step, or until a later position is typed, the app shows that position and says that the start is off the line, so that a wrong one can be corrected.
 - When the app has to ask for a position, it offers the last one it saw for the player, but only for the last found clue and never a position seen before that clue was found. After a late start, a map off the line is only offered, never used without a click.
 - A typed position needs a second confirmation only if it breaks the same limit.
-- After a failed attempt or with an unknown marker, nothing is copied until a position is corrected. An attempt that is used up while every found clue becomes validated has not failed.
+- After a failed attempt or with an unknown marker, nothing is copied until a position is corrected. An attempt that is used up while every found marker turns blue has not failed, unless a found clue was taken back.
 
 ### Clipboard
 

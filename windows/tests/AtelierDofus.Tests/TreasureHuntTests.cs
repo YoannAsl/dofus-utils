@@ -532,6 +532,30 @@ public sealed class TreasureHuntTests : IDisposable
     }
 
     [Fact]
+    public async Task A_validation_that_takes_a_clue_back_has_failed()
+    {
+        await HandleAsync(ThreeFound, new(16, -30));
+        clipboard.Clear();
+        await HandleAsync(ThreeFound with { AttemptsLeft = 3, Lines = [Validated(ThreeFound.Lines[0]), Validated(ThreeFound.Lines[1]), ThreeFound.Lines[2] with { Marker = HuntMarker.White }] }, new(16, -30));
+        Assert.Equal("Essai raté", page.Heading);
+        Assert.Empty(clipboard);
+    }
+
+    [Fact]
+    public async Task A_tag_missed_after_a_validation_is_not_a_failed_attempt()
+    {
+        await HandleAsync(ThreeFound, new(16, -30));
+        clipboard.Clear();
+        var validated = ThreeFound with { AttemptsLeft = 3, Lines = [.. ThreeFound.Lines.Select(line => line.IsFound ? Validated(line) : line)] };
+        await HandleAsync(validated with { Lines = [validated.Lines[0], validated.Lines[1] with { Status = null }, .. validated.Lines.Skip(2)] }, new(16, -30));
+        Assert.Equal("Repère non reconnu", page.Heading);
+        Assert.Empty(clipboard);
+
+        await HandleAsync(validated, new(16, -30));
+        Assert.Equal(("Pioche plantée", "/travel 14 -30"), (page.Heading, page.TravelCommand));
+    }
+
+    [Fact]
     public async Task An_attempt_that_leaves_a_clue_unconfirmed_has_failed()
     {
         var panel = BridgePanel(found: 2);
@@ -743,6 +767,19 @@ public sealed class TreasureHuntTests : IDisposable
             lock (pauses) pauses.Enqueue(pause);
             return pause.Task;
         });
+    }
+
+    private HuntPanel ThreeFound
+    {
+        get
+        {
+            dofusDb.Maps[(20, -28)] = ["Gravure de clef"];
+            dofusDb.Maps[(14, -30)] = ["Pioche plantée"];
+            dofusDb.Maps[(20, -30)] = ["Fer à cheval"];
+            dofusDb.Maps[(23, -28)] = ["Cactus sans épines"];
+            HuntLine Found(string name, HuntDirection direction) => Line(name, direction, HuntMarker.Yellow);
+            return new(3, 5, new(28, -28), [Found("Cactus sans épines", HuntDirection.Left), Found("Gravure de clef", HuntDirection.Left), Found("Fer à cheval", HuntDirection.Up), Line("Pioche plantée", HuntDirection.Left, HuntMarker.White)], 4);
+        }
     }
 
     private HuntPanel BridgePanel(int found)
