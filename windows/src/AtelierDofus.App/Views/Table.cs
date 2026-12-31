@@ -89,6 +89,22 @@ public static class Table
         var givenWidths = new Dictionary<DataGridColumn, double>(usualWidths);
         FitColumns(grid, usualWidths, givenWidths);
         grid.SizeChanged += (_, _) => FitColumns(grid, usualWidths, givenWidths);
+        KeepDraggedWidths(grid, usualWidths.Keys);
+    }
+
+    private static void KeepDraggedWidths(DataGrid grid, IReadOnlyCollection<DataGridColumn> columns)
+    {
+        var before = new Dictionary<DataGridColumn, double>();
+        grid.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler((_, _) =>
+        {
+            before.Clear();
+            foreach (var column in columns.Where(column => column.Width.IsAbsolute)) before[column] = column.Width.DisplayValue;
+        }), handledEventsToo: true);
+        grid.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, _) =>
+        {
+            var dragged = before.Where(column => column.Key.Width.IsAbsolute && Math.Abs(column.Key.Width.DisplayValue - column.Value) > 0.5).Select(column => (column.Key, column.Key.Width.DisplayValue)).ToList();
+            foreach (var (column, width) in dragged) column.Width = width;
+        }), handledEventsToo: true);
     }
 
     private static void FitColumns(DataGrid grid, Dictionary<DataGridColumn, double> usualWidths, Dictionary<DataGridColumn, double> givenWidths)

@@ -396,15 +396,15 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
         return new(index, line.Direction, line.Name, line.Position is { } position ? $"{position}{note}" : missing, isCurrent, line.IsFound && progress.Advice is not HuntAdvice.AllFound, line.Position);
     }
 
-    private static string AsideStart(bool isAside, MapPosition? from) => isAside ? $"\nDépart décalé : ta position {from}, à vérifier." : "";
+    private static string AboutAsideStart(MapPosition? start) => start is { } position ? $"\nDépart décalé : ta position {position}, à vérifier." : "";
 
     private static string Describe(HuntAdvice.GoTo target) =>
-        $"{target.Distance} {French.Plural(target.Distance, "carte")} {target.Direction.Towards()} · {target.Target}{(target.IsAssumed ? $"\nDépart supposé : ta position {target.From}, à vérifier." : "")}{AsideStart(target.IsStartAside, target.From)}{(target.OutdatedSince is { } date ? $"\nDofusDB ne répond pas : sa réponse du {date.ToLocalTime().ToString("dd/MM/yyyy", French.Culture)} est utilisée." : "")}";
+        $"{target.Distance} {French.Plural(target.Distance, "carte")} {target.Direction.Towards()} · {target.Target}{(target.IsAssumed ? $"\nDépart supposé : ta position {target.From}, à vérifier." : "")}{AboutAsideStart(target.AsideStart)}{(target.OutdatedSince is { } date ? $"\nDofusDB ne répond pas : sa réponse du {date.ToLocalTime().ToString("dd/MM/yyyy", French.Culture)} est utilisée." : "")}";
 
     private static HuntNotice Explain(HuntAdvice advice) => advice switch
     {
-        HuntAdvice.LookAround { IsCreature: true } creature => new(creature.Clue, $"Avance {creature.Direction.Towards()}{(creature.From is { } start ? $" depuis {start}" : "")}, carte par carte. Clique sur son repère dès que tu le vois.{AsideStart(creature.IsStartAside, creature.From)}"),
-        HuntAdvice.LookAround clue => new(clue.Clue, $"Absent de DofusDB dans cette direction. À chercher {clue.Direction.Towards()} depuis {clue.From}.{AsideStart(clue.IsStartAside, clue.From)}"),
+        HuntAdvice.LookAround { IsCreature: true } creature => new(creature.Clue, $"Avance {creature.Direction.Towards()}{(creature.From is { } start ? $" depuis {start}" : "")}, carte par carte. Clique sur son repère dès que tu le vois.{AboutAsideStart(creature.AsideStart)}"),
+        HuntAdvice.LookAround clue => new(clue.Clue, $"Absent de DofusDB dans cette direction. À chercher {clue.Direction.Towards()} depuis {clue.From}.{AboutAsideStart(clue.AsideStart)}"),
         HuntAdvice.PositionNeeded { Expected: { } expected, Player: { } player } needed => new("Position à confirmer", $"« {needed.Clue} » : DofusDB donne {expected}, tu étais en {player}. Choisis dans Atelier Dofus."),
         HuntAdvice.PositionNeeded needed => new("Position à indiquer", $"« {needed.Clue} » est trouvé, mais sa position n’est pas connue. Indique-la dans Atelier Dofus."),
         HuntAdvice.ArrowUnread arrow => new(arrow.Clue, "Sa flèche n’a pas été reconnue. Rien n’est copié."),

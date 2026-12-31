@@ -225,7 +225,7 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <DockPanel Margin="0,5">
+                                                    <DockPanel Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Margin="0,5" HorizontalAlignment="Left">
                                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                                                             <Button Margin="12,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Remis en vente · {0}'}" Command="{Binding DataContext.PutBackOnSaleCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Remis en vente" />
                                                             <Button VerticalAlignment="Center" AutomationProperties.Name="{Binding Name, StringFormat='Ignorer · {0}'}" Command="{Binding DataContext.IgnoreUnsoldCommand, ElementName=Page}" CommandParameter="{Binding}" Content="Ignorer" />

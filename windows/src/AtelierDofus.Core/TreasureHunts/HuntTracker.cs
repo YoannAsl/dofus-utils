@@ -17,9 +17,9 @@ public sealed record TrackedLine(string Name, HuntDirection? Direction, bool IsF
 
 public abstract record HuntAdvice
 {
-    public sealed record GoTo(string Clue, HuntDirection Direction, MapPosition From, MapPosition Target, int Distance, bool IsAssumed, bool IsStartAside, DateTimeOffset? OutdatedSince) : HuntAdvice;
+    public sealed record GoTo(string Clue, HuntDirection Direction, MapPosition From, MapPosition Target, int Distance, bool IsAssumed, MapPosition? AsideStart, DateTimeOffset? OutdatedSince) : HuntAdvice;
 
-    public sealed record LookAround(string Clue, HuntDirection Direction, MapPosition? From, bool IsCreature, bool IsStartAside = false) : HuntAdvice;
+    public sealed record LookAround(string Clue, HuntDirection Direction, MapPosition? From, bool IsCreature, MapPosition? AsideStart = null) : HuntAdvice;
 
     public sealed record PositionNeeded(int Line, string Clue, MapPosition? Expected, MapPosition? Player) : HuntAdvice;
 
@@ -58,7 +58,6 @@ public sealed class HuntTracker(ClueBook book)
             StartOver(seen, player);
             return;
         }
-        lastSeen = player ?? lastSeen;
         for (var line = 0; line < Math.Max(before.Lines.Count, seen.Lines.Count); line++)
         {
             if (line >= seen.Lines.Count || line < before.Lines.Count && (!IsSameClue(before.Lines[line], seen.Lines[line]) || before.Lines[line].IsFound && !seen.Lines[line].IsFound))
@@ -67,7 +66,9 @@ public sealed class HuntTracker(ClueBook book)
                 break;
             }
         }
-        if (before.CurrentLine is { } current && current < seen.Lines.Count && seen.Lines[current].IsFound && player is { } position) seenWhenFound[current] = position;
+        var found = before.CurrentLine is { } current && current < seen.Lines.Count && seen.Lines[current].IsFound ? current : (int?)null;
+        if (found is { } justFound && player is { } position) seenWhenFound[justFound] = position;
+        lastSeen = found is null ? player ?? lastSeen : player;
         hasFailed |= seen.AttemptsLeft < before.AttemptsLeft;
         panel = seen;
     }
@@ -80,7 +81,10 @@ public sealed class HuntTracker(ClueBook book)
     }
 
     public MapPosition? PlayerAround(int line) =>
-        seenWhenFound.TryGetValue(line, out var clicked) ? clicked : assumed.TryGetValue(line, out var atStart) ? atStart : lastSeen;
+        seenWhenFound.TryGetValue(line, out var clicked) ? clicked
+        : assumed.TryGetValue(line, out var atStart) ? atStart
+        : line == panel?.Lines.Index().LastOrDefault(tracked => tracked.Item.IsFound, (-1, null!)).Index ? lastSeen
+        : null;
 
     public async Task<HuntProgress?> AdviseAsync(CancellationToken cancellation = default)
     {
@@ -117,15 +121,15 @@ public sealed class HuntTracker(ClueBook book)
         if (await SolveAsync(seen, lines, current, cancellation) is { } needed) return needed;
         var from = current == 0 ? seen.Start : lines[current - 1].Position!.Value;
         var isAssumed = lines.Take(current).Any(line => line.Source == PositionSource.Assumed);
-        var isStartAside = current > 0 && lines[current - 1].Source == PositionSource.PlayerAside;
+        var asideStart = lines.Take(current).Reverse().TakeWhile(line => line.Source != PositionSource.Typed).FirstOrDefault(line => line.Source == PositionSource.PlayerAside)?.Position;
         if (seen.Lines[current].Direction is not { } direction) return new HuntAdvice.ArrowUnread(lines[current].Name);
-        if (IsCreature(seen.Lines[current])) return new HuntAdvice.LookAround(lines[current].Name, direction, from, IsCreature: true, isStartAside);
+        if (IsCreature(seen.Lines[current])) return new HuntAdvice.LookAround(lines[current].Name, direction, from, IsCreature: true, asideStart);
 
         lines[current] = await FindAsync(lines[current], seen.Lines[current], from, cancellation);
         var name = lines[current].Name;
-        if (lines[current].Position is not { } position) return new HuntAdvice.LookAround(name, direction, from, IsCreature: false, isStartAside);
+        if (lines[current].Position is not { } position) return new HuntAdvice.LookAround(name, direction, from, IsCreature: false, asideStart);
         var outdated = lines.Take(current + 1).Min(line => line.OutdatedSince);
-        return new HuntAdvice.GoTo(name, direction, from, position, from.MapsTo(position, direction)!.Value, isAssumed, isStartAside, outdated);
+        return new HuntAdvice.GoTo(name, direction, from, position, from.MapsTo(position, direction)!.Value, isAssumed, asideStart, outdated);
     }
 
     private static HuntAdvice WithoutDofusDb(HuntPanel seen, List<TrackedLine> lines) =>

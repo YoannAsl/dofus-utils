@@ -233,7 +233,7 @@ public sealed class TreasureHuntTests : IDisposable
         tracker.Observe(new(1, 5, new(0, 0), [creature with { Marker = HuntMarker.Yellow }, creature], 4), player);
 
         var advice = (await tracker.AdviseAsync())!.Advice;
-        if (isUsed) Assert.Equal((player, true), advice is HuntAdvice.LookAround next ? (next.From, next.IsStartAside) : default);
+        if (isUsed) Assert.Equal((player, player), advice is HuntAdvice.LookAround next ? (next.From, next.AsideStart) : default);
         else Assert.Equal(new HuntAdvice.PositionNeeded(0, "Phorreur méfiant", null, player), advice);
     }
 
@@ -253,12 +253,46 @@ public sealed class TreasureHuntTests : IDisposable
     }
 
     [Fact]
-    public async Task Offers_the_last_position_seen_when_the_last_reading_had_none()
+    public async Task Never_offers_the_position_of_an_earlier_clue()
     {
-        await HandleAsync(BridgePanel(found: 1), new(20, -28));
+        await HandleAsync(BridgePanel(found: 1), new(23, -28));
         await HandleAsync(BridgePanel(found: 2), null);
-        Assert.Equal(["[20,-28]"], page.SuggestedPositions);
-        Assert.Contains("[20,-28]", page.Details);
+        Assert.Equal("Où était « Phorreur méfiant » ?", page.Heading);
+        Assert.Empty(page.SuggestedPositions);
+        Assert.DoesNotContain("[23,-28]", page.Details);
+    }
+
+    [Fact]
+    public async Task After_a_late_start_only_the_last_found_creature_gets_the_players_position()
+    {
+        var creature = Line("Phorreur méfiant", HuntDirection.Left, HuntMarker.Yellow);
+        await HandleAsync(new(3, 5, new(28, -28), [creature, creature, Line("Fer à cheval", HuntDirection.Up, HuntMarker.White)], 4), new(16, -26));
+        Assert.Empty(page.SuggestedPositions);
+        page.CorrectCommand.Execute(page.Lines[0]);
+        Assert.Empty(page.SuggestedPositions);
+
+        page.CorrectionText = "23,-28";
+        page.UsePositionCommand.Execute(null);
+        await SettleAsync();
+        Assert.Equal(["[16,-26]"], page.SuggestedPositions);
+    }
+
+    [Fact]
+    public async Task The_warning_about_an_off_line_start_stays_until_a_correction()
+    {
+        dofusDb.Maps[(14, -30)] = ["Pioche plantée"];
+        var panel = BridgePanel(found: 2);
+        await HandleAsync(BridgePanel(found: 1), new(23, -28));
+        await HandleAsync(panel, new(16, -26));
+        await HandleAsync(panel with { Lines = [.. panel.Lines.Take(2), panel.Lines[2] with { Marker = HuntMarker.Yellow }, Line("Pioche plantée", HuntDirection.Left, HuntMarker.White)] }, new(16, -30));
+        Assert.Equal("/travel 14 -30", clipboard[^1]);
+        Assert.Contains("Départ décalé : ta position [16,-26]", page.Details);
+        Assert.Contains("Départ décalé : ta position [16,-26]", notices[^1].Details);
+
+        page.CorrectCommand.Execute(page.Lines[2]);
+        page.UsePositionCommand.Execute(null);
+        await SettleAsync();
+        Assert.DoesNotContain("décalé", page.Details);
     }
 
     [Fact]

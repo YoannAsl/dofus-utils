@@ -329,6 +329,33 @@ public sealed class TrackingTests : IDisposable
         }
     });
 
+    [Theory]
+    [InlineData(820)]
+    [InlineData(1500)]
+    [InlineData(1700)]
+    public void Opening_a_form_keeps_the_buttons_of_the_folded_lists_in_view(int width) => AppThread.Run(() =>
+    {
+        history.Record([.. Enumerable.Range(0, 60).Select(id => new ListedSale("2026-12-01T09:00", "2026-12-01T09:00:00.000Z", 100 + id, $"Anneau {id}{string.Concat(Enumerable.Repeat(" long", id % 7 * 12))}", null, 1, 3954, SaleState.Unsold))], "0", "9", "Alba");
+        log.Save(ACraft("a", 500));
+        sales.Handle([.. Enumerable.Range(0, 12).Select(hour => Seen($"2026-11-01T{hour + 10}:00", 3000 + hour))], showsWholeList: true);
+        (page.ShowsUnsold, page.ShowsWaitingSales) = (true, true);
+        var shown = new TrackingPage { DataContext = page };
+        using var window = new HwndSource(new HwndSourceParameters("test", width, 880) { WindowStyle = 0 }) { RootVisual = shown };
+        AppThread.LetBindingsUpdate();
+
+        page.Kind = EntryKind.Sale;
+        AppThread.LetBindingsUpdate();
+        shown.UpdateLayout();
+        Assert.All(new[] { "Unsold", "WaitingSales" }, name =>
+        {
+            var list = (ItemsControl)shown.FindName(name);
+            var card = VisualSearch.AllIn<CardColumns>(shown).Single().Children.OfType<Border>().Single(border => border.IsAncestorOf(list));
+            var ends = VisualSearch.AllIn<Button>(list).Where(button => button.Content is "Ignorer").Select(button => button.TranslatePoint(new(button.ActualWidth, 0), card).X).ToList();
+            Assert.NotEmpty(ends);
+            Assert.InRange(ends.Max(), 0, card.ActualWidth);
+        });
+    });
+
     [Fact]
     public void Explains_what_is_missing_and_saves_nothing()
     {

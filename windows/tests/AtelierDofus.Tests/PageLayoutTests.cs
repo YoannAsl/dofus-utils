@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
 using AtelierDofus.App.Views;
 
 namespace AtelierDofus.Tests;
@@ -67,6 +69,37 @@ public sealed class PageLayoutTests
         Show(table, 900);
         Assert.Equal(150, price.Width.Value);
         Assert.Equal(300, resized.Width.Value);
+    });
+
+    [Theory]
+    [InlineData(-100, "Type", 100)]
+    [InlineData(150, "Prix", -100)]
+    public void Columns_resized_from_the_edge_of_the_name_column_keep_their_width(double move, string resized, double change) => AppThread.Run(() =>
+    {
+        var name = Column("Objet", new(1, DataGridLengthUnitType.Star));
+        var actions = Column("", new(110));
+        var table = new DataGrid { Columns = { name, Column("Type", new(150)), Column("Prix", new(150)), actions } };
+        Table.SetAlignsNumbers(table, true);
+        using var window = new HwndSource(new HwndSourceParameters("test", 1240, 700) { WindowStyle = 0 }) { RootVisual = new Border { Child = table } };
+        AppThread.LetBindingsUpdate();
+
+        var column = table.Columns.Single(column => (string)column.Header == resized);
+        var expected = column.ActualWidth + change;
+        var header = VisualSearch.AllIn<DataGridColumnHeader>(table).Single(header => header.Column == name);
+        var edge = (Thumb)header.Template.FindName("PART_RightHeaderGripper", header);
+        edge.RaiseEvent(new DragStartedEventArgs(0, 0));
+        edge.RaiseEvent(new DragDeltaEventArgs(move, 0));
+        edge.RaiseEvent(new DragCompletedEventArgs(move, 0, false));
+        Assert.Equal(expected, column.ActualWidth, 1.0);
+
+        foreach (var width in new[] { 1300, 900, 1900 })
+        {
+            table.Width = width;
+            AppThread.LetBindingsUpdate();
+            Assert.Equal(expected, column.ActualWidth, 1.0);
+            Assert.Equal(110, actions.ActualWidth, 1.0);
+        }
+        Assert.True(name.Width.IsStar);
     });
 
     private static DataGridTextColumn Column(string header, DataGridLength width) => new() { Header = header, Width = width, MinWidth = 60 };
