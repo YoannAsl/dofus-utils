@@ -17,10 +17,18 @@ public enum HuntMarker
 {
     White,
     Yellow,
+    Blue,
     OtherColour,
 }
 
-public sealed record HuntLine(IReadOnlyList<string> Readings, HuntDirection? Direction, HuntMarker Marker, bool? IsUnderWay = null)
+public enum HuntStatus
+{
+    Unknown,
+    Validated,
+    UnderWay,
+}
+
+public sealed record HuntLine(IReadOnlyList<string> Readings, HuntDirection? Direction, HuntMarker Marker, HuntStatus? Status = null)
 {
     private const int LettersThatMayDiffer = 1;
 
@@ -28,7 +36,9 @@ public sealed record HuntLine(IReadOnlyList<string> Readings, HuntDirection? Dir
 
     public bool IsFound => Marker != HuntMarker.White;
 
-    public bool IsUnusual => IsUnderWay == false || Marker == HuntMarker.OtherColour;
+    public bool IsValidated => (Marker, Status) == (HuntMarker.Blue, HuntStatus.Validated);
+
+    public bool IsUnusual => !IsValidated && (Status is HuntStatus.Unknown or HuntStatus.Validated || Marker is HuntMarker.Blue or HuntMarker.OtherColour);
 
     public bool HasSameNameAs(HuntLine other) =>
         Readings.Any(mine => other.Readings.Any(theirs => EditDistance.Between(ItemNameIndex.KeyOf(mine), ItemNameIndex.KeyOf(theirs)) <= LettersThatMayDiffer));

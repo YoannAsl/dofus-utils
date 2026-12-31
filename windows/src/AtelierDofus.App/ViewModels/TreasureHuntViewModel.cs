@@ -245,7 +245,7 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
         var asked = found.Advice switch
         {
             HuntAdvice.PositionNeeded needed => (needed.Line, needed.Clue, Suggestions: new[] { needed.Player, needed.Expected }),
-            HuntAdvice.StateUnknown state => (state.Line, state.Clue, []),
+            HuntAdvice.StateUnknown state => (state.Line, state.Clue, [tracker.PlayerAround(state.Line)]),
             _ => ((int Line, string Clue, MapPosition?[] Suggestions)?)null,
         };
         if (isKept) CorrectionLabel = asked?.Line == correction!.Line ? null : CorrectionName;
@@ -297,7 +297,7 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void Correct(HuntLineViewModel line)
     {
-        AskPosition(line.Index, line.Name, isByHand: true);
+        AskPosition(line.Index, line.Name, isByHand: true, line.Position is null ? tracker.PlayerAround(line.Index) : null);
         CorrectionText = line.Position is { } position ? $"{position.X},{position.Y}" : "";
     }
 
@@ -340,7 +340,7 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
     {
         if (progress is not { } shown || shown.Lines[line].Direction is not { } direction) return null;
         var from = line == 0 ? shown.Panel.Start : shown.Lines[line - 1].Position;
-        return from is not { } start || start.MapsTo(position, direction) is not null ? null : $"{position} n’est pas {direction.From(start)}.";
+        return from is not { } start || start.IsMostlyTowards(position, direction) ? null : $"{position} n’est pas {direction.From(start)}.";
     }
 
     private void AskPosition(int line, string clue, bool isByHand, params MapPosition?[] suggestions)
@@ -387,6 +387,7 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
         var note = line.Source switch
         {
             PositionSource.Player => " · ta position",
+            PositionSource.PlayerAside => " · ta position, décalée",
             PositionSource.Assumed => " · supposée",
             PositionSource.Typed => " · indiquée",
             _ => "",
@@ -395,13 +396,15 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
         return new(index, line.Direction, line.Name, line.Position is { } position ? $"{position}{note}" : missing, isCurrent, line.IsFound && progress.Advice is not HuntAdvice.AllFound, line.Position);
     }
 
+    private static string AboutAsideStart(MapPosition? start) => start is { } position ? $"\nDépart décalé : ta position {position}, à vérifier." : "";
+
     private static string Describe(HuntAdvice.GoTo target) =>
-        $"{target.Distance} {French.Plural(target.Distance, "carte")} {target.Direction.Towards()} · {target.Target}{(target.IsAssumed ? $"\nDépart supposé : ta position {target.From}, à vérifier." : "")}{(target.OutdatedSince is { } date ? $"\nDofusDB ne répond pas : sa réponse du {date.ToLocalTime().ToString("dd/MM/yyyy", French.Culture)} est utilisée." : "")}";
+        $"{target.Distance} {French.Plural(target.Distance, "carte")} {target.Direction.Towards()} · {target.Target}{(target.IsAssumed ? $"\nDépart supposé : ta position {target.From}, à vérifier." : "")}{AboutAsideStart(target.AsideStart)}{(target.OutdatedSince is { } date ? $"\nDofusDB ne répond pas : sa réponse du {date.ToLocalTime().ToString("dd/MM/yyyy", French.Culture)} est utilisée." : "")}";
 
     private static HuntNotice Explain(HuntAdvice advice) => advice switch
     {
-        HuntAdvice.LookAround { IsCreature: true } creature => new(creature.Clue, $"Avance {creature.Direction.Towards()}{(creature.From is { } start ? $" depuis {start}" : "")}, carte par carte. Clique sur son repère dès que tu le vois."),
-        HuntAdvice.LookAround clue => new(clue.Clue, $"Absent de DofusDB dans cette direction. À chercher {clue.Direction.Towards()} depuis {clue.From}."),
+        HuntAdvice.LookAround { IsCreature: true } creature => new(creature.Clue, $"Avance {creature.Direction.Towards()}{(creature.From is { } start ? $" depuis {start}" : "")}, carte par carte. Clique sur son repère dès que tu le vois.{AboutAsideStart(creature.AsideStart)}"),
+        HuntAdvice.LookAround clue => new(clue.Clue, $"Absent de DofusDB dans cette direction. À chercher {clue.Direction.Towards()} depuis {clue.From}.{AboutAsideStart(clue.AsideStart)}"),
         HuntAdvice.PositionNeeded { Expected: { } expected, Player: { } player } needed => new("Position à confirmer", $"« {needed.Clue} » : DofusDB donne {expected}, tu étais en {player}. Choisis dans Atelier Dofus."),
         HuntAdvice.PositionNeeded needed => new("Position à indiquer", $"« {needed.Clue} » est trouvé, mais sa position n’est pas connue. Indique-la dans Atelier Dofus."),
         HuntAdvice.ArrowUnread arrow => new(arrow.Clue, "Sa flèche n’a pas été reconnue. Rien n’est copié."),
@@ -415,7 +418,7 @@ public sealed partial class TreasureHuntViewModel : ObservableObject, IDisposabl
     private static (string Heading, string Details)? OnPage(HuntAdvice advice) => advice switch
     {
         HuntAdvice.PositionNeeded { Expected: { } expected, Player: { } player } needed => ($"Où était « {needed.Clue} » ?", $"DofusDB donne {expected}, tu étais en {player}."),
-        HuntAdvice.PositionNeeded needed => ($"Où était « {needed.Clue} » ?", "Sa position sert de départ à l’indice suivant."),
+        HuntAdvice.PositionNeeded needed => ($"Où était « {needed.Clue} » ?", $"Sa position sert de départ à l’indice suivant.{(needed.Player is { } player ? $" Ta dernière position vue : {player}." : "")}"),
         HuntAdvice.StateUnknown state => ("Repère non reconnu", $"Si « {state.Clue} » est trouvé, indique sa position."),
         HuntAdvice.AttemptFailed failed => ("Essai raté", $"{AttemptsLeft(failed)} Corrige la position fausse pour reprendre les copies."),
         _ => null,

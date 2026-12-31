@@ -127,7 +127,7 @@ internal static class HuntScreen
 
 internal sealed class FakeHuntDb : HttpMessageHandler
 {
-    private static readonly string[] Clues = ["Cactus sans épines", "Fer à cheval", "Pioche plantée", "Anneau d'or", "Gravure de tofu", "Gravure de crâne", "Crâne de likrone", "Crâne de likrone dans la glace"];
+    private static readonly string[] Clues = ["Cactus sans épines", "Fer à cheval", "Pioche plantée", "Anneau d'or", "Gravure de tofu", "Gravure de crâne", "Crâne de likrone", "Crâne de likrone dans la glace", "Clef dorée", "Menottes", "Gravure de logo Ankama", "Cairn", "Coquillage à pois", "Gravure de clef", "Rocher crâne", "Obélisque enfoui", "Arbre à épines", "Gravure d'aile", "Squelette d'Ouginak pendu", "Cadran solaire", "Bouton de couture"];
 
     private readonly Dictionary<(int X, int Y), string[]> maps = new()
     {
@@ -147,6 +147,21 @@ internal sealed class FakeHuntDb : HttpMessageHandler
 
     public Dictionary<(int X, int Y), string[]> Maps => maps;
 
+    public Dictionary<(MapPosition From, HuntDirection Direction), (int X, int Y, int Distance, string[] Clues)[]> Paths { get; } = new()
+    {
+        [(new(13, -65), HuntDirection.Down)] =
+        [
+            (13, -59, 6, ["Rocher crâne", "Clef dorée", "Fer à cheval"]),
+            (13, -60, 5, ["Anneau d'or", "Fer à cheval", "Obélisque enfoui"]),
+            (13, -58, 7, ["Arbre à épines", "Cairn", "Clef dorée"]),
+            (12, -57, 8, ["Clef dorée", "Coquillage à pois"]),
+            (13, -63, 2, ["Arbre à épines", "Fer à cheval", "Gravure d'aile"]),
+            (13, -61, 4, ["Anneau d'or", "Fer à cheval"]),
+            (13, -64, 1, ["Squelette d'Ouginak pendu", "Fer à cheval", "Pioche plantée"]),
+            (13, -62, 3, ["Anneau d'or", "Fer à cheval", "Menottes"]),
+        ],
+    };
+
     public ClueBook Book(string file, TimeProvider clock) => new(new DofusDbClient(new HttpClient(this)), new(file), clock);
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -158,6 +173,7 @@ internal sealed class FakeHuntDb : HttpMessageHandler
 
         var from = new MapPosition(int.Parse(query["x"]!), int.Parse(query["y"]!));
         var direction = (HuntDirection)int.Parse(query["direction"]!);
+        if (Paths.TryGetValue((from, direction), out var path)) return Reply(new { data = path.Select(map => new { posX = map.X, posY = map.Y, distance = map.Distance, pois = map.Clues.Select(clue => new { id = IdOf(clue), name = new { fr = clue } }) }), total = path.Length });
         var found = maps.Select(map => (map.Key, map.Value, Distance: from.MapsTo(new(map.Key.X, map.Key.Y), direction))).Where(map => map.Distance <= 10).OrderByDescending(map => map.Distance).ToList();
         if (found.Count == 0) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
         return Reply(new { data = found.Select(map => new { posX = map.Key.X, posY = map.Key.Y, distance = map.Distance, pois = map.Value.Select(clue => new { id = IdOf(clue), name = new { fr = clue } }) }), total = found.Count });

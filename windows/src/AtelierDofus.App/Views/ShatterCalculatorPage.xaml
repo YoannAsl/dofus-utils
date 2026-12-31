@@ -22,52 +22,75 @@
                         <views:ItemPicker x:Name="Search" DataContext="{Binding Picker}" Placeholder="Bottes Lunaires, Gelano…" />
                     </DockPanel>
                     <TextBlock Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Status}" Visibility="{Binding Status, Converter={StaticResource VisibleWhenPresent}}" />
-                    <WrapPanel Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
-                        <views:ItemNameLink MaxWidth="350" Margin="0,16,24,0" VerticalAlignment="Bottom" FontWeight="SemiBold" IconSize="40" Item="{Binding Item}" Note="{Binding ItemText}" />
-                        <StackPanel Margin="0,16,0,0" Orientation="Horizontal">
-                            <StackPanel Width="120" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Coefficient (%)" />
-                                <Grid>
-                                    <TextBox AutomationProperties.HelpText="{Binding CoefficientProblem}" AutomationProperties.Name="Coefficient (%)" Text="{Binding CoefficientText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding CoefficientProblem}" views:OnLeave.Command="{Binding RememberCoefficientCommand}" />
-                                    <Border BorderBrush="{DynamicResource SystemFillColorCriticalBrush}" BorderThickness="1.5" CornerRadius="4" IsHitTestVisible="False" Visibility="{Binding CoefficientProblem, Converter={StaticResource VisibleWhenPresent}}" />
-                                </Grid>
+                    <DockPanel>
+                        <WrapPanel Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
+                            <WrapPanel.Style>
+                                <Style TargetType="WrapPanel">
+                                    <Setter Property="DockPanel.Dock" Value="Top" />
+                                    <Style.Triggers>
+                                        <Trigger Property="views:PagePanel.IsWide" Value="True">
+                                            <Setter Property="DockPanel.Dock" Value="Left" />
+                                            <Setter Property="Margin" Value="0,0,32,0" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </WrapPanel.Style>
+                            <views:ItemNameLink MaxWidth="350" Margin="0,16,24,0" VerticalAlignment="Bottom" FontWeight="SemiBold" IconSize="40" Item="{Binding Item}" Note="{Binding ItemText}" />
+                            <StackPanel Margin="0,16,0,0" Orientation="Horizontal">
+                                <StackPanel Width="120" Margin="0,0,12,0">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Coefficient (%)" />
+                                    <Grid>
+                                        <TextBox AutomationProperties.HelpText="{Binding CoefficientProblem}" AutomationProperties.Name="Coefficient (%)" Text="{Binding CoefficientText, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding CoefficientProblem}" views:OnLeave.Command="{Binding RememberCoefficientCommand}" />
+                                        <Border BorderBrush="{DynamicResource SystemFillColorCriticalBrush}" BorderThickness="1.5" CornerRadius="4" IsHitTestVisible="False" Visibility="{Binding CoefficientProblem, Converter={StaticResource VisibleWhenPresent}}" />
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Width="140" Margin="0,0,12,0">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Prix de l’objet (k)" />
+                                    <views:PriceBox AutomationProperties.Name="Prix de l’objet (k)" Price="{Binding Price}" />
+                                </StackPanel>
+                                <StackPanel Width="210" Margin="0,0,12,0">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Focus noté" />
+                                    <ComboBox AutomationProperties.Name="Focus noté" DisplayMemberPath="Label" ItemsSource="{Binding FocusChoices}" SelectedItem="{Binding Focus}" />
+                                </StackPanel>
+                                <Button VerticalAlignment="Bottom" Command="{Binding NoteCommand}" Content="Noter ce brisage" Style="{DynamicResource AccentButtonStyle}" />
                             </StackPanel>
-                            <StackPanel Width="140" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Prix de l’objet (k)" />
-                                <views:PriceBox AutomationProperties.Name="Prix de l’objet (k)" Price="{Binding Price}" />
-                            </StackPanel>
-                            <StackPanel Width="210" Margin="0,0,12,0">
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Focus noté" />
-                                <ComboBox AutomationProperties.Name="Focus noté" DisplayMemberPath="Label" ItemsSource="{Binding FocusChoices}" SelectedItem="{Binding Focus}" />
-                            </StackPanel>
-                            <Button VerticalAlignment="Bottom" Command="{Binding NoteCommand}" Content="Noter ce brisage" Style="{DynamicResource AccentButtonStyle}" />
-                        </StackPanel>
-                    </WrapPanel>
-                    <ItemsControl Margin="0,8,0,0" AutomationProperties.Name="Conclusion" Focusable="False" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Conclusions}" Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="0,4,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" SharedSizeGroup="Case" />
-                                        <ColumnDefinition />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Margin="0,0,16,0" Style="{StaticResource Secondary}" Text="{Binding Case}" Visibility="{Binding Case, Converter={StaticResource VisibleWhenPresent}}" />
-                                    <TextBlock Grid.Column="1" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap"><Run Text="{Binding Lead, Mode=OneWay}" /><Run Text="{Binding Amount, Mode=OneWay}"><Run.Style>
-                                        <Style TargetType="Run">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsGain}" Value="True">
-                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding IsLoss}" Value="True">
-                                                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Run.Style></Run><Run Text="{Binding Rest, Mode=OneWay}" /></TextBlock>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        </WrapPanel>
+                        <ItemsControl AutomationProperties.Name="Conclusion" Focusable="False" Grid.IsSharedSizeScope="True" ItemsSource="{Binding Conclusions}" Visibility="{Binding HasItem, Converter={StaticResource VisibleWhenTrue}}">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Setter Property="Margin" Value="0,8,0,0" />
+                                    <Style.Triggers>
+                                        <Trigger Property="views:PagePanel.IsWide" Value="True">
+                                            <Setter Property="VerticalAlignment" Value="Bottom" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" SharedSizeGroup="Case" />
+                                            <ColumnDefinition />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Margin="0,0,16,0" Style="{StaticResource Secondary}" Text="{Binding Case}" Visibility="{Binding Case, Converter={StaticResource VisibleWhenPresent}}" />
+                                        <TextBlock Grid.Column="1" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap"><Run Text="{Binding Lead, Mode=OneWay}" /><Run Text="{Binding Amount, Mode=OneWay}"><Run.Style>
+                                            <Style TargetType="Run">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsGain}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsLoss}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Run.Style></Run><Run Text="{Binding Rest, Mode=OneWay}" /></TextBlock>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
                 </StackPanel>
             </Border>
 
@@ -112,11 +135,21 @@
                     </DockPanel>
 
                     <DockPanel DockPanel.Dock="Bottom" Margin="4,8,24,0">
-                        <TextBlock FontWeight="SemiBold" Text="Total kamas sans focus, avant taxe" />
-                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <views:RankBadge Rank="{Binding TotalRank}" />
                             <TextBlock FontWeight="SemiBold" Text="{Binding TotalText}" />
                         </StackPanel>
+                        <TextBlock Margin="0,0,16,0" FontWeight="SemiBold" Text="Total kamas sans focus, avant taxe">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <Trigger Property="views:PagePanel.IsWide" Value="True">
+                                            <Setter Property="HorizontalAlignment" Value="Right" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </DockPanel>
 
                     <DataGrid x:Name="LineTable" AutoGenerateColumns="False" AutomationProperties.Name="Runes par caractéristique" CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserResizeRows="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal" HeadersVisibility="Column" ItemsSource="{Binding Lines}" MinRowHeight="40" SelectionMode="Single" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel" views:Table.Highlight="IsUnread">

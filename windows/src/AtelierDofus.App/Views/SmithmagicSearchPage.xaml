@@ -9,54 +9,56 @@
             <TextBlock DockPanel.Dock="Top" Margin="0,2,0,0" Style="{StaticResource Secondary}" Text="Trouve un item à forgemager pour gagner de l’XP avec une rune." />
             <TextBlock DockPanel.Dock="Top" Margin="0,2,0,12" MinHeight="16" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Secondary}" Text="{Binding Status}" />
 
-            <Grid DockPanel.Dock="Top">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition />
-                    <ColumnDefinition />
-                    <ColumnDefinition />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Rune" />
-                    <views:ItemPicker DataContext="{Binding RunePicker}" Placeholder="Rechercher une rune…" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Métier" />
-                    <ComboBox AutomationProperties.Name="Métier" DisplayMemberPath="Label" ItemsSource="{Binding Jobs}" SelectedItem="{Binding Job}" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Margin="12,0,0,0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Type d’objet" />
-                    <ComboBox AutomationProperties.Name="Type d’objet" DisplayMemberPath="Label" IsEnabled="{Binding HasTypes}" ItemsSource="{Binding TypeChoices}" SelectedItem="{Binding SelectedType}" />
-                </StackPanel>
-                <Button Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Bottom" Command="{Binding SearchCommand}" Content="Chercher" IsDefault="True" Style="{DynamicResource AccentButtonStyle}" />
-            </Grid>
-            <Grid DockPanel.Dock="Top" Margin="0,10,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition />
-                    <ColumnDefinition Width="100" />
-                    <ColumnDefinition Width="100" />
-                    <ColumnDefinition Width="200" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Item" />
-                    <Grid>
-                        <TextBox AutomationProperties.HelpText="Filtrer par nom" AutomationProperties.Name="Item" MaxLength="120" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
-                        <TextBlock Style="{StaticResource FieldHint}" Text="Filtrer par nom" Visibility="{Binding SearchText, Converter={StaticResource VisibleWhenAbsent}}" />
-                    </Grid>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Niv. min" />
-                    <TextBox MinWidth="0" AutomationProperties.Name="Niv. min" MaxLength="120" Text="{Binding MinLevelText, UpdateSourceTrigger=PropertyChanged}" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Margin="12,0,0,0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Niv. max" />
-                    <TextBox MinWidth="0" AutomationProperties.Name="Niv. max" MaxLength="120" Text="{Binding MaxLevelText, UpdateSourceTrigger=PropertyChanged}" />
-                </StackPanel>
-                <StackPanel Grid.Column="3" Margin="12,0,0,0">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="Tri" />
-                    <ComboBox AutomationProperties.Name="Tri" ItemsSource="{Binding Orders}" SelectedItem="{Binding Order}" />
-                </StackPanel>
-            </Grid>
+            <views:CardColumns DockPanel.Dock="Top" RowGap="10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Rune" />
+                        <views:ItemPicker DataContext="{Binding RunePicker}" Placeholder="Rechercher une rune…" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Métier" />
+                        <ComboBox AutomationProperties.Name="Métier" DisplayMemberPath="Label" ItemsSource="{Binding Jobs}" SelectedItem="{Binding Job}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="12,0,0,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Type d’objet" />
+                        <ComboBox AutomationProperties.Name="Type d’objet" DisplayMemberPath="Label" IsEnabled="{Binding HasTypes}" ItemsSource="{Binding TypeChoices}" SelectedItem="{Binding SelectedType}" />
+                    </StackPanel>
+                    <Button Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Bottom" Command="{Binding SearchCommand}" Content="Chercher" IsDefault="True" Style="{DynamicResource AccentButtonStyle}" />
+                </Grid>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Item" />
+                        <Grid>
+                            <TextBox AutomationProperties.HelpText="Filtrer par nom" AutomationProperties.Name="Item" MaxLength="120" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource FieldHint}" Text="Filtrer par nom" Visibility="{Binding SearchText, Converter={StaticResource VisibleWhenAbsent}}" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Niv. min" />
+                        <TextBox MinWidth="0" AutomationProperties.Name="Niv. min" MaxLength="120" Text="{Binding MinLevelText, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="12,0,0,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Niv. max" />
+                        <TextBox MinWidth="0" AutomationProperties.Name="Niv. max" MaxLength="120" Text="{Binding MaxLevelText, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="3" Margin="12,0,0,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Tri" />
+                        <ComboBox AutomationProperties.Name="Tri" ItemsSource="{Binding Orders}" SelectedItem="{Binding Order}" />
+                    </StackPanel>
+                </Grid>
+            </views:CardColumns>
 
             <UniformGrid DockPanel.Dock="Top" Margin="0,12,0,12" AutomationProperties.Name="Synthèse items FM" Rows="1">
                 <Border Padding="14,8" Style="{StaticResource Panel}">

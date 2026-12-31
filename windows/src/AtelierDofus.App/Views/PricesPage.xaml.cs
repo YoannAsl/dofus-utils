@@ -27,6 +27,7 @@ public partial class PricesPage : UserControl
         if (e.NewValue is not ItemDetailViewModel) return;
         FormFocus.WhenReady(panel, () =>
         {
+            DetailScroller.ScrollToTop();
             FormFocus.ShowTopOf(panel);
             if (BackButton.IsVisible) BackButton.Focus();
         });
